@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+//
+// SPDX-License-Identifier: GPL-3.0-only
 /**
  * Splits a raw textarea value into individual glob patterns / relative paths.
  *
@@ -11,7 +14,7 @@
  */
 export function tokenize(input: string): string[] {
   const tokens: string[] = [];
-  let current = '';
+  let current = "";
   let quoteChar: string | null = null;
 
   for (let i = 0; i < input.length; i++) {
@@ -34,7 +37,7 @@ export function tokenize(input: string): string[] {
     if (/\s/.test(ch)) {
       if (current.length > 0) {
         tokens.push(current);
-        current = '';
+        current = "";
       }
       continue;
     }

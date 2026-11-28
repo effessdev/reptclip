@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
+//
+// SPDX-License-Identifier: GPL-3.0-only
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -120,7 +123,8 @@ const { applyDiffs, applySnapshot, findBufferOverride } =
   require("./diffApplier") as typeof import("./diffApplier");
 const { collectNonIgnoredFiles, createEmbeddingGuard } =
   require("./gitignoreScanner") as typeof import("./gitignoreScanner");
-const { readFileSafe } = require("./fileGuards") as typeof import("./fileGuards");
+const { readFileSafe } =
+  require("./fileGuards") as typeof import("./fileGuards");
 
 async function makeRoot(prefix: string): Promise<string> {
   return fs.mkdtemp(path.join(os.tmpdir(), prefix));
@@ -181,7 +185,6 @@ test("E13 refuses editing .gitignore through a hard link without confirmation", 
   assert.equal(await fs.readFile(gitignore, "utf8"), ".env\n");
 });
 
-
 test("E20 refuses an edit through a hard link to .git/config", async (t) => {
   const root = await makeRoot("reptclip-e20-");
   try {
@@ -210,7 +213,6 @@ test("E20 refuses an edit through a hard link to .git/config", async (t) => {
   assert.equal(await fs.readFile(config, "utf8"), before);
 });
 
-
 test("E21 refuses an edit through a hard link to a gitignored file", async (t) => {
   const root = await makeRoot("reptclip-e21-");
   await writeFile(root, ".gitignore", ".env\n");
@@ -228,7 +230,6 @@ test("E21 refuses an edit through a hard link to a gitignored file", async (t) =
   );
   assert.equal(await fs.readFile(path.join(root, ".env"), "utf8"), "TOKEN=1\n");
 });
-
 
 test("E31 refuses a write when a directory becomes a link while the diff is pending", async (t) => {
   const root = await makeRoot("reptclip-e31-");
@@ -260,7 +261,6 @@ test("E31 refuses a write when a directory becomes a link while the diff is pend
   assert.equal(await exists(path.join(outside, "new.txt")), false);
 });
 
-
 test("E26 refuses undo when the file became a hard link after the apply", async (t) => {
   const root = await makeRoot("reptclip-e26-");
   const file = await writeFile(root, "notes.txt", "v1\n");
@@ -285,7 +285,6 @@ test("E26 refuses undo when the file became a hard link after the apply", async 
   );
   assert.equal(await fs.readFile(secret, "utf8"), "TOKEN=secret\n");
 });
-
 
 test("E27 refuses undo after a hard link appears while the diff is pending", async (t) => {
   const root = await makeRoot("reptclip-e27-");
@@ -313,7 +312,6 @@ test("E27 refuses undo after a hard link appears while the diff is pending", asy
   assert.equal(linked, true, "the hook must have run");
   assert.equal(await fs.readFile(secret, "utf8"), "TOKEN=secret\n");
 });
-
 
 test("E25 applies the size limit to diffs but not to undo", async () => {
   const root = await makeRoot("reptclip-e25-");
@@ -348,10 +346,7 @@ test("E16 reports a case-only rename instead of calling it the same path", async
     .catch(() => false);
 
   if (caseInsensitive) {
-    await assert.rejects(
-      () => applyDiffs(root, "foo.ts -> Foo.ts"),
-      /case/i,
-    );
+    await assert.rejects(() => applyDiffs(root, "foo.ts -> Foo.ts"), /case/i);
     assert.equal(
       await fs.readFile(path.join(root, "foo.ts"), "utf8"),
       "export const a = 1;\n",
@@ -402,7 +397,11 @@ test("E33 refuses a deletion whose directory was swapped for an outside junction
       applySnapshot(root, files as never, "undo", {
         confirmConflict: async () => {
           await fs.rm(dir, { recursive: true, force: true });
-          await fs.symlink(outside, dir, process.platform === "win32" ? "junction" : "dir");
+          await fs.symlink(
+            outside,
+            dir,
+            process.platform === "win32" ? "junction" : "dir",
+          );
           return true;
         },
       }),

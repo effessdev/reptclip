@@ -1,3 +1,8 @@
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+// SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
+//
+// SPDX-License-Identifier: GPL-3.0-only
+
 import * as fs from "fs/promises";
 import * as path from "path";
 import ignore, { Ignore } from "ignore";
@@ -549,10 +554,7 @@ export function createEmbeddingGuard(
   ): Promise<{ ignored: "git" | "clip" | null; bases: ReincludeBases }> => {
     const bases: ReincludeBases = { ...inheritedBases };
     let ancestor = rootBase;
-    const parts = path
-      .relative(rootBase, target)
-      .split(path.sep)
-      .slice(0, -1);
+    const parts = path.relative(rootBase, target).split(path.sep).slice(0, -1);
     for (const segment of parts) {
       ancestor = path.join(ancestor, segment);
       const sources = await levelsFor(path.dirname(ancestor));
@@ -600,7 +602,8 @@ export function createEmbeddingGuard(
       // is re-included, not even through an ignore file in here.
       return {
         ok: false,
-        reason: "the workspace folder is ignored by .gitignore or .reptclipignore",
+        reason:
+          "the workspace folder is ignored by .gitignore or .reptclipignore",
       };
     }
     const absPath = path.normalize(path.join(rootReal, ...segments));
@@ -775,7 +778,12 @@ async function walk(
     const fullPath = path.join(currentDir, entry.name);
     const isDirectory = entry.isDirectory();
     const gitVerdict = verdictOf(fullPath, isDirectory, sources.git, bases.git);
-    const clipVerdict = verdictOf(fullPath, isDirectory, sources.clip, bases.clip);
+    const clipVerdict = verdictOf(
+      fullPath,
+      isDirectory,
+      sources.clip,
+      bases.clip,
+    );
 
     if (gitVerdict === "ignored" || clipVerdict === "ignored") {
       continue;

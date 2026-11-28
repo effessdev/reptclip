@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
+//
+// SPDX-License-Identifier: GPL-3.0-only
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -65,7 +68,9 @@ const fakeVscode: any = {
     workspaceFolders: [] as any[],
     textDocuments: [] as any[],
     getWorkspaceFolder: () => undefined,
-    getConfiguration: () => ({ get: (_k: string, fallback: unknown) => fallback }),
+    getConfiguration: () => ({
+      get: (_k: string, fallback: unknown) => fallback,
+    }),
     createFileSystemWatcher: () => ({
       onDidCreate: () => undefined,
       onDidChange: () => undefined,
@@ -227,7 +232,11 @@ test("an Apply queued behind another reads the file after the first write", asyn
   assert.equal(await fs.readFile(file, "utf8"), "ONE\ntwo\n");
   const results = posts.filter((post) => post.type === "applyResult");
   assert.equal(results.length, 2);
-  assert.equal(results.filter((post) => post.ok).length, 1, JSON.stringify(results));
+  assert.equal(
+    results.filter((post) => post.ok).length,
+    1,
+    JSON.stringify(results),
+  );
   const rejected = results.find((post) => !post.ok);
   assert.match(rejected.error, /no match/i);
 });
@@ -275,14 +284,20 @@ test("an apply through a linked workspace still matches the dirty buffer", async
   const holder = await makeRoot("reptclip-link-holder-");
   const link = path.join(holder, "project");
   try {
-    await fs.symlink(real, link, process.platform === "win32" ? "junction" : "dir");
+    await fs.symlink(
+      real,
+      link,
+      process.platform === "win32" ? "junction" : "dir",
+    );
   } catch {
     t.skip("this environment cannot create a directory link");
     return;
   }
   t.after(async () => {
     await fs.rmdir(link).catch(() => undefined);
-    await fs.rm(holder, { recursive: true, force: true }).catch(() => undefined);
+    await fs
+      .rm(holder, { recursive: true, force: true })
+      .catch(() => undefined);
     await fs.rm(real, { recursive: true, force: true }).catch(() => undefined);
   });
 
@@ -321,12 +336,19 @@ test("both clicks read the clipboard before the first edit", async () => {
   mount(root);
   // The second diff does not match anything; it only has to get its own
   // clipboard entry while the first click is still queued, not after it wrote.
-  clipboardQueue.push(block("a.txt", "one", "ONE"), block("a.txt", "missing", "x"));
+  clipboardQueue.push(
+    block("a.txt", "one", "ONE"),
+    block("a.txt", "missing", "x"),
+  );
 
   await Promise.all([
     handler!({ type: "applyDiffs" }),
     handler!({ type: "applyDiffs" }),
   ]);
 
-  assert.deepEqual(events.slice(0, 2), ["clipboard", "clipboard"], events.join(" | "));
+  assert.deepEqual(
+    events.slice(0, 2),
+    ["clipboard", "clipboard"],
+    events.join(" | "),
+  );
 });

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+//
+// SPDX-License-Identifier: GPL-3.0-only
+
 import * as vscode from "vscode";
 import { UiState, defaultUiState } from "./types";
 

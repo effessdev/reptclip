@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
+//
+// SPDX-License-Identifier: GPL-3.0-only
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs/promises";
@@ -16,7 +19,11 @@ async function loadGenerateContext(): Promise<{
     root: string,
     state: unknown,
     showLineCounts?: boolean,
-  ) => Promise<{ markdown: string; allFiles: string[]; attachedFiles: string[] }>;
+  ) => Promise<{
+    markdown: string;
+    allFiles: string[];
+    attachedFiles: string[];
+  }>;
 }> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-gen-bundle-"));
   const outfile = path.join(dir, "generateContext.cjs");
@@ -43,7 +50,10 @@ test("generateContext lists every file, counts its lines and embeds the content"
   for (let index = 0; index < 40; index += 1) {
     const name = `f${index}.txt`;
     // One line per file index, so a line count read from the wrong file shows.
-    const lines = Array.from({ length: index + 1 }, (_, line) => `row ${line} of ${name}`);
+    const lines = Array.from(
+      { length: index + 1 },
+      (_, line) => `row ${line} of ${name}`,
+    );
     const content = `${lines.join("\n")}\n`;
     await fs.writeFile(path.join(root, "src", name), content, "utf8");
     expected.push([`src/${name}`, content, index + 1]);

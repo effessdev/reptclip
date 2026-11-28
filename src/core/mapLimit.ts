@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
+//
+// SPDX-License-Identifier: GPL-3.0-only
+
 /**
  * Runs `worker` over `items` with at most `limit` in flight and keeps the result
  * order, so callers see the same output as a sequential loop.

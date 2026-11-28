@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+//
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Runs inside the webview sandbox. Talks to the extension host purely via
 // postMessage — no direct filesystem/clipboard access from here.
 (function () {

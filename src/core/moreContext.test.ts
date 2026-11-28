@@ -1,3 +1,8 @@
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+// SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
+//
+// SPDX-License-Identifier: GPL-3.0-only
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -548,7 +553,9 @@ test("moreContext drops grep matches containing NUL bytes", async () => {
 });
 
 test("moreContext keeps trailing whitespace in cat content", async () => {
-  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-morecat-ws-"));
+  const rootDir = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-morecat-ws-"),
+  );
   await fs.writeFile(path.join(rootDir, "ws.txt"), "line  \n\n", "utf8");
 
   const result = await moreContext(rootDir, "cat ws.txt");

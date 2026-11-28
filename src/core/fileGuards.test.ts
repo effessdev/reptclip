@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
+//
+// SPDX-License-Identifier: GPL-3.0-only
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -10,7 +14,8 @@ import path from "node:path";
  * first NUL sniff window.
  */
 
-const { readFileSafe } = require("./fileGuards") as typeof import("./fileGuards");
+const { readFileSafe } =
+  require("./fileGuards") as typeof import("./fileGuards");
 
 async function makeRoot(prefix: string): Promise<string> {
   return fs.mkdtemp(path.join(os.tmpdir(), prefix));
@@ -32,7 +37,6 @@ test("E17 skips text that is not valid UTF-8 instead of embedding mojibake", asy
   assert.equal(result.skipped, true);
   assert.match(result.reason ?? "", /UTF-8/i);
 });
-
 
 test("E17 detects a NUL byte past the first 8000 bytes", async () => {
   const root = await makeRoot("reptclip-e17-nul-");

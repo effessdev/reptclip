@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+//
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Ambient declaration so TypeScript accepts importing markdown files as raw
 // text. esbuild inlines these as strings at build time via the `text` loader
 // (see esbuild.js).

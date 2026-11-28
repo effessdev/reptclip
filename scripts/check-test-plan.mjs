@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
+//
+// SPDX-License-Identifier: GPL-3.0-only
+//
 // A green run with zero tests is not a pass: `node --test` exits 0 when it finds
 // nothing, so a broken discovery pattern (or a deleted test tree) would publish
 // a release. This runs the suite, reads the TAP plan the runner prints, and
@@ -77,11 +81,9 @@ if (offenders > 0) {
   process.exit(1);
 }
 
-const child = spawn(
-  process.execPath,
-  [cli, "--test", "--test-reporter=tap"],
-  { stdio: ["ignore", "pipe", "pipe"] },
-);
+const child = spawn(process.execPath, [cli, "--test", "--test-reporter=tap"], {
+  stdio: ["ignore", "pipe", "pipe"],
+});
 
 let stdout = "";
 let stderr = "";

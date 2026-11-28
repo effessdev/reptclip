@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+//
+// SPDX-License-Identifier: GPL-3.0-only
+
 /**
  * The full set of controls exposed in the panel, and the shape that gets
  * persisted per-project and sent back and forth to the webview.

@@ -1,3 +1,8 @@
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+// SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
+//
+// SPDX-License-Identifier: GPL-3.0-only
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -120,7 +125,8 @@ const { applyDiffs, applySnapshot, findBufferOverride } =
   require("./diffApplier") as typeof import("./diffApplier");
 const { collectNonIgnoredFiles, createEmbeddingGuard } =
   require("./gitignoreScanner") as typeof import("./gitignoreScanner");
-const { readFileSafe } = require("./fileGuards") as typeof import("./fileGuards");
+const { readFileSafe } =
+  require("./fileGuards") as typeof import("./fileGuards");
 
 async function makeRoot(prefix: string): Promise<string> {
   return fs.mkdtemp(path.join(os.tmpdir(), prefix));
@@ -747,7 +753,11 @@ test("P11b judges an alias inside a re-included workspace from its base", async 
   const workspace = path.join(root, "nested", "build");
 
   try {
-    await fs.symlink(path.join(workspace, "sub"), path.join(workspace, "alias"), "junction");
+    await fs.symlink(
+      path.join(workspace, "sub"),
+      path.join(workspace, "alias"),
+      "junction",
+    );
   } catch {
     t.skip("cannot create a directory link in this environment");
     return;
@@ -1110,98 +1120,119 @@ adsTest("E12 refuses writing a gitignored file via its ADS alias", async () => {
   assert.equal(await fs.readFile(path.join(root, ".env"), "utf8"), "TOKEN=1\n");
 });
 
-adsTest("E12 refuses creating a new file at a gitignored path via its ADS alias", async () => {
-  const root = await makeRoot("reptclip-e12-create-");
-  await writeFile(root, ".gitignore", "secrets.json\n");
+adsTest(
+  "E12 refuses creating a new file at a gitignored path via its ADS alias",
+  async () => {
+    const root = await makeRoot("reptclip-e12-create-");
+    await writeFile(root, ".gitignore", "secrets.json\n");
 
-  await assert.rejects(
-    () => applyDiffs(root, block("secrets.json::$DATA", "", "{}")),
-    /gitignore/i,
-  );
-  assert.equal(
-    await fs
-      .access(path.join(root, "secrets.json"))
-      .then(() => true)
-      .catch(() => false),
-    false,
-  );
-});
+    await assert.rejects(
+      () => applyDiffs(root, block("secrets.json::$DATA", "", "{}")),
+      /gitignore/i,
+    );
+    assert.equal(
+      await fs
+        .access(path.join(root, "secrets.json"))
+        .then(() => true)
+        .catch(() => false),
+      false,
+    );
+  },
+);
 
-adsTest("E12 refuses deleting a gitignored file via its ADS alias", async () => {
-  const root = await makeRoot("reptclip-e12-delete-");
-  await writeFile(root, ".gitignore", ".env\n");
-  await writeFile(root, ".env", "TOKEN=1\n");
+adsTest(
+  "E12 refuses deleting a gitignored file via its ADS alias",
+  async () => {
+    const root = await makeRoot("reptclip-e12-delete-");
+    await writeFile(root, ".gitignore", ".env\n");
+    await writeFile(root, ".env", "TOKEN=1\n");
 
-  await assert.rejects(
-    () => applyDiffs(root, ".env::$DATA delete"),
-    /gitignore/i,
-  );
-  assert.equal(await fs.readFile(path.join(root, ".env"), "utf8"), "TOKEN=1\n");
-});
+    await assert.rejects(
+      () => applyDiffs(root, ".env::$DATA delete"),
+      /gitignore/i,
+    );
+    assert.equal(
+      await fs.readFile(path.join(root, ".env"), "utf8"),
+      "TOKEN=1\n",
+    );
+  },
+);
 
-adsTest("E12 refuses a move whose source or destination is a gitignored ADS alias", async () => {
-  const root = await makeRoot("reptclip-e12-move-");
-  await writeFile(root, ".gitignore", ".env\nsecrets.json\n");
-  await writeFile(root, ".env", "TOKEN=1\n");
-  await writeFile(root, "plain.txt", "hello\n");
+adsTest(
+  "E12 refuses a move whose source or destination is a gitignored ADS alias",
+  async () => {
+    const root = await makeRoot("reptclip-e12-move-");
+    await writeFile(root, ".gitignore", ".env\nsecrets.json\n");
+    await writeFile(root, ".env", "TOKEN=1\n");
+    await writeFile(root, "plain.txt", "hello\n");
 
-  // Source is an ADS alias of a gitignored file.
-  await assert.rejects(
-    () => applyDiffs(root, ".env::$DATA -> moved.txt"),
-    /gitignore/i,
-  );
-  assert.equal(
-    await fs
-      .access(path.join(root, "moved.txt"))
-      .then(() => true)
-      .catch(() => false),
-    false,
-  );
+    // Source is an ADS alias of a gitignored file.
+    await assert.rejects(
+      () => applyDiffs(root, ".env::$DATA -> moved.txt"),
+      /gitignore/i,
+    );
+    assert.equal(
+      await fs
+        .access(path.join(root, "moved.txt"))
+        .then(() => true)
+        .catch(() => false),
+      false,
+    );
 
-  // Destination is an ADS alias of a gitignored path.
-  await assert.rejects(
-    () => applyDiffs(root, "plain.txt -> secrets.json::$DATA"),
-    /gitignore/i,
-  );
-  assert.equal(
-    await fs.readFile(path.join(root, "plain.txt"), "utf8"),
-    "hello\n",
-  );
-});
+    // Destination is an ADS alias of a gitignored path.
+    await assert.rejects(
+      () => applyDiffs(root, "plain.txt -> secrets.json::$DATA"),
+      /gitignore/i,
+    );
+    assert.equal(
+      await fs.readFile(path.join(root, "plain.txt"), "utf8"),
+      "hello\n",
+    );
+  },
+);
 
-adsTest("E12 still allows writing an ungitignored file through an ADS-like path", async () => {
-  const root = await makeRoot("reptclip-e12-allow-");
-  const file = await writeFile(root, "notes.txt", "v1\n");
+adsTest(
+  "E12 still allows writing an ungitignored file through an ADS-like path",
+  async () => {
+    const root = await makeRoot("reptclip-e12-allow-");
+    const file = await writeFile(root, "notes.txt", "v1\n");
 
-  const result = await applyDiffs(root, block("notes.txt::$DATA", "v1", "v2"));
-  assert.equal(result.modified, 1);
-  assert.equal(await fs.readFile(file, "utf8"), "v2\n");
-});
+    const result = await applyDiffs(
+      root,
+      block("notes.txt::$DATA", "v1", "v2"),
+    );
+    assert.equal(result.modified, 1);
+    assert.equal(await fs.readFile(file, "utf8"), "v2\n");
+  },
+);
 
-adsTest("E12 refuses editing .gitignore itself via its ADS alias without confirmation", async () => {
-  const root = await makeRoot("reptclip-e12-gi-");
-  await writeFile(root, ".gitignore", ".env\n");
+adsTest(
+  "E12 refuses editing .gitignore itself via its ADS alias without confirmation",
+  async () => {
+    const root = await makeRoot("reptclip-e12-gi-");
+    await writeFile(root, ".gitignore", ".env\n");
 
-  await assert.rejects(
-    () => applyDiffs(root, block(".gitignore::$DATA", ".env", ".env\n*.log")),
-    /gitignore/i,
-  );
-  assert.equal(
-    await fs.readFile(path.join(root, ".gitignore"), "utf8"),
-    ".env\n",
-  );
+    await assert.rejects(
+      () => applyDiffs(root, block(".gitignore::$DATA", ".env", ".env\n*.log")),
+      /gitignore/i,
+    );
+    assert.equal(
+      await fs.readFile(path.join(root, ".gitignore"), "utf8"),
+      ".env\n",
+    );
 
-  const result = await applyDiffs(
-    root,
-    block(".gitignore::$DATA", ".env", ".env\n*.log"),
-    { confirmGitignoreEdits: async () => true },
-  );
-  assert.equal(result.modified, 1);
-  assert.equal(
-    await fs.readFile(path.join(root, ".gitignore"), "utf8"),
-    ".env\n*.log\n",
-  );
-});
+    const result = await applyDiffs(
+      root,
+      block(".gitignore::$DATA", ".env", ".env\n*.log"),
+      { confirmGitignoreEdits: async () => true },
+    );
+    assert.equal(result.modified, 1);
+    assert.equal(
+      await fs.readFile(path.join(root, ".gitignore"), "utf8"),
+      ".env\n*.log\n",
+    );
+  },
+);
 
 test("standalone move and delete operations apply and round-trip", async () => {
   const root = await makeRoot("reptclip-move-delete-");
@@ -1231,7 +1262,6 @@ test("standalone move and delete operations apply and round-trip", async () => {
     "remove me\n",
   );
 });
-
 
 test("E13 refuses editing .gitignore through a symbolic link without confirmation", async (t) => {
   const root = await makeRoot("reptclip-e13-sym-");
@@ -1276,7 +1306,6 @@ function gitIgnored(root: string, relPath: string): boolean {
     return false;
   }
 }
-
 
 test("E14 honours .git/info/exclude exactly like git", async (t) => {
   const root = await makeRoot("reptclip-e14-");
@@ -1330,7 +1359,6 @@ test("E14 honours .git/info/exclude exactly like git", async (t) => {
   );
 });
 
-
 test("E14 follows core.ignorecase instead of always matching case-insensitively", async (t) => {
   const root = await makeRoot("reptclip-e14-case-");
   try {
@@ -1374,7 +1402,6 @@ test("E19 does not treat a POSIX filename with a colon as an NTFS stream alias",
   assert.equal(verdict.ok, true);
 });
 
-
 test("E22 inherits .gitignore files from above a subdirectory workspace", async (t) => {
   const repo = await makeRoot("reptclip-e22-");
   try {
@@ -1390,7 +1417,10 @@ test("E22 inherits .gitignore files from above a subdirectory workspace", async 
 
   const guard = createEmbeddingGuard(root);
   assert.equal((await guard("secret.txt")).ok, false);
-  assert.equal((await collectNonIgnoredFiles(root)).includes("secret.txt"), false);
+  assert.equal(
+    (await collectNonIgnoredFiles(root)).includes("secret.txt"),
+    false,
+  );
   await assert.rejects(
     () => applyDiffs(root, block("secret.txt", "TOKEN=1", "TOKEN=2")),
     /gitignore/i,
@@ -1405,7 +1435,6 @@ test("E22 inherits .gitignore files from above a subdirectory workspace", async 
   );
   assert.equal(gitIgnored(root, "secret.txt"), false);
 });
-
 
 test("E24 accepts git's bool spelling of core.ignorecase", async (t) => {
   const root = await makeRoot("reptclip-e24-");
@@ -1447,7 +1476,6 @@ test("E24 accepts git's bool spelling of core.ignorecase", async (t) => {
   );
 });
 
-
 test("E30 reads a git config value with an inline comment", async (t) => {
   const root = await makeRoot("reptclip-e30-");
   try {
@@ -1470,7 +1498,6 @@ test("E30 reads a git config value with an inline comment", async (t) => {
     true,
   );
 });
-
 
 test("E28 inherits rules when the workspace is reached through a link", async (t) => {
   const repo = await makeRoot("reptclip-e28-repo-");
@@ -1505,12 +1532,14 @@ test("E28 inherits rules when the workspace is reached through a link", async (t
   );
 });
 
-
 test("E29 does not read rules from a symlinked .gitignore, as git does not", async (t) => {
   const root = await makeRoot("reptclip-e29-");
   await writeFile(root, "rules.inc", ".env\n");
   try {
-    await fs.symlink(path.join(root, "rules.inc"), path.join(root, ".gitignore"));
+    await fs.symlink(
+      path.join(root, "rules.inc"),
+      path.join(root, ".gitignore"),
+    );
   } catch {
     t.skip("cannot create a file link in this environment");
     return;
@@ -1523,7 +1552,6 @@ test("E29 does not read rules from a symlinked .gitignore, as git does not", asy
   );
   assert.equal((await collectNonIgnoredFiles(root)).includes(".env"), true);
 });
-
 
 test("E15 resolves info/exclude through a linked worktree's gitdir/commondir", async () => {
   const root = await makeRoot("reptclip-e15-root-");

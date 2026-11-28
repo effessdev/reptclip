@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
+//
+// SPDX-License-Identifier: GPL-3.0-only
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs/promises";
@@ -48,7 +51,8 @@ test.after(() => {
 
 const { collectNonIgnoredFiles, createEmbeddingGuard } =
   require("./gitignoreScanner") as typeof import("./gitignoreScanner");
-const { applyDiffs } = require("./diffApplier") as typeof import("./diffApplier");
+const { applyDiffs } =
+  require("./diffApplier") as typeof import("./diffApplier");
 
 async function makeRoot(prefix: string): Promise<string> {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), prefix));
@@ -158,10 +162,7 @@ test("R7 editing the ignore file asks for confirmation", async () => {
   await writeFile(root, ".reptclipignore", "*.log\n");
   const diff = block(".reptclipignore", "*.log", "");
 
-  await assert.rejects(
-    () => applyDiffs(root, diff),
-    /reptclipignore/,
-  );
+  await assert.rejects(() => applyDiffs(root, diff), /reptclipignore/);
   await assert.rejects(
     () => applyDiffs(root, diff, { confirmGitignoreEdits: async () => false }),
     /not confirmed/,

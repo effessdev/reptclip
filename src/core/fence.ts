@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
+//
+// SPDX-License-Identifier: GPL-3.0-only
 /**
  * Fenced-code-block helpers shared by every Markdown producer in the
  * extension. A file's content can legitimately contain a run of backticks

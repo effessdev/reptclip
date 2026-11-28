@@ -1,5 +1,9 @@
-import * as fs from 'fs/promises';
-import * as path from 'path';
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+//
+// SPDX-License-Identifier: GPL-3.0-only
+
+import * as fs from "fs/promises";
+import * as path from "path";
 
 /**
  * Writes `content` to `outputPath`. An empty/blank `outputPath` is treated
@@ -9,14 +13,16 @@ import * as path from 'path';
 export async function writeOutputFile(
   rootDir: string,
   outputPath: string,
-  content: string
+  content: string,
 ): Promise<void> {
   const trimmed = outputPath.trim();
   if (!trimmed) {
     return;
   }
 
-  const resolved = path.isAbsolute(trimmed) ? trimmed : path.join(rootDir, trimmed);
+  const resolved = path.isAbsolute(trimmed)
+    ? trimmed
+    : path.join(rootDir, trimmed);
   await fs.mkdir(path.dirname(resolved), { recursive: true });
-  await fs.writeFile(resolved, content, 'utf8');
+  await fs.writeFile(resolved, content, "utf8");
 }

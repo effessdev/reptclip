@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
+//
+// SPDX-License-Identifier: GPL-3.0-only
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -89,14 +92,20 @@ test("withLock keys on the directory identity, not the spelling", async (t) => {
     // A junction needs no elevation on Windows; a directory symlink does the
     // same on POSIX. Case folding alone would not hide a broken key here: the
     // two spellings differ in more than case.
-    await fs.symlink(dir, link, process.platform === "win32" ? "junction" : "dir");
+    await fs.symlink(
+      dir,
+      link,
+      process.platform === "win32" ? "junction" : "dir",
+    );
   } catch {
     t.skip("this environment cannot create a directory link");
     return;
   }
   t.after(async () => {
     await fs.rmdir(link).catch(() => undefined);
-    await fs.rm(holder, { recursive: true, force: true }).catch(() => undefined);
+    await fs
+      .rm(holder, { recursive: true, force: true })
+      .catch(() => undefined);
     await fs.rm(dir, { recursive: true, force: true }).catch(() => undefined);
   });
 
@@ -125,9 +134,10 @@ test("withLock keys on the directory identity, not the spelling", async (t) => {
 test("withLock merges case spellings only when they are one directory", async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-lockcase-"));
   const other = dir.toUpperCase();
-  const sameDirectory = await fs
-    .realpath(other)
-    .then((resolved) => resolved === dir, () => false);
+  const sameDirectory = await fs.realpath(other).then(
+    (resolved) => resolved === dir,
+    () => false,
+  );
   if (!sameDirectory) {
     // A case-sensitive volume keeps `other` apart, so a separate queue is the
     // correct answer and there is nothing to fold here.

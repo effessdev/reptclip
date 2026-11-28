@@ -1,3 +1,8 @@
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+// SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
+//
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { fenceFor, fencedSection } from "./fence";
 
 export interface BuildMarkdownInput {

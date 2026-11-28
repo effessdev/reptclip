@@ -1,3 +1,8 @@
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+// SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
+//
+// SPDX-License-Identifier: GPL-3.0-only
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -121,7 +126,11 @@ test("buildMarkdown grows the fence so file content cannot close it", () => {
   const headingAt = lines.indexOf("## doc.md");
   assert.ok(headingAt >= 0, "file section heading missing");
   const fence = lines[headingAt + 2];
-  assert.equal(fence, "````", "fence must be longer than the longest run inside");
+  assert.equal(
+    fence,
+    "````",
+    "fence must be longer than the longest run inside",
+  );
   const closingAt = lines.indexOf(fence, headingAt + 3);
   assert.ok(closingAt > headingAt, "closing fence missing");
   assert.equal(
@@ -161,7 +170,9 @@ test("buildMarkdown sizes the fence for the longest backtick run, not just ```",
 
   const section = markdown.slice(markdown.indexOf("## a.md"));
   const fence = section.split("\n")[2];
-  const closing = section.split("\n").findIndex((line, index) => index > 2 && line === fence);
+  const closing = section
+    .split("\n")
+    .findIndex((line, index) => index > 2 && line === fence);
   assert.ok(fence.startsWith("``````"), `fence was ${fence}`);
   assert.ok(closing > 2, "closing fence must appear after the content");
 });
