@@ -130,7 +130,7 @@ You never have to reach for the button. While the suggestion dropdown is open, E
 
 ### Rough token estimate
 
-After generating context via either the "Context" or "More Context" button, the status area shows a rough estimate of its token count (e.g. `~1.2k token(s)`), computed as characters divided by 4: a quick ballpark for how much of a chatbot's context window the output will use, not an exact count for any particular model's tokenizer.
+After generating context via either the "Context" or "More Context" button, the status area shows a rough estimate of its token count (e.g. `~1.2K token(s)` or `~1.2M token(s)`), computed as characters divided by 4: a quick ballpark for how much of a chatbot's context window the output will use, not an exact count for any particular model's tokenizer.
 
 ### Write context to a file
 
@@ -347,7 +347,7 @@ The UI consists of the following sections:
   - **Copy to clipboard:** Whether to copy the context to the clipboard.
   - **Show labels:** Uncheck this to hide labels in the UI to save space.
 
-The space between the **Apply Diffs** button and the undo button is used to display status messages and errors, including a rough estimate of the generated context's token count (e.g., `~1.2k token(s)`), shown after "Context" or "More Context" finishes.
+The space between the **Apply Diffs** button and the undo button is used to display status messages and errors, including a rough estimate of the generated context's token count (e.g., `~1.2K token(s)` or `~1.2M token(s)`), shown after "Context" or "More Context" finishes.
 
 It works wherever you place it. For example, in the bottom panel:
 

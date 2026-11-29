@@ -14,6 +14,7 @@ SPDX-License-Identifier: GPL-3.0-only
 - Added support for `.reptclipignore` files (by [ManSio](https://github.com/ManSio))
 - Fixed workspace folders being incorrectly excluded when re-included by a nested `.gitignore` (by [ManSio](https://github.com/ManSio))
 - Added VS Code settings to override AI instructions and configure `grep` search batch size and timeout
+- Updated status token counts to use uppercase `K` and to scale into millions with `M`.
 
 ## v2.1.0
 

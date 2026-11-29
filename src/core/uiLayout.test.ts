@@ -42,3 +42,16 @@ test("panel keeps attach/exclude inputs in a responsive split layout", () => {
   assert.doesNotMatch(webviewJs, /file\(s\) included/);
   assert.match(webviewJs, /file\(s\) in Project structure/);
 });
+
+test("status token count uses uppercase K and million M units", () => {
+  const repoRoot = resolve(__dirname, "..", "..");
+  const webviewJs = readFileSync(
+    resolve(repoRoot, "webview-ui", "main.js"),
+    "utf8",
+  );
+
+  assert.match(webviewJs, /count < 1000000/);
+  assert.match(webviewJs, /\}K`/);
+  assert.match(webviewJs, /\}M`/);
+  assert.doesNotMatch(webviewJs, /\}k`/);
+});

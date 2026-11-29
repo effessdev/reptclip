@@ -241,14 +241,19 @@
     els.status.classList.toggle("status--error", isError);
   }
 
-  // Compact token count for the status line, e.g. 1234 -> "1.2k", 950 -> "950".
+  // Compact token count for the status line, e.g. 1234 -> "1.2K", 950 -> "950", 1,234,567 -> "1.2M".
   function formatTokenCount(count) {
     if (count < 1000) {
       return String(count);
     }
-    const thousands = count / 1000;
-    // Trim a trailing ".0" so exact thousands read as "2k" rather than "2.0k".
-    return `${thousands.toFixed(1).replace(/\.0$/, "")}k`;
+    if (count < 1000000) {
+      const thousands = count / 1000;
+      // Trim a trailing ".0" so exact thousands read as "2K" rather than "2.0K".
+      return `${thousands.toFixed(1).replace(/\.0$/, "")}K`;
+    }
+    const millions = count / 1000000;
+    // Trim a trailing ".0" so exact millions read as "2M" rather than "2.0M".
+    return `${millions.toFixed(1).replace(/\.0$/, "")}M`;
   }
 
   function updateFileControlsVisibility() {
