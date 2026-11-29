@@ -10,7 +10,7 @@ SPDX-License-Identifier: GPL-3.0-only
 
 Paste your project as clean Markdown context into any free Chatbot, and apply the generated diffs in one click!
 
-Watch the video demo below to see it in action 🔥 (please watch it in fullscreen)
+Watch the video demo below to see it in action 🔥 (please go fullscreen 🥹)
 
 https://github.com/user-attachments/assets/7511352d-5db7-4e2f-8182-970405924406
 
@@ -43,17 +43,15 @@ You can toggle any section using these checkboxes:
 
 ### Step 2: Paste the context into your chatbot, type the prompt, and hit Send
 
-The chatbot will generate all the diffs in a single code block, according to the instructions present in the context. This covers line removals, additions, edits, updates, file moves or renames, file creation, and file deletion.
+The chatbot will generate all the diffs in a single code block, according to the instructions in the "AI instructions" section in the context. This covers line removals, additions, edits, updates, file moves or renames, file creation, and file deletion.
 
 ### Step 3: Apply the generated diffs
 
-Copy the block and click **Apply Diffs** to apply the changes.
-
-Didn't like it? Click the Undo button. Changed your mind? Click the Redo button!
+Copy that code block and click **Apply Diffs** to apply the changes. Undo and Redo available!
 
 ### Optional step (before step 3): Add more context
 
-If the chatbot wants to see more files or search the project, it will generate a code block containing the following custom commands:
+If the chatbot wants to see more files or search the project, it will generate a single code block containing the following custom commands:
 
 - **`cat <path>`** To read a file.
 - **`read-lines <path> <start_line> [end_line]`** To read sections of a file.
@@ -61,19 +59,21 @@ If the chatbot wants to see more files or search the project, it will generate a
 
 You can copy that block and click the "More Context" button to copy the output to the clipboard, and paste it back to the chatbot.
 
+You don't have to guess whether you have to click "Apply Diffs" or "More Context". The chatbot will tell you exactly what to do.
+
 ### Other key features
 
 - **Estimated token count:** Displayed in the status.
 - **Hide labels:** To save screen space once you memorize the layout.
+- **Live suggestions and syntax highlighting:** For Files to attach and Files to exclude text boxes.
 - **UI state remembered per project:** You don't have to re-enter them every time, and they won't be mixed up with other projects.
-- **Context customization:** Each section in the context can be easily toggled on/off using checkboxes.
 - **Zero dependencies:** ReptClip doesn't require Git to be initialized (a .git folder), nor does it need Git, grep, or anything else installed on your system.
 - **Project-specific ignores:** Add a `.reptclipignore` file (same syntax as `.gitignore`) to exclude extra files from context and edits, on top of whatever git already ignores.
 - **And more!** Continue reading...
 
 ### Why you can trust it
 
-**ReptClip can only touch files tracked by Git.** Anything your `.gitignore` files (at any depth) exclude is completely off-limits, for reading, searching, writing, creating, deleting, whatever. A `.reptclipignore` file (same syntax, works the same way) lets you exclude additional files on top of that, without touching your `.gitignore` or git config. `.git` folders are always off-limits too. If something ever goes wrong anyway, the change is an ordinary file edit you can revert.
+**ReptClip can only touch files tracked by Git.** Anything your `.gitignore` files (at any depth) exclude is completely off-limits, for reading, searching, writing, creating, deleting, whatever. A `.reptclipignore` file (same syntax, works the same way) lets you exclude additional files on top of that,. `.git` folders are always off-limits too.
 
 If the AI attempts to touch a `.gitignore` or `.reptclipignore` file, ReptClip asks for confirmation first, since that can un-ignore something that was previously protected.
 
