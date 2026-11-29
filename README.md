@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+SPDX-License-Identifier: GPL-3.0-only
+-->
+
 # ReptClip
 
 [![VS Code Marketplace](https://img.shields.io/badge/VS%20Code-Marketplace-blue?logo=visualstudiocode)](https://marketplace.visualstudio.com/items?itemName=effessdev.reptclip-for-vscode)

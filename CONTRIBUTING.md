@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+SPDX-License-Identifier: GPL-3.0-only
+-->
+
 # Contributing to ReptClip
 
 Thanks for your interest in contributing to ReptClip!
