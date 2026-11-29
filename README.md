@@ -110,7 +110,7 @@ src/main.py (387)
 
 # AI instructions
 
-[Placeholder: instructions on how to generate the output, omitted here due to length. See ./src/core/ai-instructions.md for the full text]
+[Content of ai-instructions.md]
 
 # Files
 
