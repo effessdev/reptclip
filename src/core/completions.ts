@@ -3,6 +3,7 @@
 
 import * as path from "path";
 import { collectNonIgnoredFiles } from "./gitignoreScanner";
+import type { ScannerOptions } from "./gitignoreScanner";
 
 const MAX_SUGGESTIONS = 50;
 
@@ -121,8 +122,11 @@ function rankCandidate(entry: CandidateEntry, query: string): number {
  * `rootDir` and posix-style, matching what `generateContext` ultimately matches
  * against.
  */
-export async function collectCandidates(rootDir: string): Promise<string[]> {
-  const files = await collectNonIgnoredFiles(rootDir);
+export async function collectCandidates(
+  rootDir: string,
+  scanner: ScannerOptions = {},
+): Promise<string[]> {
+  const files = await collectNonIgnoredFiles(rootDir, scanner);
   const set = new Set<string>(files);
 
   for (const file of files) {

@@ -15,12 +15,14 @@ export interface IgnoreLevel {
   ig: Ignore;
   /** Whether this level matches case-insensitively, following `core.ignorecase`. */
   ignorecase: boolean;
-  /** Only the positive directory patterns (`build/`) from this file. */
-  dirOnly: Ignore;
-  /** Raw positive directory patterns, needed to tell a base rule from a deeper one. */
-  dirOnlyLines: string[];
-  /** Everything else from this file (file patterns, negations). */
-  nonDir: Ignore;
+  /**
+   * Each positive pattern compiled on its own. A single-rule instance lets
+   * `isInheritedDirectoryExclusion` tell "the same rule that excludes the base
+   * also excludes this path" from "a different rule excludes it", which a
+   * combined matcher cannot answer. Patterns without a trailing slash are
+   * included: `build` excludes the directory just as `build/` does.
+   */
+  rules: Ignore[];
 }
 
 export interface IgnoreSources {
@@ -32,6 +34,19 @@ export interface IgnoreSources {
 export interface ReincludeBases {
   git?: string;
   clip?: string;
+}
+
+/**
+ * How the scanner evaluates the two ignore sources.
+ *
+ * `overrideGitignore` lets a `.reptclipignore` negation re-include a path that
+ * `.gitignore` excludes, at the same or a deeper directory — the way a deeper
+ * gitignore wins over a shallower one. It is off by default and must never be
+ * enabled on the write path: it is a reader decision, so an apply can still not
+ * write a file the repository ignores.
+ */
+export interface ScannerOptions {
+  overrideGitignore?: boolean;
 }
 
 export interface InheritedLevels {

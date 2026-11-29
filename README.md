@@ -174,7 +174,7 @@ You can dock the ReptClip tab in the bottom panel, the sidebar, or right below t
 
 ### ReptClip only touches the files tracked by Git
 
-Anything your `.gitignore` files (at any depth) exclude is completely off-limits, for reading, searching, writing, creating, deleting, whatever. A `.reptclipignore` file (same syntax, works the same way) lets you exclude additional files on top of that. So if anything does go wrong anyway, you can revert to the last commit.
+Anything your `.gitignore` files (at any depth) exclude is completely off-limits, for reading, searching, writing, creating, deleting, whatever. A `.reptclipignore` file (same syntax, works the same way) lets you exclude additional files on top of that, and a negation in it can only re-include files git does not ignore — unless you opt in to the override described below. So if anything does go wrong anyway, you can revert to the last commit.
 
 Here's the complete picture, in one place, covering context generation, applying diffs, and undo/redo alike.
 
@@ -186,9 +186,23 @@ This applies even when the panel is opened on a subdirectory: the file walk itse
 
 Two git sources are deliberately **not** read: `core.excludesFile` and `include.path`. A file ignored only through one of those is still considered, so don't rely on a global excludes file alone.
 
+### An opt-in setting can let .reptclipignore reclaim git-ignored files
+
+`reptclip.overrideGitignore` (per folder, off by default) makes a `.reptclipignore` negation (`!`) win over `.gitignore` at the same or a deeper directory, so a local config or a build artifact can be pulled into the context without editing `.gitignore`.
+
+The usual git limits still apply: a negation cannot reach inside an excluded directory (`secrets/` plus `!secrets/public.txt` stays excluded; re-include the directory itself first, the way git's `/*`, `!/foo`, `/foo/*` recipe does), and a deeper `.gitignore` still beats a shallower negation.
+
+The application file keeps the last word. Enabling the override never lets a `.gitignore` negation un-hide something `.reptclipignore` excludes — the setting only works in the other direction, from the application file to git.
+
+A line that is only `!` is not a rule in either file, matching git (the `ignore` parser would otherwise treat it as "negate everything"). A line that starts with a space (` !`) is a pattern for a file whose name starts that way and is kept.
+
+The setting is declared per folder, but the reads use the workspace configuration without a resource URI (the same way the extension's other settings are read), so in a multi-root window every folder uses the first folder's value.
+
+The override is read-only. It changes what "Context" and "More Context" may read; a diff still cannot write a file the repository ignores.
+
 ### .gitignore (or .reptclipignore) is a noise filter, not a secret filter
 
-A `.env` or key file that isn't listed there is embedded verbatim and ends up in the chatbot and on the clipboard. Keep secrets ignored, or name them in **Files to exclude**. Opening the panel on a folder that git itself ignores gives an empty file list, since git wouldn't track files there either.
+A `.env` or key file that isn't listed there is embedded verbatim and ends up in the chatbot and on the clipboard. Keep secrets ignored, or name them in **Files to exclude**. Opening the panel on a folder that git itself ignores gives an empty file list, since git wouldn't track files there either — unless the override below is on and a `.reptclipignore` negation re-includes it.
 
 ### .git is always excluded, at any depth
 

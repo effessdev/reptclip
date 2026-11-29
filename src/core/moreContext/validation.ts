@@ -5,6 +5,7 @@
 import * as path from "path";
 import * as fs from "fs/promises";
 import { createEmbeddingGuard } from "../gitignoreScanner";
+import type { ScannerOptions } from "../gitignoreScanner";
 import { countFileLines } from "../fileGuards";
 import type {
   EmbeddingGuard,
@@ -21,8 +22,9 @@ import type {
 export async function validateCommands(
   rootDir: string,
   commands: MoreContextCommand[],
+  scanner: ScannerOptions = {},
 ): Promise<ValidatedCommand[]> {
-  const guard = createEmbeddingGuard(rootDir);
+  const guard = createEmbeddingGuard(rootDir, scanner);
   const rejected: string[] = [];
   const validated: ValidatedCommand[] = [];
 
@@ -118,27 +120,32 @@ async function validateSearchPaths(
       continue;
     }
 
-    const verdict = await guard(relPath);
+    // Know whether this target is a directory before the guard judges it:
+    // directory-only patterns (`build/`) and their negations match `build/`,
+    // not the file-shaped `build`.
+    let isDirectory = false;
+    try {
+      const stat = await fs.stat(path.join(rootDir, relPath));
+      if (!stat.isFile() && !stat.isDirectory()) {
+        rejected.push(`${relPath} (not a file or directory)`);
+        valid = false;
+        continue;
+      }
+      isDirectory = stat.isDirectory();
+    } catch {
+      rejected.push(`${relPath} (not found)`);
+      valid = false;
+      continue;
+    }
+
+    const verdict = await guard(relPath, { isDirectory });
     if (!verdict.ok) {
       rejected.push(`${relPath} (${verdict.reason ?? "cannot be searched"})`);
       valid = false;
       continue;
     }
 
-    const absPath = verdict.absPath ?? path.join(rootDir, relPath);
-    try {
-      const stat = await fs.stat(absPath);
-      if (!stat.isFile() && !stat.isDirectory()) {
-        rejected.push(`${relPath} (not a file or directory)`);
-        valid = false;
-        continue;
-      }
-    } catch {
-      rejected.push(`${relPath} (not found)`);
-      valid = false;
-      continue;
-    }
-    absPaths.push(absPath);
+    absPaths.push(verdict.absPath ?? path.join(rootDir, relPath));
   }
 
   return valid ? absPaths : undefined;

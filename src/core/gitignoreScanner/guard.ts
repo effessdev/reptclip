@@ -7,8 +7,14 @@ import * as path from "path";
 import { inheritedLevels } from "./levels";
 import { detectIgnoreCase, readIgnoreFile } from "./repository";
 import { ALWAYS_IGNORED_DIR_NAMES, PROTECTION_FILE } from "./types";
-import type { EmbedVerdict, IgnoreSources, ReincludeBases } from "./types";
+import type {
+  EmbedVerdict,
+  IgnoreSources,
+  ReincludeBases,
+  ScannerOptions,
+} from "./types";
 import { makeLevel, verdictOf } from "./verdict";
+import { combinedVerdict } from "./override";
 
 /** Names the ignore file(s) that excluded a path, for the panel message. */
 function ignoreReason(gitIgnored: boolean, clipIgnored: boolean): string {
@@ -37,7 +43,12 @@ function ignoreReason(gitIgnored: boolean, clipIgnored: boolean): string {
  */
 export function createEmbeddingGuard(
   rootDir: string,
-): (relPath: string) => Promise<EmbedVerdict> {
+  options: ScannerOptions = {},
+): (
+  relPath: string,
+  options?: { isDirectory?: boolean },
+) => Promise<EmbedVerdict> {
+  const overrideGitignore = options.overrideGitignore === true;
   const rootNorm = path.normalize(rootDir);
   const rootRealPromise = fs.realpath(rootNorm).catch(() => undefined);
   const levelsCache = new Map<string, Promise<IgnoreSources>>();
@@ -50,6 +61,7 @@ export function createEmbeddingGuard(
     const { levels, bases, excluded } = await inheritedLevels(
       rootBase,
       ignorecase,
+      overrideGitignore,
     );
     return { levels, bases, ignorecase, excluded };
   });
@@ -107,6 +119,25 @@ export function createEmbeddingGuard(
     for (const segment of parts) {
       ancestor = path.join(ancestor, segment);
       const sources = await levelsFor(path.dirname(ancestor));
+      if (overrideGitignore) {
+        // Shared decision and shared base under the override: the application
+        // file's exclusions stay authoritative, and a re-included ancestor
+        // carries both sources.
+        const combined = combinedVerdict(
+          ancestor,
+          true,
+          sources,
+          bases.git,
+        );
+        if (combined.verdict === "ignored") {
+          return { ignored: combined.source ?? "git", bases };
+        }
+        if (combined.verdict === "unignored") {
+          bases.git = ancestor;
+          bases.clip = ancestor;
+        }
+        continue;
+      }
       const gitVerdict = verdictOf(ancestor, true, sources.git, bases.git);
       const clipVerdict = verdictOf(ancestor, true, sources.clip, bases.clip);
       if (gitVerdict === "ignored") {
@@ -125,7 +156,11 @@ export function createEmbeddingGuard(
     return { ignored: null, bases };
   };
 
-  return async (relPath: string): Promise<EmbedVerdict> => {
+  return async (
+    relPath: string,
+    options: { isDirectory?: boolean } = {},
+  ): Promise<EmbedVerdict> => {
+    const isDirectory = options.isDirectory === true;
     const segments = relPath.split(/[\\/]+/).filter(Boolean);
 
     if (segments.length === 0) {
@@ -189,14 +224,40 @@ export function createEmbeddingGuard(
         };
       }
       const realSources = await levelsFor(path.dirname(realAbs));
-      const realGit =
-        verdictOf(realAbs, false, realSources.git, realWalk.bases.git) ===
-        "ignored";
-      const realClip =
-        verdictOf(realAbs, false, realSources.clip, realWalk.bases.clip) ===
-        "ignored";
-      if (realGit || realClip) {
-        return { ok: false, reason: ignoreReason(realGit, realClip) };
+      if (overrideGitignore) {
+        const combined = combinedVerdict(
+          realAbs,
+          isDirectory,
+          realSources,
+          realWalk.bases.git,
+        );
+        if (combined.verdict === "ignored") {
+          return {
+            ok: false,
+            reason: ignoreReason(
+              combined.source === "git",
+              combined.source === "clip",
+            ),
+          };
+        }
+      } else {
+        const realGit =
+          verdictOf(
+            realAbs,
+            isDirectory,
+            realSources.git,
+            realWalk.bases.git,
+          ) === "ignored";
+        const realClip =
+          verdictOf(
+            realAbs,
+            isDirectory,
+            realSources.clip,
+            realWalk.bases.clip,
+          ) === "ignored";
+        if (realGit || realClip) {
+          return { ok: false, reason: ignoreReason(realGit, realClip) };
+        }
       }
     }
 
@@ -219,10 +280,29 @@ export function createEmbeddingGuard(
     }
     const bases = walk.bases;
 
+    if (overrideGitignore) {
+      const combined = combinedVerdict(
+        absPath,
+        isDirectory,
+        sources,
+        bases.git,
+      );
+      if (combined.verdict === "ignored") {
+        return {
+          ok: false,
+          reason: ignoreReason(
+            combined.source === "git",
+            combined.source === "clip",
+          ),
+        };
+      }
+      return { ok: true, absPath: resolved.absPath };
+    }
+
     const gitIgnored =
-      verdictOf(absPath, false, sources.git, bases.git) === "ignored";
+      verdictOf(absPath, isDirectory, sources.git, bases.git) === "ignored";
     const clipIgnored =
-      verdictOf(absPath, false, sources.clip, bases.clip) === "ignored";
+      verdictOf(absPath, isDirectory, sources.clip, bases.clip) === "ignored";
     if (gitIgnored || clipIgnored) {
       return { ok: false, reason: ignoreReason(gitIgnored, clipIgnored) };
     }

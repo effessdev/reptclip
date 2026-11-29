@@ -8,6 +8,7 @@ import {
   collectNonIgnoredFiles,
   createEmbeddingGuard,
 } from "./gitignoreScanner";
+import type { ScannerOptions } from "./gitignoreScanner";
 import { selectFiles } from "./patternMatcher";
 import { tokenize } from "./tokenizer";
 import { readFileSafe, countFileLines } from "./fileGuards";
@@ -24,8 +25,9 @@ export async function generateContext(
   state: UiState,
   showLineCounts: boolean = true,
   aiInstructions?: string,
+  scanner: ScannerOptions = {},
 ): Promise<GenerateResult> {
-  const allFiles = await collectNonIgnoredFiles(rootDir);
+  const allFiles = await collectNonIgnoredFiles(rootDir, scanner);
 
   const attachPatterns = tokenize(state.attach);
   const excludePatterns = tokenize(state.exclude);
@@ -50,6 +52,7 @@ export async function generateContext(
     },
     attachedFiles,
     allFiles,
+    scanner,
   );
 }
 
@@ -156,8 +159,9 @@ function parsePathList(pathList: string): string[] {
 async function findRejectedPaths(
   rootDir: string,
   relPaths: string[],
+  scanner: ScannerOptions = {},
 ): Promise<{ path: string; reason: string }[]> {
-  const guard = createEmbeddingGuard(rootDir);
+  const guard = createEmbeddingGuard(rootDir, scanner);
   const rejected: { path: string; reason: string }[] = [];
 
   for (const rel of relPaths) {
@@ -205,8 +209,9 @@ async function buildContext(
   options: SectionOptions,
   attachedFiles: string[],
   allFiles: string[],
+  scanner: ScannerOptions = {},
 ): Promise<GenerateResult> {
-  const guard = createEmbeddingGuard(rootDir);
+  const guard = createEmbeddingGuard(rootDir, scanner);
   const contents = await mapLimit(
     attachedFiles,
     READ_CONCURRENCY,

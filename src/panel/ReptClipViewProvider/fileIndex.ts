@@ -33,6 +33,26 @@ export class FileIndex {
   /** Debounce timer coalescing bursts of filesystem events. */
   private fileChangeTimer?: ReturnType<typeof setTimeout>;
 
+  /** Last `overrideGitignore` value the caches were built with. */
+  private overrideUsed = false;
+
+  /**
+   * Reads the per-project override and drops the caches when it changed, so a
+   * settings edit takes effect on the next suggestion instead of waiting for a
+   * file event.
+   */
+  private scanner(): { overrideGitignore: boolean } {
+    const overrideGitignore = vscode.workspace
+      .getConfiguration("reptclip")
+      .get<boolean>("overrideGitignore", false);
+    if (overrideGitignore !== this.overrideUsed) {
+      this.overrideUsed = overrideGitignore;
+      this.candidates = undefined;
+      this.files = undefined;
+    }
+    return { overrideGitignore };
+  }
+
   /** Answers an autocomplete request. */
   async suggest(
     rootDir: string,
@@ -40,7 +60,8 @@ export class FileIndex {
     requestId: number,
     prefix: string,
   ): Promise<void> {
-    this.candidates ??= collectCandidates(rootDir);
+    const scanner = this.scanner();
+    this.candidates ??= collectCandidates(rootDir, scanner);
     const candidates = await this.candidates;
     post({
       type: "suggestResult",
@@ -110,7 +131,8 @@ export class FileIndex {
     attach: string,
     exclude: string,
   ): Promise<void> {
-    this.files ??= collectNonIgnoredFiles(rootDir);
+    const scanner = this.scanner();
+    this.files ??= collectNonIgnoredFiles(rootDir, scanner);
     const files = await this.files;
     post({
       type: "highlightResult",
