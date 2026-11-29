@@ -73,7 +73,7 @@ You don't have to guess whether you have to click "Apply Diffs" or "More Context
 
 ### Why you can trust it
 
-**ReptClip can only touch files tracked by Git.** Anything your `.gitignore` files (at any depth) exclude is completely off-limits, for reading, searching, writing, creating, deleting, whatever. A `.reptclipignore` file (same syntax, works the same way) lets you exclude additional files on top of that,. `.git` folders are always off-limits too.
+**ReptClip can only touch files tracked by Git.** Anything your `.gitignore` files (at any depth) exclude is completely off-limits, for reading, searching, writing, creating, deleting, whatever. A `.reptclipignore` file (same syntax, works the same way) lets you exclude additional files on top of that. `.git` folders are always off-limits too. So if anything goes wrong anyway, you can revert to the last commit.
 
 If the AI attempts to touch a `.gitignore` or `.reptclipignore` file, ReptClip asks for confirmation first, since that can un-ignore something that was previously protected.
 
