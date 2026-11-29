@@ -28,19 +28,24 @@ You can move it anywhere you want (like the sidebar), and the ReptClip UI will a
 
 ### Step 1: Copy context to clipboard
 
-By default, the context consists of the **Project structure**, **AI instructions**, **attached files**, and an empty **Prompt** section to put your prompt. All in Markdown.
+By default, the context consists of the following sections in this order, all in Markdown:
+
+1. **Project structure**: A list of the relative paths to all un-ignored files (along a raw line count)
+2. **AI instructions**: For the chatbot.
+3. **Files**: The files you attached.
+4. **Prompt**: An empty `# Prompt\n\n` section to put your prompt.
 
 Use "Files to attach" text box to attach files to the context. You can use relative paths or glob patterns (e.g., `**/*.py` to add all Python files). You will get **live suggestion dropdowns** and **syntax highlighting** as you type. Press "Enter" or click the "Context" button to copy the context **straight to your clipboard**.
 
-If no files are selected, ReptClip shows "No files attached." and keeps the remaining enabled context sections.
+You can toggle any section using these checkboxes:
 
-### Step 2: Paste context to your chatbot, along with your prompt
+### Step 2: Paste the context to your chatbot, type the prompt, and hit Send
 
-The chatbot will generate the diffs in a single code block, according to the instructions provided in the context.
+The chatbot will generate all the diffs in a single code block, according to the instructions present in the context. This covers line removals, additions, edits, updates, file moves or renames, file creation, and file deletion.
 
 ### Step 3: Apply the generated diffs
 
-The chatbot outputs all diffs in a single code block covering line removals, additions, edits, updates, file moves or renames, file creation, and file deletion. Copy the block and click **Apply Diffs** to apply the changes.
+Copy the block and click **Apply Diffs** to apply the changes.
 
 Didn't like it? Click the Undo button. Changed your mind? Click the Redo button!
 
