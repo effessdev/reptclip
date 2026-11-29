@@ -1,0 +1,138 @@
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+// SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
+// SPDX-License-Identifier: GPL-3.0-only
+
+import * as crypto from "crypto";
+import type { DiffBlock } from "./types";
+
+const SEARCH_MARKER = "<<<<<<< SEARCH";
+export const SEPARATOR = "=======";
+const REPLACE_MARKER = ">>>>>>> REPLACE";
+
+/**
+ * Parses Search/Replace blocks and standalone move/delete operations.
+ *
+ * Outside a block, every non-empty line is treated as a candidate file path.
+ * The line immediately preceding a SEARCH marker identifies the target.
+ * Consecutive blocks for the same file reuse the last resolved path.
+ *
+ * Code fences around the whole dump are ignored.
+ */
+export function parseDiffBlocks(text: string): DiffBlock[] {
+  const blocks: DiffBlock[] = [];
+  const lines = text.split(/\r?\n/);
+
+  let state: "outside" | "search" | "replace" = "outside";
+  let currentFile: string | undefined;
+  let candidatePath: string | undefined;
+  let searchLines: string[] = [];
+  let replaceLines: string[] = [];
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+
+    if (state === "outside") {
+      if (trimmed.startsWith(SEARCH_MARKER)) {
+        state = "search";
+        searchLines = [];
+        continue;
+      }
+
+      if (trimmed.startsWith("```") || trimmed === "") {
+        continue;
+      }
+
+      const arrow = trimmed.match(/^(.+?)\s+->\s+(.+)$/);
+
+      if (arrow) {
+        blocks.push({
+          file: arrow[1].trim(),
+          destination: arrow[2].trim(),
+          search: "",
+          replace: "",
+          kind: "move",
+        });
+        continue;
+      }
+
+      const deleteMatch = trimmed.match(/^(.+?)\s+delete$/i);
+
+      if (deleteMatch) {
+        blocks.push({
+          file: deleteMatch[1].trim(),
+          search: "",
+          replace: "",
+          kind: "delete",
+        });
+        continue;
+      }
+
+      candidatePath = trimmed;
+      continue;
+    }
+
+    if (state === "search") {
+      if (trimmed === SEPARATOR) {
+        state = "replace";
+        replaceLines = [];
+        continue;
+      }
+
+      searchLines.push(line);
+      continue;
+    }
+
+    // state === "replace"
+    if (trimmed.startsWith(REPLACE_MARKER)) {
+      const file = candidatePath ?? currentFile;
+
+      if (!file) {
+        throw new Error(
+          "Found a SEARCH/REPLACE block with no file path before it.",
+        );
+      }
+
+      blocks.push({
+        file,
+        search: searchLines.join("\n"),
+        replace: replaceLines.join("\n"),
+      });
+
+      currentFile = file;
+      candidatePath = undefined;
+      state = "outside";
+      continue;
+    }
+
+    replaceLines.push(line);
+  }
+
+  if (state !== "outside") {
+    throw new Error("Truncated diff: a SEARCH/REPLACE block is not closed.");
+  }
+
+  return blocks;
+}
+
+/**
+ * Stable content hash derived from parsed blocks rather than raw clipboard
+ * text. This makes line-ending and surrounding-fence differences irrelevant.
+ */
+export function fingerprintDiff(text: string): string {
+  const blocks = parseDiffBlocks(text);
+
+  if (blocks.length === 0) {
+    throw new Error(
+      "Clipboard does not contain any supported diff operations.",
+    );
+  }
+
+  const canonical = blocks
+    .map(
+      (block) =>
+        `${block.kind ?? "replace"}\u0000${block.file}\u0000${block.destination ?? ""}\u0000${block.search}\u0000${block.replace}`,
+    )
+    .join("\u0001");
+
+  return crypto.createHash("sha256").update(canonical).digest("hex");
+}
