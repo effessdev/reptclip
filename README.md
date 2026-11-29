@@ -18,7 +18,7 @@ https://github.com/user-attachments/assets/7511352d-5db7-4e2f-8182-970405924406
 
 Installing the extension adds a **ReptClip** tab to the bottom panel in VS Code. This is where everything happens. Here is a screenshot of the panel with the ReptClip tab opened:
 
-<img width="1791" alt="image" src="https://github.com/user-attachments/assets/880aea73-81ad-4cca-98e7-7687f6c307de" />
+<img width="1289" alt="image" src="https://github.com/user-attachments/assets/2e431c8b-7c8e-4915-800a-1d8981770a67" />
 
 You can move it anywhere you want (like the sidebar), and the ReptClip UI will adapt!
 
