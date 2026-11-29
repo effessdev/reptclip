@@ -355,6 +355,186 @@ test("moreContext keeps grep hits from a text file above the embed limit", async
   assert.ok(withoutHeading.includes("NEEDLE"), withoutHeading.slice(0, 200));
 });
 
+test("grep of a directory skips hidden files unless --hidden", async () => {
+  const rootDir = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-grep-hidden-"),
+  );
+  await fs.writeFile(path.join(rootDir, "visible.ts"), "needle\n", "utf8");
+  await fs.writeFile(path.join(rootDir, ".dotfile.ts"), "needle\n", "utf8");
+  await fs.mkdir(path.join(rootDir, ".hidden"));
+  await fs.writeFile(
+    path.join(rootDir, ".hidden", "inside.ts"),
+    "needle\n",
+    "utf8",
+  );
+
+  const plain = await moreContext(rootDir, 'grep "needle" .');
+  assert.ok(plain.markdown.includes("visible.ts"), plain.markdown);
+  assert.ok(!plain.markdown.includes(".dotfile.ts"), plain.markdown);
+  assert.ok(!plain.markdown.includes("inside.ts"), plain.markdown);
+
+  const withHidden = await moreContext(rootDir, 'grep --hidden "needle" .');
+  assert.ok(withHidden.markdown.includes(".dotfile.ts"), withHidden.markdown);
+  assert.ok(
+    withHidden.markdown.includes(".hidden/inside.ts"),
+    withHidden.markdown,
+  );
+});
+
+test("an explicitly named hidden file is still searchable without --hidden", async () => {
+  const rootDir = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-grep-hidden-explicit-"),
+  );
+  await fs.writeFile(path.join(rootDir, ".env"), "API_KEY=secret\n", "utf8");
+
+  const result = await moreContext(rootDir, 'grep "API_KEY" .env');
+  assert.ok(result.markdown.includes("API_KEY=secret"), result.markdown);
+});
+
+test("grep --max-depth stops after the requested number of levels", async () => {
+  const rootDir = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-grep-depth-"),
+  );
+  await fs.mkdir(path.join(rootDir, "one", "two"), { recursive: true });
+  await fs.writeFile(path.join(rootDir, "a.txt"), "needle\n", "utf8");
+  await fs.writeFile(path.join(rootDir, "one", "b.txt"), "needle\n", "utf8");
+  await fs.writeFile(
+    path.join(rootDir, "one", "two", "c.txt"),
+    "needle\n",
+    "utf8",
+  );
+
+  const result = await moreContext(rootDir, 'grep --max-depth 1 "needle" .');
+  assert.ok(result.markdown.includes("a.txt"), result.markdown);
+  assert.ok(result.markdown.includes("one/b.txt"), result.markdown);
+  assert.ok(!result.markdown.includes("one/two/c.txt"), result.markdown);
+});
+
+test("grep -g only searches file names matching the glob", async () => {
+  const rootDir = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-grep-glob-"),
+  );
+  await fs.writeFile(path.join(rootDir, "notes.md"), "needle\n", "utf8");
+  await fs.writeFile(path.join(rootDir, "code.ts"), "needle\n", "utf8");
+
+  const result = await moreContext(rootDir, 'grep -g "*.md" "needle" .');
+  assert.ok(result.markdown.includes("notes.md"), result.markdown);
+  assert.ok(!result.markdown.includes("code.ts"), result.markdown);
+
+  const negated = await moreContext(rootDir, 'grep -g "!*.md" "needle" .');
+  assert.ok(negated.markdown.includes("code.ts"), negated.markdown);
+  assert.ok(!negated.markdown.includes("notes.md"), negated.markdown);
+});
+
+test("--max-depth is counted from the search target, not the project root", async () => {
+  const rootDir = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-grep-depth-target-"),
+  );
+  await fs.mkdir(path.join(rootDir, "sub", "deep", "deeper"), {
+    recursive: true,
+  });
+  await fs.writeFile(path.join(rootDir, "sub", "a.txt"), "needle\n", "utf8");
+  await fs.writeFile(
+    path.join(rootDir, "sub", "deep", "b.txt"),
+    "needle\n",
+    "utf8",
+  );
+  await fs.writeFile(
+    path.join(rootDir, "sub", "deep", "deeper", "c.txt"),
+    "needle\n",
+    "utf8",
+  );
+
+  const result = await moreContext(
+    rootDir,
+    'grep --max-depth 1 "needle" sub',
+  );
+  assert.ok(result.markdown.includes("sub/a.txt"), result.markdown);
+  assert.ok(result.markdown.includes("sub/deep/b.txt"), result.markdown);
+  assert.ok(!result.markdown.includes("deeper/c.txt"), result.markdown);
+});
+
+test("grep of a hidden directory target still searches inside it", async () => {
+  const rootDir = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-grep-hidden-target-"),
+  );
+  await fs.mkdir(path.join(rootDir, ".hidden-dir"));
+  await fs.writeFile(
+    path.join(rootDir, ".hidden-dir", "inside.txt"),
+    "needle\n",
+    "utf8",
+  );
+
+  const explicit = await moreContext(rootDir, 'grep "needle" .hidden-dir');
+  assert.ok(
+    explicit.markdown.includes(".hidden-dir/inside.txt"),
+    explicit.markdown,
+  );
+
+  const fromRoot = await moreContext(rootDir, 'grep "needle" .');
+  assert.ok(!fromRoot.markdown.includes("inside.txt"), fromRoot.markdown);
+});
+
+test("grep of a subdirectory works when the workspace is opened through a link", async (t) => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-grep-link-"));
+  const real = path.join(base, "real");
+  const link = path.join(base, "other", "link");
+  await fs.mkdir(path.join(base, "other"));
+  await fs.mkdir(real);
+  try {
+    await fs.symlink(
+      real,
+      link,
+      process.platform === "win32" ? "junction" : "dir",
+    );
+  } catch {
+    t.skip("this filesystem does not allow directory links");
+    return;
+  }
+  await fs.mkdir(path.join(real, "sub"));
+  await fs.writeFile(path.join(real, "sub", "a.txt"), "needle\n", "utf8");
+
+  try {
+    // The guard resolves the link, so the target's absolute path and the
+    // workspace path the caller passed differ in spelling. A relative prefix
+    // computed from the caller's spelling matches nothing.
+    const result = await moreContext(link, 'grep "needle" sub');
+    assert.ok(result.markdown.includes("sub/a.txt"), result.markdown);
+
+    const fromRoot = await moreContext(link, 'grep "needle" .');
+    assert.ok(fromRoot.markdown.includes("sub/a.txt"), fromRoot.markdown);
+  } finally {
+    await fs.rm(base, { force: true, recursive: true });
+  }
+});
+
+test("grep returns the same hits whatever the batch size is", async () => {
+  const rootDir = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-grep-batches-"),
+  );
+  for (let i = 0; i < 8; i++) {
+    await fs.writeFile(
+      path.join(rootDir, `f${i}.txt`),
+      `needle ${i}\n` + "x".repeat(i * 100) + "\n",
+      "utf8",
+    );
+  }
+
+  const progress: number[] = [];
+  const one = await moreContext(rootDir, 'grep "needle" .', {
+    grepBatchBytes: 1,
+    onSearchProgress: (percent) => progress.push(percent),
+  });
+  const all = await moreContext(rootDir, 'grep "needle" .', {
+    grepBatchBytes: 1024 * 1024,
+  });
+  assert.equal(one.markdown, all.markdown);
+  assert.equal(one.searchResultCount, 8);
+  // Eight files and a one-byte budget: every file is its own batch, so the
+  // progress callback proves batching actually split the search.
+  assert.deepEqual(progress, [13, 25, 38, 50, 63, 75, 88, 100]);
+});
+
 test("moreContext runs read-lines command and returns the requested range", async () => {
   const rootDir = await fs.mkdtemp(
     path.join(os.tmpdir(), "reptclip-morereadlines-"),
