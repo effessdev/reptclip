@@ -1,0 +1,187 @@
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+// SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
+// SPDX-License-Identifier: GPL-3.0-only
+
+import * as vscode from "vscode";
+import * as path from "path";
+import { withLock } from "../../core/applyQueue";
+import { applySnapshot } from "../../core/diffApplier";
+import {
+  captureBuffers,
+  confirmDiscard,
+  hasFileChangedOnDisk,
+} from "./buffers";
+import type { CheckpointHistory, Post } from "./history";
+
+export async function handleUndo(
+  rootDir: string | undefined,
+  post: Post,
+  history: CheckpointHistory,
+): Promise<void> {
+  if (!rootDir) {
+    post({
+      type: "undoResult",
+      ok: false,
+      error: "Open a folder first.",
+    });
+    return;
+  }
+
+  // Pop, disk check, snapshot, apply and the redo push all happen
+  // inside the lock, so a queued apply cannot change the files
+  // between the check and the restore.
+  try {
+    const outcome = await withLock(rootDir, async () => {
+      const stack = history.undoStacks.get(rootDir);
+      const checkpoint = stack?.pop();
+      if (!stack || !checkpoint) {
+        return { kind: "empty" as const };
+      }
+      try {
+        // Check for disk changes before proceeding
+        const diskChangedFiles: string[] = [];
+        for (const file of checkpoint.files) {
+          const absPath = path.resolve(rootDir, file.relPath);
+          // For undo, we expect to find the "after" state on disk
+          const hasChanged = await hasFileChangedOnDisk(absPath, file.after);
+          if (hasChanged) {
+            diskChangedFiles.push(file.relPath);
+          }
+        }
+
+        if (diskChangedFiles.length > 0) {
+          const choice = await vscode.window.showWarningMessage(
+            `${diskChangedFiles.join(", ")} changed on disk since this diff was applied. Undo will overwrite those changes. Continue?`,
+            { modal: true },
+            "Continue",
+          );
+          if (choice !== "Continue") {
+            stack.push(checkpoint); // put it back
+            return {
+              kind: "cancelled" as const,
+              error: "Undo cancelled: files changed on disk.",
+            };
+          }
+        }
+
+        const captured = captureBuffers();
+        const summary = await applySnapshot(rootDir, checkpoint.files, "undo", {
+          bufferOverrides: captured.buffers,
+          assertBuffersCurrent: captured.assertCurrent,
+          confirmConflict: (paths) => confirmDiscard(paths, "undo"),
+        });
+        history.pushRedo(rootDir, checkpoint);
+        return { kind: "ok" as const, summary };
+      } catch (err) {
+        stack.push(checkpoint); // the undo didn't take, keep it available
+        throw err;
+      }
+    });
+
+    if (outcome.kind === "ok") {
+      post({
+        type: "undoResult",
+        ok: true,
+        modified: outcome.summary.modified,
+        created: outcome.summary.created,
+        deleted: outcome.summary.deleted,
+      });
+      history.sendState(rootDir, post);
+    } else {
+      post({
+        type: "undoResult",
+        ok: false,
+        error: outcome.error ?? "Nothing to undo.",
+      });
+    }
+  } catch (err) {
+    const message_ = err instanceof Error ? err.message : String(err);
+    post({ type: "undoResult", ok: false, error: message_ });
+  }
+}
+
+export async function handleRedo(
+  rootDir: string | undefined,
+  post: Post,
+  history: CheckpointHistory,
+): Promise<void> {
+  if (!rootDir) {
+    post({
+      type: "redoResult",
+      ok: false,
+      error: "Open a folder first.",
+    });
+    return;
+  }
+
+  // Same transaction boundary as undo: nothing leaves the stack or
+  // touches the disk before the lock is held.
+  try {
+    const outcome = await withLock(rootDir, async () => {
+      const stack = history.redoStacks.get(rootDir);
+      const checkpoint = stack?.pop();
+      if (!stack || !checkpoint) {
+        return { kind: "empty" as const };
+      }
+      try {
+        // Check for disk changes before proceeding
+        const diskChangedFiles: string[] = [];
+        for (const file of checkpoint.files) {
+          const absPath = path.resolve(rootDir, file.relPath);
+          // For redo, we expect to find the "before" state on disk
+          const hasChanged = await hasFileChangedOnDisk(absPath, file.before);
+          if (hasChanged) {
+            diskChangedFiles.push(file.relPath);
+          }
+        }
+
+        if (diskChangedFiles.length > 0) {
+          const choice = await vscode.window.showWarningMessage(
+            `${diskChangedFiles.join(", ")} changed on disk since this diff was applied. Redo will overwrite those changes. Continue?`,
+            { modal: true },
+            "Continue",
+          );
+          if (choice !== "Continue") {
+            stack.push(checkpoint); // put it back
+            return {
+              kind: "cancelled" as const,
+              error: "Redo cancelled: files changed on disk.",
+            };
+          }
+        }
+
+        const captured = captureBuffers();
+        const summary = await applySnapshot(rootDir, checkpoint.files, "redo", {
+          bufferOverrides: captured.buffers,
+          assertBuffersCurrent: captured.assertCurrent,
+          confirmConflict: (paths) => confirmDiscard(paths, "redo"),
+        });
+        history.pushUndo(rootDir, checkpoint);
+        return { kind: "ok" as const, summary };
+      } catch (err) {
+        stack.push(checkpoint); // the redo didn't take, keep it available
+        throw err;
+      }
+    });
+
+    if (outcome.kind === "ok") {
+      post({
+        type: "redoResult",
+        ok: true,
+        modified: outcome.summary.modified,
+        created: outcome.summary.created,
+        deleted: outcome.summary.deleted,
+      });
+      history.sendState(rootDir, post);
+    } else {
+      post({
+        type: "redoResult",
+        ok: false,
+        error: outcome.error ?? "Nothing to redo.",
+      });
+    }
+  } catch (err) {
+    const message_ = err instanceof Error ? err.message : String(err);
+    post({ type: "redoResult", ok: false, error: message_ });
+  }
+}
