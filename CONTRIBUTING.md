@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
 SPDX-License-Identifier: GPL-3.0-only
 -->
 
-# Contributing to ReptClip
+# Contributing guidelines
 
 Thanks for your interest in contributing to ReptClip!
 
@@ -19,7 +19,7 @@ Found a bug? You can open a PR directly — no need to file an issue first. Plea
 
 For anything beyond a bug fix, please open an issue first to discuss the approach. Once there's agreement, go ahead and open a PR, referencing the issue.
 
-## Setup instructions
+# Setup instructions
 
 ```bash
 npm install
@@ -30,7 +30,7 @@ Then press **F5** in VS Code (or Run ▸ Start Debugging) to launch an Extension
 
 Run `npm test` to run the tests.
 
-### Producing an installable `.vsix`
+## Producing an installable `.vsix`
 
 1. Update the version number in `package.json`.
 2. Run `npm install` to update `package-lock.json`.
