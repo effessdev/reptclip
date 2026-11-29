@@ -39,6 +39,8 @@ Use "Files to attach" text box to attach files to the context. You can use relat
 
 You can toggle any section using these checkboxes:
 
+<img width="498" alt="image" src="https://github.com/user-attachments/assets/7882e0bc-f08a-4f77-88a0-29182ec9027b" />
+
 ### Step 2: Paste the context to your chatbot, type the prompt, and hit Send
 
 The chatbot will generate all the diffs in a single code block, according to the instructions present in the context. This covers line removals, additions, edits, updates, file moves or renames, file creation, and file deletion.
