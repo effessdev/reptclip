@@ -19,7 +19,7 @@ test("output file field uses the same stacked-label layout as the other form fie
 
 test("provider reports status in the webview instead of VS Code notifications", () => {
   const provider = readFileSync(
-    resolve(__dirname, "ReptclipViewProvider.ts"),
+    resolve(__dirname, "ReptClipViewProvider/index.ts"),
     "utf8",
   );
 

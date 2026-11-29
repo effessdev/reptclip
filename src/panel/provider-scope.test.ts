@@ -158,7 +158,7 @@ test.after(() => {
 };
 
 const { ReptclipViewProvider } =
-  require("./ReptclipViewProvider") as typeof import("./ReptclipViewProvider");
+  require("./ReptClipViewProvider") as typeof import("./ReptClipViewProvider");
 
 const context = {
   globalState: {

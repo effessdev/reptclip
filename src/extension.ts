@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import * as vscode from "vscode";
-import { ReptclipViewProvider } from "./panel/ReptclipViewProvider";
+import { ReptclipViewProvider } from "./panel/ReptClipViewProvider";
 
 export function activate(context: vscode.ExtensionContext): void {
   const provider = new ReptclipViewProvider(context.extensionUri, context);
@@ -22,5 +22,5 @@ export function activate(context: vscode.ExtensionContext): void {
 }
 
 export function deactivate(): void {
-  // Nothing to clean up — no timers, watchers, or open handles are kept.
+  // Nothing to clean up — no timers, watchers, or open documents are held.
 }
