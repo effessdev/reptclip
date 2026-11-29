@@ -16,11 +16,7 @@ https://github.com/user-attachments/assets/7511352d-5db7-4e2f-8182-970405924406
 
 ## Getting started
 
-Installing the extension adds a **ReptClip** tab to the bottom panel in VS Code. This is where everything happens:
-
-<img width="1921" alt="image" src="https://github.com/user-attachments/assets/0e12f52f-8409-4ce9-86ef-c9b70ef72e24" />
-
-Zoomed in:
+Installing the extension adds a **ReptClip** tab to the bottom panel in VS Code. This is where everything happens. Here is a screenshot of the panel with the ReptClip tab opened:
 
 <img width="1791" alt="image" src="https://github.com/user-attachments/assets/880aea73-81ad-4cca-98e7-7687f6c307de" />
 
@@ -30,12 +26,12 @@ You can move it anywhere you want (like the sidebar), and the ReptClip UI will a
 
 By default, the context consists of the following sections in this order, all in Markdown:
 
-1. **Project structure**: A list of the relative paths to all un-ignored files (along a raw line count)
+1. **Project structure**: A list of the relative paths to all un-ignored files along with a raw line count.
 2. **AI instructions**: For the chatbot.
 3. **Files**: The files you attached.
 4. **Prompt**: An empty `# Prompt\n\n` section to put your prompt.
 
-Use "Files to attach" text box to attach files to the context. You can use relative paths or glob patterns (e.g., `**/*.py` to add all Python files). You will get **live suggestion dropdowns** and **syntax highlighting** as you type. Press "Enter" or click the "Context" button to copy the context **straight to your clipboard**.
+Use "Files to attach" text box to attach files to the context. You can use relative paths or glob patterns (e.g., `**/*.py` to add all Python files). You will get **live suggestion dropdowns** and **syntax highlighting** as you type. Press "Enter" or click the "Context" button to copy the context **straight to your clipboard**. [See example context](#example-context)
 
 You can toggle any section using these checkboxes:
 
@@ -77,6 +73,8 @@ The generated context has the following sections, each can be toggled ON or OFF 
 - **AI instructions:** contains the instructions regarding how to generate the output.
 - **Files:** the files you attached (specified in "Files to attach" text box).
 - **Prompt section:** an empty `# Prompt\n\n` section to type in your prompt.
+
+<a id="example-context"></a>
 
 Example generated context when all sections are enabled and only `AGENTS.md` is attached:
 
@@ -174,7 +172,7 @@ You can dock the ReptClip tab in the bottom panel, the sidebar, or right below t
 
 ## Safety measures
 
-### ReptClip can only touch files tracked by Git.
+### ReptClip only touches the files tracked by Git
 
 Anything your `.gitignore` files (at any depth) exclude is completely off-limits, for reading, searching, writing, creating, deleting, whatever. A `.reptclipignore` file (same syntax, works the same way) lets you exclude additional files on top of that. So if anything does go wrong anyway, you can revert to the last commit.
 
