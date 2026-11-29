@@ -47,6 +47,7 @@
     "views": {
       "reptclip": [
         {
+          "icon": "media/panel-icon.svg",
           "type": "webview",
           "id": "reptclip.panelView",
           "name": "ReptClip"
