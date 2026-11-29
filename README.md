@@ -365,17 +365,20 @@ Or even below the Explorer so your files, terminal, and ReptClip are visible at 
 
 Open VS Code's Settings (`Ctrl+,` / `Cmd+,`) and search for **"ReptClip"** to configure the default panel state used for any project that hasn't been opened in the panel yet (i.e. has no saved per-project state). Once a project has been used with the panel, its saved state takes over and these settings no longer apply to it.
 
-| Setting                            | Default | Description                                                           |
-| ---------------------------------- | ------- | --------------------------------------------------------------------- |
-| `reptclip.defaultAttach`           | `""`    | Default value for the **Files to attach** field.                      |
-| `reptclip.defaultExclude`          | `""`    | Default value for the **Files to exclude** field.                     |
-| `reptclip.defaultClipboard`        | `true`  | Whether **Copy to clipboard** is checked by default.                  |
-| `reptclip.defaultProjectStructure` | `true`  | Whether the **Project structure** section is checked by default.      |
-| `reptclip.defaultDiffFormat`       | `true`  | Whether the **AI instructions** section is checked by default.        |
-| `reptclip.defaultFiles`            | `true`  | Whether the **Files** section is checked by default.                  |
-| `reptclip.defaultPromptTail`       | `true`  | Whether the **Prompt** section is checked by default.                 |
-| `reptclip.defaultOutputFile`       | `""`    | Default value for the **Output file** field.                          |
-| `reptclip.showLineCounts`          | `true`  | Show each file's raw line count in the **Project structure** section. |
+| Setting                            | Default   | Description                                                                              |
+| ---------------------------------- | --------- | ---------------------------------------------------------------------------------------- |
+| `reptclip.defaultAttach`           | `""`      | Default value for the **Files to attach** field.                                         |
+| `reptclip.defaultExclude`          | `""`      | Default value for the **Files to exclude** field.                                        |
+| `reptclip.defaultClipboard`        | `true`    | Whether **Copy to clipboard** is checked by default.                                     |
+| `reptclip.defaultProjectStructure` | `true`    | Whether the **Project structure** section is checked by default.                         |
+| `reptclip.defaultDiffFormat`       | `true`    | Whether the **AI instructions** section is checked by default.                           |
+| `reptclip.defaultFiles`            | `true`    | Whether the **Files** section is checked by default.                                     |
+| `reptclip.defaultPromptTail`       | `true`    | Whether the **Prompt** section is checked by default.                                    |
+| `reptclip.defaultOutputFile`       | `""`      | Default value for the **Output file** field.                                             |
+| `reptclip.showLineCounts`          | `true`    | Show each file's raw line count in the **Project structure** section.                    |
+| `reptclip.aiInstructions`          | `""`      | Markdown that replaces the built-in **AI instructions** section; empty uses the default. |
+| `reptclip.searchBatchSize`         | `4194304` | Target combined file size in bytes for each `grep` search batch.                         |
+| `reptclip.searchTimeout`           | `15000`   | Overall wall-clock timeout in milliseconds for one `grep` search.                        |
 
 ## Frequently Asked Questions (FAQs)
 

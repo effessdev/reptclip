@@ -24,6 +24,7 @@ export async function generateContext(
   rootDir: string,
   state: UiState,
   showLineCounts: boolean = true,
+  aiInstructions?: string,
 ): Promise<GenerateResult> {
   const allFiles = await collectNonIgnoredFiles(rootDir);
 
@@ -45,6 +46,7 @@ export async function generateContext(
       includeDiffFormat: state.diffFormat,
       includeFiles: state.files,
       includePromptTail: state.promptTail,
+      aiInstructions,
       lineCounts,
     },
     attachedFiles,
@@ -188,7 +190,8 @@ interface SectionOptions {
   includeDiffFormat: boolean;
   includeFiles: boolean;
   includePromptTail: boolean;
-  /** Per-file raw line counts for the "Project structure" listing; omitted entirely when the feature is off. */
+  aiInstructions?: string;
+  /** Per-file raw line counts for the project structure listing. */
   lineCounts?: Record<string, number | undefined>;
 }
 
@@ -239,6 +242,7 @@ async function buildContext(
     includeFiles: options.includeFiles,
     includePromptTail: options.includePromptTail,
     lineCounts: options.lineCounts,
+    aiInstructions: options.aiInstructions,
   });
 
   return {

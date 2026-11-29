@@ -13,6 +13,8 @@ export interface BuildMarkdownInput {
   includeDiffFormat: boolean;
   includeFiles: boolean;
   includePromptTail: boolean;
+  /** Replaces the built-in AI instructions block when non-empty. */
+  aiInstructions?: string;
   /**
    * Per-file raw line counts to append next to each path in the "Project
    * structure" listing, e.g. `main.py (120)`. A path missing from the map
@@ -59,7 +61,8 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
   }
 
   if (input.includeDiffFormat) {
-    parts.push(AI_INSTRUCTIONS_SECTION);
+    const override = input.aiInstructions?.trim();
+    parts.push(override ? override : AI_INSTRUCTIONS_SECTION);
   }
 
   if (input.includeFiles) {

@@ -245,3 +245,20 @@ test("buildMarkdown omits line counts and the explanation when lineCounts is not
   assert.ok(!markdown.includes("("));
   assert.ok(!markdown.includes("raw line count"));
 });
+
+test("buildMarkdown replaces AI instructions with the configured override", () => {
+  const markdown = buildMarkdown({
+    allFiles: [],
+    attachedFiles: [],
+    fileContents: {},
+    includeStructure: false,
+    includeDiffFormat: true,
+    includeFiles: false,
+    includePromptTail: false,
+    aiInstructions: "# Project-specific rules\n\nUse TypeScript.",
+  });
+
+  assert.ok(markdown.includes("# Project-specific rules"));
+  assert.ok(markdown.includes("Use TypeScript."));
+  assert.ok(!markdown.includes("Search/Replace"));
+});

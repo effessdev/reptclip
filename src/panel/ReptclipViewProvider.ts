@@ -242,10 +242,14 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
               const showLineCounts = vscode.workspace
                 .getConfiguration("reptclip")
                 .get<boolean>("showLineCounts", true);
+              const aiInstructions = vscode.workspace
+                .getConfiguration("reptclip")
+                .get<string>("aiInstructions", "");
               const result = await generateContext(
                 rootDir,
                 message.state,
                 showLineCounts,
+                aiInstructions,
               );
 
               if (message.state.clipboard) {
@@ -295,7 +299,13 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
                 );
               }
 
+              const config = vscode.workspace.getConfiguration("reptclip");
               const result = await moreContext(rootDir, clipboardText, {
+                grepBatchBytes: config.get<number>(
+                  "searchBatchSize",
+                  4 * 1024 * 1024,
+                ),
+                grepTimeoutMs: config.get<number>("searchTimeout", 15_000),
                 onSearchProgress: (percent) => {
                   post({ type: "moreContextProgress", percent });
                 },

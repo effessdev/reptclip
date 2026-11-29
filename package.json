@@ -100,6 +100,23 @@
           "type": "boolean",
           "default": true,
           "markdownDescription": "Show each file's raw line count in parentheses next to it in the **Project structure** section, e.g. `main.py (120)`. Binary or unreadable files are listed without one."
+        },
+        "reptclip.aiInstructions": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Optional Markdown that replaces the built-in **AI instructions** section. Leave empty to use ReptClip's default instructions."
+        },
+        "reptclip.searchBatchSize": {
+          "type": "number",
+          "default": 4194304,
+          "minimum": 1024,
+          "markdownDescription": "Target combined file size, in bytes, for each `grep` search batch. Smaller batches report progress more often."
+        },
+        "reptclip.searchTimeout": {
+          "type": "number",
+          "default": 15000,
+          "minimum": 100,
+          "markdownDescription": "Overall wall-clock timeout, in milliseconds, for one `grep` search across all batches."
         }
       }
     }
