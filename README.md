@@ -51,15 +51,9 @@ Copy that code block and click **Apply Diffs** to apply the changes. Undo and Re
 
 ### Optional step (before step 3): Add more context
 
-If the chatbot wants to see more files or search the project, it will generate a single code block containing the following custom commands:
+If the chatbot wants to read more files (partially or fully) or search the project, it will generate the corresponding commands in a single code block. You can copy that block and click the "More Context" button to copy the output to the clipboard, and paste it back to the chatbot.
 
-- **`cat <path>`** To read a file.
-- **`read-lines <path> <start_line> [end_line]`** To read sections of a file.
-- **`grep <flags> <pattern> [paths...]`**: To search across the project with [grepts](https://github.com/ahmadawais/grepts).
-
-You can copy that block and click the "More Context" button to copy the output to the clipboard, and paste it back to the chatbot.
-
-You don't have to guess whether you have to click "Apply Diffs" or "More Context". The chatbot will tell you exactly what to do.
+You don't have to guess whether you have to click "Apply Diffs" or "More Context". The chatbot will tell you what to do.
 
 ### Other key features
 
