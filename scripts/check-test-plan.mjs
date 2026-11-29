@@ -1,5 +1,4 @@
 // SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
-//
 // SPDX-License-Identifier: GPL-3.0-only
 //
 // A green run with zero tests is not a pass: `node --test` exits 0 when it finds
