@@ -55,6 +55,14 @@ If the chatbot wants to read more files (partially or fully) or search the proje
 
 You don't have to guess whether you have to click "Apply Diffs" or "More Context". The chatbot will tell you what to do.
 
+## Why you can trust it
+
+**ReptClip can only touch files tracked by Git.** Anything your `.gitignore` files (at any depth) exclude is completely off-limits, for reading, searching, writing, creating, deleting, whatever. A `.reptclipignore` file (same syntax, works the same way) lets you exclude additional files on top of that. `.git` folders are always off-limits too. So if anything goes wrong anyway, you can revert to the last commit.
+
+If the AI attempts to touch a `.gitignore` or `.reptclipignore` file, ReptClip asks for confirmation first, since that can un-ignore something that was previously protected.
+
+And that's just the beginning. Continue reading to discover everything ReptClip has to offer!
+
 ### Other key features
 
 - **Estimated token count:** Displayed in the status.
@@ -64,14 +72,6 @@ You don't have to guess whether you have to click "Apply Diffs" or "More Context
 - **Zero dependencies:** ReptClip doesn't require Git to be initialized (a .git folder), nor does it need Git, grep, or anything else installed on your system.
 - **Project-specific ignores:** Add a `.reptclipignore` file (same syntax as `.gitignore`) to exclude extra files from context and edits, on top of whatever git already ignores.
 - **And more!** Continue reading...
-
-### Why you can trust it
-
-**ReptClip can only touch files tracked by Git.** Anything your `.gitignore` files (at any depth) exclude is completely off-limits, for reading, searching, writing, creating, deleting, whatever. A `.reptclipignore` file (same syntax, works the same way) lets you exclude additional files on top of that. `.git` folders are always off-limits too. So if anything goes wrong anyway, you can revert to the last commit.
-
-If the AI attempts to touch a `.gitignore` or `.reptclipignore` file, ReptClip asks for confirmation first, since that can un-ignore something that was previously protected.
-
-And that's just the beginning. Continue reading to discover everything ReptClip has to offer!
 
 ## Features (detailed)
 
