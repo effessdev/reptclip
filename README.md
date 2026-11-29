@@ -16,7 +16,7 @@ https://github.com/user-attachments/assets/7511352d-5db7-4e2f-8182-970405924406
 
 ## Getting started
 
-Installing the extension adds a **ReptClip** tab to the bottom panel in VS Code. This is where everything happens. Here is a screenshot of the panel with the ReptClip tab opened:
+Installing the extension adds a **ReptClip** tab to the bottom panel in VS Code. This is where everything happens:
 
 <img width="1289" alt="image" src="https://github.com/user-attachments/assets/2e431c8b-7c8e-4915-800a-1d8981770a67" />
 
@@ -178,45 +178,153 @@ Anything your `.gitignore` files (at any depth) exclude is completely off-limits
 
 Here's the complete picture, in one place, covering context generation, applying diffs, and undo/redo alike.
 
-### Reading and building context
+### Only files not excluded by the supported ignore sources are ever considered
 
-- **Only files not excluded by the supported ignore sources are ever considered.** Rules are layered the way git does: `$GIT_COMMON_DIR/info/exclude` (scoped to the repository root, including a linked worktree's common dir) first, then every `.gitignore` and `.reptclipignore` from the repository root down to each directory, with deeper files taking precedence and negation (`!pattern`) honoured per directory. This applies even when the panel is opened on a subdirectory: the file walk itself starts from the real, symlink-resolved repository root (so a symlinked or junctioned parent still finds the repo above it), and rules are inherited from there. `core.ignorecase` is read from the repository's git config, or, if it isn't set, detected by probing the filesystem itself; symlinks are never followed during the walk, and a `.gitignore`/`.reptclipignore` that is itself a symlink is skipped, matching git's own behaviour. Two git sources are deliberately **not** read: `core.excludesFile` and `include.path`. A file ignored only through one of those is still considered, so don't rely on a global excludes file alone.
-- **`.gitignore` (or `.reptclipignore`) is a noise filter, not a secret filter.** A `.env` or key file that isn't listed there is embedded verbatim and ends up in the chatbot and on the clipboard. Keep secrets ignored, or name them in **Files to exclude**. Opening the panel on a folder that git itself ignores gives an empty file list, since git wouldn't track files there either.
-- **`.git` is always excluded, at any depth**, regardless of `.gitignore` content: not just a top-level `.git` folder, but a nested one too (e.g. inside a submodule).
-- **Every embedded file passes through one shared "embedding guard," with no way around it.** Absolute paths, and paths resolving outside the project root, are rejected; a symlink inside the project pointing outside it (or to an ignored file, or into `.git`) is rejected based on where it actually resolves, not its lexical name. This is the single chokepoint every file read passes through, so no individual feature and no hand-written path list can bypass it.
-- **Oversized, binary, and non-UTF-8 files are skipped automatically**, replaced by a descriptive placeholder in the output (limit: 1 MB; binaries detected via NUL-byte sniffing, legacy encodings rejected instead of pasted as `�`). They still appear in the project structure listing without a line count. Up to 32 files are read, or line-counted, concurrently.
-- **Embedded file content can't break out of its own code fence.** Each file's fence is made one backtick longer than the longest backtick run already inside that file, so a file's own content can never prematurely close the section it's embedded in.
-- **"More Context" shares the exact same pipeline as "Context."** Whatever it reads or searches is checked against the same `.gitignore` enforcement, the same size/binary guards, and the same Markdown builder, so there's no second implementation for it to slip through.
-- **Search patterns are sandboxed.** A pattern shaped for catastrophic backtracking (e.g. `(a+)+`) is refused outright before it runs, and every search batch executes inside an isolated, time-boxed sandbox, so even an unexpected runaway pattern is forcibly stopped instead of freezing the editor. Every match is also re-checked through the same embedding guard, re-validated as proper UTF-8, and dropped if its matched line contains a NUL byte.
-- **A slow search gets a second chance before it fails**, rather than one uninterruptible call against the full 15-second bound: it's split into batches by combined file size, and only the current batch is held against however much of that bound is left. If the deadline is reached, you're asked whether to continue; accepting doubles the remaining time and picks up from that same batch, keeping every earlier batch's results, while declining ends the search with the same error as before.
+Rules are layered the way git does: `$GIT_COMMON_DIR/info/exclude` (scoped to the repository root, including a linked worktree's common dir) first, then every `.gitignore` and `.reptclipignore` from the repository root down to each directory, with deeper files taking precedence and negation (`!pattern`) honoured per directory.
 
-### Applying diffs
+This applies even when the panel is opened on a subdirectory: the file walk itself starts from the real, symlink-resolved repository root (so a symlinked or junctioned parent still finds the repo above it), and rules are inherited from there. `core.ignorecase` is read from the repository's git config, or, if it isn't set, detected by probing the filesystem itself; symlinks are never followed during the walk, and a `.gitignore`/`.reptclipignore` that is itself a symlink is skipped, matching git's own behaviour.
 
-- **The clipboard is read the instant you click.** Apply Diffs acts on whatever was on the clipboard at that moment, not on anything a later confirmation dialog might let you change in the meantime.
-- **Applying a diff is all-or-nothing**: if any SEARCH block fails to validate (no match, not unique, edits a deleted file, etc.), the entire diff isn't applied, and you get an error message stating the reason.
-- **SEARCH blocks support fuzzy matching**, trying an exact match first and only then falling back to tolerant matching: line-ending differences (CRLF/LF), trailing whitespace, shifted indentation, and tabs-vs-spaces. **A unique match is still required at every level**. The number of fuzzy SEARCH blocks (did not match the file byte-for-byte) will be displayed.
-- **Dirty editor buffers win over the disk copy.** If a file is open with unsaved changes, matching and the checkpoint use the buffer, so a block that only exists in the editor is found and the unrelated unsaved lines are kept. Nothing is matched against a stale copy anymore.
-- **If a file changes underneath while the diff is being prepared** (you keep typing, or something else edits it), the apply aborts harmlessly instead of writing over stale content, with a message asking you to run Apply Diffs again. This is checked more than once, right up to the moment of the final write.
-- **A diff can only write files that aren't gitignored**, enforced by the exact same guard that governs reading, so whatever is off-limits for context (including `.gitignore` and `$GIT_DIR/info/exclude`) is off-limits for diffs too, including through a symlink or junction. This has no override: if a path is ignored, writing it is refused outright.
-- **`.git` is always refused**, at any depth, regardless of `.gitignore` content: git executes content from there (hooks, aliases, `core.fsmonitor`), so a diff must never be able to write to it.
-- **A Windows NTFS alternate-data-stream alias can't bypass a `.gitignore` rule.** `.env::$DATA` refers to the same file as `.env`, so a diff targeting that alias is checked against `.gitignore` as if it were the plain path.
-- **Editing, creating, deleting, or moving a `.gitignore` or `.reptclipignore` file asks for confirmation first**, including when it is reached through a symlink or junction. Since changing one can un-ignore something previously protected (like `.env`), ReptClip won't apply such a change silently; you'll see a dialog explaining the risk before it goes through. A hard link cannot be used as a shortcut either: a diff refuses to edit a file that has other hard-link names, because the write would silently change every one of them. Undo and redo restore a state you already confirmed, so they do not ask again.
-- **A diff path must stay inside the workspace, even through symlinks and junctions.** Diff paths are resolved with `fs.realpath` before anything is written, including dangling links, and resolved again immediately before the edit, so a directory swapped for a link while a dialog is open cannot carry the write outside. Hard links are not followed as paths (they are one file under two names); instead, a diff refuses to edit any existing file that has another hard-link name, so a link to `.git/config` or an ignored `.env` cannot be rewritten through an innocent-looking path.
-- **Inserted lines follow the file's line endings.** A single-line SEARCH used to leave LF lines inside a CRLF file; the replacement is now converted to whichever convention the matched region (or the file) uses.
-- **A `=======` line in the REPLACE half asks for confirmation.** It usually means the parser read the second separator as the boundary and the intended SEARCH tail was folded into the replacement, so the edit would change more than intended. Split the block instead, or confirm to apply anyway.
-- **The last applied diff won't be silently re-applied**: clicking "Apply Diffs" hashes the parsed SEARCH/REPLACE blocks (so surrounding code fences, line-ending differences, and stray whitespace don't matter) and compares the hash against the last applied diff. That hash is stored persistently per project (only the most recent one is remembered), so the check still holds after restarting VS Code. When it matches, a confirmation dialog asks before re-applying, which you can accept to bypass the guard.
-- **Every change lands as one atomic edit.** All creates, edits, and deletions in a diff are committed together as a single VS Code workspace edit, so you never end up with only some of the files updated.
+Two git sources are deliberately **not** read: `core.excludesFile` and `include.path`. A file ignored only through one of those is still considered, so don't rely on a global excludes file alone.
 
-### Undo and redo
+### .gitignore (or .reptclipignore) is a noise filter, not a secret filter
 
-- **Apply, Undo, and Redo can't interleave.** All three are queued behind the same per-project lock (keyed to the repository root), so two clicks, or an apply racing an undo, can never partially overlap and silently drop one of the edits. The queue and history live in the current VS Code window; a second window on the same folder keeps its own.
-- **Undo and Redo check for changes you'd lose first.** If a touched file has changed on disk since the checkpoint was recorded (edited elsewhere, or by another tool), you're warned before it gets overwritten, and declining leaves the checkpoint untouched so you can retry later. Dirty, unsaved editor buffers are also taken into account, the same way Apply Diffs does.
-- **A failed Undo or Redo doesn't cost you the checkpoint.** If something goes wrong partway through, the checkpoint is put back onto its stack before the error surfaces, so you can simply try again without losing history.
-- **Applying a new diff clears the redo stack**, the same way it would in any other editor: once you make a new change, the old "redo" path no longer applies.
+A `.env` or key file that isn't listed there is embedded verbatim and ends up in the chatbot and on the clipboard. Keep secrets ignored, or name them in **Files to exclude**. Opening the panel on a folder that git itself ignores gives an empty file list, since git wouldn't track files there either.
 
-## The UI
+### .git is always excluded, at any depth
 
-It contains the following sections:
+Regardless of `.gitignore` content, `.git` is always excluded at any depth: not just a top-level `.git` folder, but a nested one too (e.g. inside a submodule).
+
+### Every embedded file passes through one shared "embedding guard," with no way around it
+
+Absolute paths, and paths resolving outside the project root, are rejected; a symlink inside the project pointing outside it (or to an ignored file, or into `.git`) is rejected based on where it actually resolves, not its lexical name.
+
+This is the single chokepoint every file read passes through, so no individual feature and no hand-written path list can bypass it.
+
+### Oversized, binary, and non-UTF-8 files are skipped automatically
+
+They are replaced by a descriptive placeholder in the output (limit: 1 MB; binaries detected via NUL-byte sniffing, legacy encodings rejected instead of pasted as ``). They still appear in the project structure listing without a line count.
+
+Up to 32 files are read, or line-counted, concurrently.
+
+### Embedded file content can't break out of its own code fence
+
+Each file's fence is made one backtick longer than the longest backtick run already inside that file, so a file's own content can never prematurely close the section it's embedded in.
+
+### "More Context" shares the exact same pipeline as "Context"
+
+Whatever it reads or searches is checked against the same `.gitignore` enforcement, the same size/binary guards, and the same Markdown builder, so there's no second implementation for it to slip through.
+
+### Search patterns are sandboxed
+
+A pattern shaped for catastrophic backtracking (e.g. `(a+)+`) is refused outright before it runs, and every search batch executes inside an isolated, time-boxed sandbox, so even an unexpected runaway pattern is forcibly stopped instead of freezing the editor.
+
+Every match is also re-checked through the same embedding guard, re-validated as proper UTF-8, and dropped if its matched line contains a NUL byte.
+
+### A slow search gets a second chance before it fails
+
+Rather than one uninterruptible call against the full 15-second bound, it's split into batches by combined file size, and only the current batch is held against however much of that bound is left.
+
+If the deadline is reached, you're asked whether to continue; accepting doubles the remaining time and picks up from that same batch, keeping every earlier batch's results, while declining ends the search with the same error as before.
+
+### The clipboard is read the instant you click
+
+Apply Diffs acts on whatever was on the clipboard at that moment, not on anything a later confirmation dialog might let you change in the meantime.
+
+### Applying a diff is all-or-nothing
+
+If any SEARCH block fails to validate (no match, not unique, edits a deleted file, etc.), the entire diff isn't applied, and you get an error message stating the reason.
+
+### SEARCH blocks support fuzzy matching
+
+They try an exact match first and only then fall back to tolerant matching: line-ending differences (CRLF/LF), trailing whitespace, shifted indentation, and tabs-vs-spaces.
+
+A unique match is still required at every level. The number of fuzzy SEARCH blocks (did not match the file byte-for-byte) will be displayed.
+
+### Dirty editor buffers win over the disk copy
+
+If a file is open with unsaved changes, matching and the checkpoint use the buffer, so a block that only exists in the editor is found and the unrelated unsaved lines are kept.
+
+Nothing is matched against a stale copy anymore.
+
+### If a file changes underneath while the diff is being prepared
+
+If you keep typing, or something else edits it, the apply aborts harmlessly instead of writing over stale content, with a message asking you to run Apply Diffs again.
+
+This is checked more than once, right up to the moment of the final write.
+
+### A diff can only write files that aren't gitignored
+
+This is enforced by the exact same guard that governs reading, so whatever is off-limits for context (including `.gitignore` and `$GIT_DIR/info/exclude`) is off-limits for diffs too, including through a symlink or junction.
+
+This has no override: if a path is ignored, writing it is refused outright.
+
+### .git is always refused
+
+At any depth, regardless of `.gitignore` content, `.git` is always refused. Git executes content from there (hooks, aliases, `core.fsmonitor`), so a diff must never be able to write to it.
+
+### A Windows NTFS alternate-data-stream alias can't bypass a .gitignore rule
+
+`.env::$DATA` refers to the same file as `.env`, so a diff targeting that alias is checked against `.gitignore` as if it were the plain path.
+
+### Editing, creating, deleting, or moving a .gitignore or .reptclipignore file asks for confirmation first
+
+This includes when it is reached through a symlink or junction. Since changing one can un-ignore something previously protected (like `.env`), ReptClip won't apply such a change silently; you'll see a dialog explaining the risk before it goes through.
+
+A hard link cannot be used as a shortcut either: a diff refuses to edit a file that has other hard-link names, because the write would silently change every one of them.
+
+Undo and redo restore a state you already confirmed, so they do not ask again.
+
+### A diff path must stay inside the workspace, even through symlinks and junctions
+
+Diff paths are resolved with `fs.realpath` before anything is written, including dangling links, and resolved again immediately before the edit, so a directory swapped for a link while a dialog is open cannot carry the write outside.
+
+Hard links are not followed as paths (they are one file under two names); instead, a diff refuses to edit any existing file that has another hard-link name, so a link to `.git/config` or an ignored `.env` cannot be rewritten through an innocent-looking path.
+
+### Inserted lines follow the file's line endings
+
+A single-line SEARCH used to leave LF lines inside a CRLF file; the replacement is now converted to whichever convention the matched region (or the file) uses.
+
+### A ======= line in the REPLACE half asks for confirmation
+
+It usually means the parser read the second separator as the boundary and the intended SEARCH tail was folded into the replacement, so the edit would change more than intended.
+
+Split the block instead, or confirm to apply anyway.
+
+### The last applied diff won't be silently re-applied
+
+Clicking "Apply Diffs" hashes the parsed SEARCH/REPLACE blocks (so surrounding code fences, line-ending differences, and stray whitespace don't matter) and compares the hash against the last applied diff.
+
+That hash is stored persistently per project (only the most recent one is remembered), so the check still holds after restarting VS Code.
+
+When it matches, a confirmation dialog asks before re-applying, which you can accept to bypass the guard.
+
+### Every change lands as one atomic edit
+
+All creates, edits, and deletions in a diff are committed together as a single VS Code workspace edit, so you never end up with only some of the files updated.
+
+### Apply, Undo, and Redo can't interleave
+
+All three are queued behind the same per-project lock (keyed to the repository root), so two clicks, or an apply racing an undo, can never partially overlap and silently drop one of the edits.
+
+The queue and history live in the current VS Code window; a second window on the same folder keeps its own.
+
+### Undo and Redo check for changes you'd lose first
+
+If a touched file has changed on disk since the checkpoint was recorded (edited elsewhere, or by another tool), you're warned before it gets overwritten, and declining leaves the checkpoint untouched so you can retry later.
+
+Dirty, unsaved editor buffers are also taken into account, the same way Apply Diffs does.
+
+### A failed Undo or Redo doesn't cost you the checkpoint
+
+If something goes wrong partway through, the checkpoint is put back onto its stack before the error surfaces, so you can simply try again without losing history.
+
+### Applying a new diff clears the redo stack
+
+This works the same way it would in any other editor: once you make a new change, the old "redo" path no longer applies.
+
+## UI
+
+The UI consists of the following sections:
 
 - **Checkboxes (to control what goes in the context; all are ON by default):**
   - **Project structure:** The relative paths to the project files, along with a line count.
