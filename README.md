@@ -14,7 +14,7 @@ Watch the video demo below to see it in action (fullscreen recommended):
 
 https://github.com/user-attachments/assets/7511352d-5db7-4e2f-8182-970405924406
 
-## How it works (briefly)
+## Getting started
 
 Installing the extension adds a **ReptClip** tab to the bottom panel in VS Code. This is where everything happens:
 
@@ -61,27 +61,22 @@ Refer [ARCHITECTURE.md](./ARCHITECTURE.md) to see how ReptClip prepare context, 
 
 ## Features
 
+### Zero runtime dependencies
+
 ReptClip has no runtime dependencies of its own: it doesn't need Git, `grep`, or anything else installed, and it works even without a `.git` folder (though without one there's nothing to scope the project to or revert to). All ignore-rule parsing, searching, and diffing happen in-process.
+
+### UI state is stored project-wise
 
 Every box, checkbox, and output path is remembered per project, so returning to a project restores exactly how you left it, and nothing bleeds across projects.
 
-### Preparing context
+### Context customization
 
-The generated context has the following sections, each toggled ON or OFF with its own checkbox:
+The generated context has the following sections, each can be toggled ON or OFF with its own checkbox:
 
 - **Project structure:** lists the relative paths to all files in the project that have not been ignored using `.gitignore`, with their line count.
 - **AI instructions:** contains the instructions regarding how to generate the output.
 - **Files:** the files you attached (specified in "Files to attach" text box).
 - **Prompt section:** an empty `# Prompt\n\n` section to type in your prompt.
-
-You can attach files by entering their relative paths or a matching glob pattern in the **Files to attach** text box, separated by spaces (`'...'`/`"..."` for paths containing spaces); narrow that down with the **Files to exclude** box. Both get **live suggestion dropdowns** and **syntax highlighting**: a pattern in "Files to attach" turns **green** once it matches at least one file and **yellow** if it matches none, while in "Files to exclude" green means it matches at least one _attached_ file. Mid-conversation context additions are handled by the **More Context** button instead (see [Adding more context](#adding-more-context-the-more-context-button)).
-
-**Order is preserved and the last match wins.** Patterns are applied in the order you typed them, and when a file matches more than one attach pattern, the _last_ matching pattern decides where it lands in the output. For example:
-
-- **Files to attach:** `AGENTS.md **/*.py src/main.py`
-- **Files to exclude:** `src/secret.py src/**/*.py`
-
-This attaches `AGENTS.md` and all Python files, excludes `src/secret.py` and every Python file under `src` (including `tests`), and, because `src/main.py` was the last matching pattern, places it last in the output. This is particularly useful for putting the most important files closest to the prompt.
 
 Example generated context when all sections are enabled and only `AGENTS.md` is attached:
 
@@ -118,43 +113,70 @@ Do not make mistakes.
 
 To view the full contents of the "AI instructions" section, see [ai-instructions.md](./src/core/ai-instructions.md).
 
-**Enter inside any input runs "Context"**, so you never have to reach for the button; while the suggestion dropdown is open, Enter/Tab _accepts_ the highlighted file instead, and `Shift + Enter` always inserts a newline. Uncheck "Copy to clipboard" if you don't want it put on the clipboard.
+### Attach files to the context
+
+You can attach files by entering their relative paths or a matching glob pattern in the **Files to attach** text box, separated by spaces (`'...'`/`"..."` for paths containing spaces); narrow that down with the **Files to exclude** box. Both get **live suggestion dropdowns** and **syntax highlighting**: a pattern in "Files to attach" turns **green** once it matches at least one file and **yellow** if it matches none, while in "Files to exclude" green means it matches at least one _attached_ file.
+
+### Grandular control over the order of attached files
+
+**Order is preserved and the last match wins.** Patterns are applied in the order you typed them, and when a file matches more than one attach pattern, the _last_ matching pattern decides where it lands in the output. For example:
+
+- **Files to attach:** `AGENTS.md **/*.py src/main.py`
+- **Files to exclude:** `src/secret.py src/**/*.py`
+
+This attaches `AGENTS.md` and all Python files, excludes `src/secret.py` and every Python file under `src` (including `tests`), and, because `src/main.py` was the last matching pattern, places it last in the output. This is particularly useful for putting the most important files closest to the prompt.
+
+### Enter inside any input runs "Context"
+
+You never have to reach for the button. While the suggestion dropdown is open, Enter/Tab _accepts_ the highlighted file instead, and `Shift + Enter` always inserts a newline.
+
+### Rough token estimate
 
 After generating context via either the "Context" or "More Context" button, the status area shows a rough estimate of its token count (e.g. `~1.2k token(s)`), computed as characters divided by 4: a quick ballpark for how much of a chatbot's context window the output will use, not an exact count for any particular model's tokenizer.
 
-**Writing to a file:** enter a relative or absolute path in the "Output file" text box to also save the generated Markdown there (parent directories are created as needed; relative paths resolve against the project root). Leave it empty to skip writing a file entirely.
+### Write context to a file
 
-(For how this is kept safe, including size limits, ignore-rule enforcement, and timeouts, see [Safety measures](#safety-measures) below.)
+Enter a relative or absolute path in the "Output file" text box to also save the generated Markdown there (parent directories are created as needed; relative paths resolve against the project root). Leave it empty to skip writing a file entirely. Uncheck "Copy to clipboard" if you only need the file and don't want to write the context to the clipboard.
 
 ### Applying diffs
 
-When you click the "Apply diffs" button, the diffs are read from your clipboard and applied to the files.
+When you click the "Apply diffs" button, the diffs are read from your clipboard and applied to the files. The diffs can rename, move, delete, and edit the files in your project.
 
 ### Undo and redo applied diffs
 
 Next to the status message, **Undo** and **Redo** buttons step backward and forward through your last 10 applied diffs (each "Apply Diffs" click counts as one checkpoint). Undo restores every file touched by that diff to its exact pre-apply state, including recreating a file the diff deleted, or deleting one it created, and Redo reverses that. Both buttons are greyed out when there's nothing to step to. This history is kept in memory for the current VS Code session, separately from your regular per-file `Ctrl + Z` undo, and from the single remembered "already applied" fingerprint used to warn against re-applying the same diff.
 
-### Adding more context: the "More Context" button
+### Letting chatbot read more context
 
-If the chatbot needs to see more of the project mid-conversation, whether that's reading a few more files in full, peeking at specific line ranges, or searching for something, it writes out a short block of commands as part of its reply, following the rules baked into the "AI instructions" section. You don't need to know that command format yourself; it's meant for the chatbot, not you.
+If the chatbot needs to see more of the project mid-conversation, whether that's reading a few more files in full, peeking at specific line ranges, or searching for something, it writes out a short block of commands as part of its reply, following the rules baked into the "AI instructions" section.
 
 Copy that block, click **More Context**, and ReptClip does the rest: it reads the commands off your clipboard, validates the whole block up front (so a bad path or an unsupported option is reported without anything half-applied), runs it, and puts the result back on the clipboard and/or writes it to the "Output file", ready to paste back to the chatbot. While a search is running, the status area shows live progress as a percentage. Once finished, it reports how many files were read and how many searches matched, along with a rough token estimate.
 
-### UI Features
+### Side-by-side text areas
 
-- **Side-by-side text areas:** The "Files to attach" and "Files to exclude" text areas are displayed side by side to make efficient use of screen space. When the available width is insufficient, they automatically switch to a vertical layout. You can drag the divider between them to adjust their relative widths. Both text areas automatically expand as you type and maintain the same height, eliminating the need for manual resizing.
+The "Files to attach" and "Files to exclude" text areas are displayed side by side to make efficient use of screen space. When the available width is insufficient, they automatically switch to a vertical layout. You can drag the divider between them to adjust their relative widths. Both text areas automatically expand as you type and maintain the same height, eliminating the need for manual resizing.
 
-- **Always-visible controls:** The "Context", "More Context", and "Apply Diffs" buttons, along with the status area and undo/redo buttons, remain visible at all times. When the available space is limited, the rest of the content becomes scrollable instead. This keeps the most important controls accessible without requiring you to scroll.
+### Always-visible controls
 
-- **Overflow-free status area:** Status messages and errors wrap automatically instead of overflowing their container. If the content exceeds the available space, the status area becomes scrollable. This is rarely necessary, as there is usually enough room to display the messages.
+The "Context", "More Context", and "Apply Diffs" buttons, along with the status area and undo/redo buttons, remain visible at all times. When the available space is limited, the rest of the content becomes scrollable instead. This keeps the most important controls accessible without requiring you to scroll.
 
-- **Show labels checkbox:** You can uncheck "Show labels" in "Other settings" to hide labels to save space. Useful when you have memorized the UI layout and needs more vertical space.
+### Overflow-free status area
 
-- **Adaptive:** You can dock the ReptClip tab in the bottom panel, the sidebar, or right below the Explorer, keeping ReptClip, your files, and the terminal all in view at the same time.
+Status messages and errors wrap automatically instead of overflowing their container. If the content exceeds the available space, the status area becomes scrollable. This is rarely necessary, as there is usually enough room to display the messages.
+
+### Show labels checkbox
+
+You can uncheck "Show labels" in "Other settings" to hide labels to save space. Useful when you have memorized the UI layout and needs more vertical space.
+
+### Adaptive UI
+
+You can dock the ReptClip tab in the bottom panel, the sidebar, or right below the Explorer, keeping ReptClip, your files, and the terminal all in view at the same time. The ReptClip UI will adapt to fit the location.
 
 ## Safety measures
 
-**ReptClip can only touch files tracked by Git.** Anything your `.gitignore` files (at any depth) exclude is completely off-limits, for reading, searching, writing, creating, deleting, whatever. A `.reptclipignore` file (same syntax, works the same way) lets you exclude additional files on top of that. So if anything does go wrong anyway, you can revert to the last commit.
+### ReptClip can only touch files tracked by Git.
+
+Anything your `.gitignore` files (at any depth) exclude is completely off-limits, for reading, searching, writing, creating, deleting, whatever. A `.reptclipignore` file (same syntax, works the same way) lets you exclude additional files on top of that. So if anything does go wrong anyway, you can revert to the last commit.
 
 Here's the complete picture, in one place, covering context generation, applying diffs, and undo/redo alike.
 
