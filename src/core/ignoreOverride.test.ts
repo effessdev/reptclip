@@ -382,6 +382,57 @@ test("O17 a direct file exclusion survives a re-included directory", async () =>
   );
 });
 
+test("O17b a non-matching file is rescued by the same re-included directory", async () => {
+  const root = await makeRoot("reptclip-override-direct-file-");
+  await put(root, ".gitignore", "*.secret\n!bundle.secret/\n");
+  await put(root, "bundle.secret/notes.txt", "notes\n");
+
+  const listed = await collectNonIgnoredFiles(root);
+  assert.ok(listed.includes("bundle.secret/notes.txt"), listed.join(","));
+
+  assert.equal(
+    (await createEmbeddingGuard(root)("bundle.secret/notes.txt")).ok,
+    true,
+  );
+});
+
+test("O17c a directory-matching wildcard still excludes an unrelated nested directory", async () => {
+  const root = await makeRoot("reptclip-override-direct-file-");
+  await put(root, ".gitignore", "*.secret\n!bundle.secret/\n");
+  await put(root, "bundle.secret/sub.secret/deep.txt", "deep\n");
+
+  const listed = await collectNonIgnoredFiles(root);
+  assert.ok(
+    !listed.includes("bundle.secret/sub.secret/deep.txt"),
+    listed.join(","),
+  );
+
+  assert.equal(
+    (await createEmbeddingGuard(root)("bundle.secret/sub.secret/deep.txt")).ok,
+    false,
+  );
+});
+
+test("O17d a direct file exclusion survives through an intermediate directory", async () => {
+  const root = await makeRoot("reptclip-override-direct-file-");
+  await put(root, ".gitignore", "*.secret\n!bundle.secret/\n");
+  await put(root, "bundle.secret/sub/key.secret", "SECRET\n");
+  await put(root, "bundle.secret/sub/notes.txt", "notes\n");
+
+  const listed = await collectNonIgnoredFiles(root);
+  assert.ok(listed.includes("bundle.secret/sub/notes.txt"), listed.join(","));
+  assert.ok(!listed.includes("bundle.secret/sub/key.secret"), listed.join(","));
+
+  assert.equal(
+    (await createEmbeddingGuard(root)("bundle.secret/sub/notes.txt")).ok,
+    true,
+  );
+  assert.equal(
+    (await createEmbeddingGuard(root)("bundle.secret/sub/key.secret")).ok,
+    false,
+  );
+});
+
 test("O15 a sibling directory whose name starts with dots is not a parent", async () => {
   const root = await makeRoot("reptclip-override-dotdot-name-");
   await put(root, "nested/.gitignore", "*.log\n");
