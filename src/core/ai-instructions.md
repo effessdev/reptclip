@@ -101,6 +101,8 @@ docs/DEPRECATED.md delete
 
    Never include these conflicting lines inside the respective sections. Split the edit so they fall outside the affected sections. If that is not possible, explain the limitation to the user instead of generating an unsafe Diff Block.
 
+10. **File Paths Containing Whitespace:** They are fully supported in `SEARCH`/`REPLACE` operations because file paths are read as complete lines. However, rename and delete operations are ambiguous if a file path contains the literal text `->` or ends with `delete`, respectively. In such cases, do not generate the operation. Explain the ambiguity to the user instead.
+
 ReptClip processes all operations sequentially, from top to bottom. Each `SEARCH` block must therefore match the file's contents at the time that block is processed, accounting for all preceding operations.
 
 ## File Access Restrictions
