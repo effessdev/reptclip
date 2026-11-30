@@ -105,6 +105,7 @@
         "reptclip.aiInstructions": {
           "type": "string",
           "default": "",
+          "editPresentation": "multilineText",
           "markdownDescription": "Optional Markdown that replaces the built-in **AI instructions** section. Leave empty to use ReptClip's default instructions."
         },
         "reptclip.searchBatchSize": {
