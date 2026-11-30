@@ -299,3 +299,44 @@ test("parseDiffBlocks requires to and delete to be standalone lines", () => {
     [],
   );
 });
+
+test("parseDiffBlocks preserves whitespace in Search/Replace file paths", () => {
+  const text = [
+    "  src/padded app.ts  ",
+    "<<<<<<< SEARCH",
+    "const value = 1;",
+    "=======",
+    "const value = 2;",
+    ">>>>>>> REPLACE",
+    "\tsrc/padded app.ts\t",
+    "<<<<<<< SEARCH",
+    "const value = 2;",
+    "=======",
+    "const value = 3;",
+    ">>>>>>> REPLACE",
+  ].join("\n");
+
+  assert.deepEqual(parseDiffBlocks(text), [
+    {
+      file: "  src/padded app.ts  ",
+      search: "const value = 1;",
+      replace: "const value = 2;",
+    },
+    {
+      file: "\tsrc/padded app.ts\t",
+      search: "const value = 2;",
+      replace: "const value = 3;",
+    },
+  ]);
+});
+
+test("parseDiffBlocks supports a whitespace-only Search/Replace path", () => {
+  assert.deepEqual(
+    parseDiffBlocks(
+      [" ", "<<<<<<< SEARCH", "old", "=======", "new", ">>>>>>> REPLACE"].join(
+        "\n",
+      ),
+    ),
+    [{ file: " ", search: "old", replace: "new" }],
+  );
+});
