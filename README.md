@@ -306,7 +306,7 @@ Split the block instead, or confirm to apply anyway.
 
 ### The last applied diff won't be silently re-applied
 
-Clicking "Apply Diffs" hashes the parsed SEARCH/REPLACE blocks (so surrounding code fences, line-ending differences, and stray whitespace don't matter) and compares the hash against the last applied diff.
+Clicking "Apply Diffs" hashes the parsed SEARCH/REPLACE blocks and compares the hash against the last applied diff.
 
 That hash is stored persistently per project (only the most recent one is remembered), so the check still holds after restarting VS Code.
 
