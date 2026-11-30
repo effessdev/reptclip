@@ -475,7 +475,9 @@
       }
       if (open && (event.key === "Enter" || event.key === "Tab")) {
         event.preventDefault();
-        acceptSuggestion();
+        if (!event.repeat) {
+          acceptSuggestion();
+        }
         return;
       }
       if (open && event.key === "Escape") {
@@ -486,7 +488,9 @@
 
       if (event.key === "Enter" && !event.shiftKey) {
         event.preventDefault();
-        run();
+        if (!event.repeat) {
+          run();
+        }
       }
     });
 
