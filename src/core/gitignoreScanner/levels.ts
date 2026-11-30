@@ -11,6 +11,7 @@ import {
 import { PROTECTION_FILE } from "./types";
 import type { IgnoreSources, InheritedLevels, ReincludeBases } from "./types";
 import { makeLevel, verdictOf } from "./verdict";
+import { combinedVerdict } from "./override";
 
 function isOutsidePath(relative: string): boolean {
   return (
@@ -33,13 +34,26 @@ function isOutsidePath(relative: string): boolean {
 export async function inheritedLevels(
   rootDir: string,
   ignorecase: boolean,
+  overrideGitignore = false,
 ): Promise<InheritedLevels> {
   const repository = await resolveRepository(rootDir);
   const levels: IgnoreSources = { git: [], clip: [] };
   const bases: ReincludeBases = {};
+  const addLevel = (
+    dir: string,
+    git: string | null,
+    clip: string | null,
+  ): void => {
+    if (git !== null) {
+      levels.git.push(makeLevel(dir, git, ignorecase));
+    }
+    if (clip !== null) {
+      levels.clip.push(makeLevel(dir, clip, ignorecase));
+    }
+  };
   const exclude = await readExcludePatterns(rootDir);
   if (exclude !== null) {
-    levels.git.push(makeLevel(repository.root, exclude, ignorecase));
+    addLevel(repository.root, exclude, null);
   }
 
   const relative = path.relative(repository.root, path.resolve(rootDir));
@@ -50,14 +64,24 @@ export async function inheritedLevels(
   let dir = repository.root;
   for (const segment of segments) {
     const git = await readIgnoreFile(path.join(dir, ".gitignore"));
-    if (git !== null) {
-      levels.git.push(makeLevel(dir, git, ignorecase));
-    }
     const clip = await readIgnoreFile(path.join(dir, PROTECTION_FILE));
-    if (clip !== null) {
-      levels.clip.push(makeLevel(dir, clip, ignorecase));
-    }
+    addLevel(dir, git, clip);
     const child = path.join(dir, segment);
+    if (overrideGitignore) {
+      // One shared decision and one shared base: a re-included directory has
+      // to carry both sources, otherwise the source that re-included it would
+      // still see its own ancestor rule.
+      const combined = combinedVerdict(child, true, levels, bases.git);
+      if (combined.verdict === "ignored") {
+        return { levels, bases, excluded: child };
+      }
+      if (combined.verdict === "unignored") {
+        bases.git = child;
+        bases.clip = child;
+      }
+      dir = child;
+      continue;
+    }
     // Neither source may re-include anything under a directory it excludes, so
     // judge each step on the way down, with that source's own levels and base.
     const gitVerdict = verdictOf(child, true, levels.git, bases.git);

@@ -35,11 +35,15 @@ export async function handleRun(
     const aiInstructions = vscode.workspace
       .getConfiguration("reptclip")
       .get<string>("aiInstructions", "");
+    const overrideGitignore = vscode.workspace
+      .getConfiguration("reptclip")
+      .get<boolean>("overrideGitignore", false);
     const result = await generateContext(
       rootDir,
       message.state,
       showLineCounts,
       aiInstructions,
+      { overrideGitignore },
     );
 
     if (message.state.clipboard) {
@@ -93,6 +97,7 @@ export async function handleMoreContext(
     const result = await moreContext(rootDir, clipboardText, {
       grepBatchBytes: config.get<number>("searchBatchSize", 4 * 1024 * 1024),
       grepTimeoutMs: config.get<number>("searchTimeout", 15_000),
+      overrideGitignore: config.get<boolean>("overrideGitignore", false),
       onSearchProgress: (percent) => {
         post({ type: "moreContextProgress", percent });
       },

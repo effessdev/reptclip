@@ -22,28 +22,27 @@ export function makeLevel(
     return {
       dir,
       ig: empty,
-      dirOnly: empty,
-      dirOnlyLines: [],
-      nonDir: empty,
+      rules: [],
       ignorecase,
     };
   }
-  const lines = content.split(/\r?\n/);
-  const dirOnlyLines = lines.filter((line) => {
+  // `ignore` treats a bare `!` as the negation of an empty pattern, which
+  // matches every path and would un-ignore the whole tree. Git does not: a
+  // line that is only `!` (or `!` plus trailing spaces) is not a rule at all.
+  // Drop it for both sources, so one stray line in a shared ignore file cannot
+  // open what the other source excludes. A leading space is part of the
+  // pattern (` !` names a file), so it is not matched here.
+  const lines = content.split(/\r?\n/).filter((line) => !/^!\s*$/.test(line));
+  const positiveLines = lines.filter((line) => {
     const trimmed = line.trim();
     return (
-      trimmed.endsWith("/") &&
-      !trimmed.startsWith("!") &&
-      !trimmed.startsWith("#")
+      trimmed !== "" && !trimmed.startsWith("!") && !trimmed.startsWith("#")
     );
   });
-  const nonDirLines = lines.filter((line) => !dirOnlyLines.includes(line));
   return {
     dir,
-    ig: ignore(options).add(content),
-    dirOnly: ignore(options).add(dirOnlyLines.join("\n")),
-    dirOnlyLines,
-    nonDir: ignore(options).add(nonDirLines.join("\n")),
+    ig: ignore(options).add(lines.join("\n")),
+    rules: positiveLines.map((line) => ignore(options).add(line)),
     ignorecase,
   };
 }
@@ -80,18 +79,39 @@ function isInheritedDirectoryExclusion(
 
   const relativePath = toPosixPath(path.relative(level.dir, fullPath));
   const candidate = isDirectory ? `${relativePath}/` : relativePath;
-  const viaBaseDirectory = level.dirOnly.test(`${baseRel}/`).ignored;
-  const viaOtherPattern = level.nonDir.ignores(candidate);
-
-  // Test each directory rule separately to distinguish an inherited base
-  // exclusion from a rule that independently excludes a directory below it.
   const baseRelDir = `${baseRel}/`;
-  const directoryRules = level.dirOnlyLines.map((line) => ({
-    ig: ignore({ ignorecase: level.ignorecase }).add(line),
-  }));
-  const matchesBase = directoryRules.some(
-    (rule) => rule.ig.test(baseRelDir).ignored,
+
+  // The ignore is inherited only when a rule that matches the base directory
+  // also matches this path. A pattern without a trailing slash (`build`)
+  // excludes the directory just like `build/`, so the rule list holds every
+  // positive pattern, not only the slash-terminated ones.
+  const matchesBase = level.rules.some((rule) => rule.test(baseRelDir).ignored);
+  if (!matchesBase) {
+    return false;
+  }
+
+  // A file can be excluded by a separate wildcard match even when the same
+  // positive rule also matches the re-included base directory (for example,
+  // `*.secret` matching both `bundle.secret/` and `bundle.secret/key.secret`).
+  // The directory re-include must not carry across and cancel that file match.
+  if (!isDirectory) {
+    const leaf = relativePath.split("/").pop() ?? "";
+    const leafMatch = level.rules.some(
+      (rule) => rule.test(candidate).ignored && rule.test(leaf).ignored,
+    );
+    if (leafMatch) {
+      return false;
+    }
+  }
+
+  // A rule that excludes this path but not the base is an independent
+  // exclusion, not something the re-include should carry away.
+  const independentMatch = level.rules.some(
+    (rule) => rule.test(candidate).ignored && !rule.test(baseRelDir).ignored,
   );
+  if (independentMatch) {
+    return false;
+  }
 
   const relativeSegments = path
     .relative(reincludeBase, fullPath)
@@ -110,10 +130,10 @@ function isInheritedDirectoryExclusion(
       path.relative(reincludeBase, subdirectory),
     )}/`;
 
-    const independentlyExcluded = directoryRules.some(
+    const independentlyExcluded = level.rules.some(
       (rule) =>
-        rule.ig.test(subRelDir).ignored &&
-        (!rule.ig.test(baseRelDir).ignored || rule.ig.test(suffixDir).ignored),
+        rule.test(subRelDir).ignored &&
+        (!rule.test(baseRelDir).ignored || rule.test(suffixDir).ignored),
     );
 
     if (independentlyExcluded) {
@@ -121,7 +141,7 @@ function isInheritedDirectoryExclusion(
     }
   }
 
-  return matchesBase && viaBaseDirectory && !viaOtherPattern;
+  return true;
 }
 
 /**
@@ -137,6 +157,20 @@ export function verdictOf(
   levels: IgnoreLevel[],
   reincludeBase?: string,
 ): "ignored" | "unignored" | "none" {
+  return verdictDetailOf(fullPath, isDirectory, levels, reincludeBase).verdict;
+}
+
+/**
+ * Same as `verdictOf`, plus the directory of the level that decided it. The
+ * override needs the deciding level to tell a same-or-deeper application rule
+ * apart from a shallower one.
+ */
+export function verdictDetailOf(
+  fullPath: string,
+  isDirectory: boolean,
+  levels: IgnoreLevel[],
+  reincludeBase?: string,
+): { verdict: "ignored" | "unignored" | "none"; dir?: string } {
   for (let index = levels.length - 1; index >= 0; index -= 1) {
     const level = levels[index];
     // Patterns stay anchored to the .gitignore that defined them; only the
@@ -159,11 +193,11 @@ export function verdictOf(
       ) {
         continue;
       }
-      return "ignored";
+      return { verdict: "ignored", dir: level.dir };
     }
     if (verdict.unignored) {
-      return "unignored";
+      return { verdict: "unignored", dir: level.dir };
     }
   }
-  return "none";
+  return { verdict: "none" };
 }

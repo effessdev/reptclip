@@ -63,6 +63,11 @@ export interface MoreContextOptions {
   grepTimeoutMs?: number;
   /** Target combined file size per grep batch, in bytes. */
   grepBatchBytes?: number;
+  /**
+   * Let `.reptclipignore` reclaim git-ignored files for this run. Reads only:
+   * the apply path never passes it.
+   */
+  overrideGitignore?: boolean;
   /** Reports 0-100 progress for whichever grep search is currently running. */
   onSearchProgress?: (percent: number) => void;
   /**

@@ -128,8 +128,12 @@ export async function moreContext(
   }
 
   // Validate the complete batch before reading files or running searches.
-  const validated = await validateCommands(rootDir, commands);
-  const guard = createEmbeddingGuard(rootDir);
+  const validated = await validateCommands(rootDir, commands, {
+    overrideGitignore: options.overrideGitignore,
+  });
+  const guard = createEmbeddingGuard(rootDir, {
+    overrideGitignore: options.overrideGitignore,
+  });
   const sections: string[] = [];
   const attachedFiles: string[] = [];
   let searchCount = 0;
@@ -139,7 +143,9 @@ export async function moreContext(
   // overlapping directories.
   let nonIgnoredFiles: Promise<string[]> | undefined;
   const getNonIgnoredFiles = () =>
-    (nonIgnoredFiles ??= collectNonIgnoredFiles(rootDir));
+    (nonIgnoredFiles ??= collectNonIgnoredFiles(rootDir, {
+      overrideGitignore: options.overrideGitignore,
+    }));
 
   for (const command of validated) {
     if (command.kind !== "grep") {

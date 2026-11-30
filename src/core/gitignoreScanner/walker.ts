@@ -7,8 +7,9 @@ import * as path from "path";
 import { inheritedLevels } from "./levels";
 import { detectIgnoreCase, readIgnoreFile } from "./repository";
 import { ALWAYS_IGNORED_DIR_NAMES, PROTECTION_FILE } from "./types";
-import type { IgnoreSources, ReincludeBases } from "./types";
+import type { IgnoreSources, ReincludeBases, ScannerOptions } from "./types";
 import { makeLevel, toPosixPath, verdictOf } from "./verdict";
+import { combinedVerdict } from "./override";
 
 /**
  * Recursively walks `rootDir` and returns every file's path relative to
@@ -23,20 +24,34 @@ import { makeLevel, toPosixPath, verdictOf } from "./verdict";
  */
 export async function collectNonIgnoredFiles(
   rootDir: string,
+  options: ScannerOptions = {},
 ): Promise<string[]> {
+  const overrideGitignore = options.overrideGitignore === true;
   const results: string[] = [];
   // Walk the real directory: a workspace opened through a junction must still
   // find the repository above it, and its ignore levels are anchored to real
   // paths.
   const root = await fs.realpath(rootDir).catch(() => path.resolve(rootDir));
   const ignorecase = await detectIgnoreCase(root);
-  const { levels, bases, excluded } = await inheritedLevels(root, ignorecase);
+  const { levels, bases, excluded } = await inheritedLevels(
+    root,
+    ignorecase,
+    overrideGitignore,
+  );
   if (excluded) {
     // An ancestor rule excludes the workspace folder itself, so nothing inside
     // it is a file git (or the project) would track.
     return [];
   }
-  await walk(root, root, levels, bases, results, ignorecase);
+  await walk(
+    root,
+    root,
+    levels,
+    bases,
+    results,
+    ignorecase,
+    overrideGitignore,
+  );
   return results.sort();
 }
 
@@ -47,6 +62,7 @@ async function walk(
   bases: ReincludeBases,
   results: string[],
   ignorecase: boolean,
+  overrideGitignore: boolean,
 ): Promise<void> {
   let sources = levels;
 
@@ -82,16 +98,28 @@ async function walk(
 
     const fullPath = path.join(currentDir, entry.name);
     const isDirectory = entry.isDirectory();
-    const gitVerdict = verdictOf(fullPath, isDirectory, sources.git, bases.git);
-    const clipVerdict = verdictOf(
-      fullPath,
-      isDirectory,
-      sources.clip,
-      bases.clip,
-    );
-
-    if (gitVerdict === "ignored" || clipVerdict === "ignored") {
-      continue;
+    let gitVerdict: "ignored" | "unignored" | "none";
+    let clipVerdict: "ignored" | "unignored" | "none";
+    let sharedUnignored = false;
+    if (overrideGitignore) {
+      const combined = combinedVerdict(fullPath, isDirectory, sources, bases.git);
+      gitVerdict = combined.verdict;
+      clipVerdict = "none";
+      if (combined.verdict === "ignored") {
+        continue;
+      }
+      sharedUnignored = combined.verdict === "unignored";
+    } else {
+      gitVerdict = verdictOf(fullPath, isDirectory, sources.git, bases.git);
+      clipVerdict = verdictOf(
+        fullPath,
+        isDirectory,
+        sources.clip,
+        bases.clip,
+      );
+      if (gitVerdict === "ignored" || clipVerdict === "ignored") {
+        continue;
+      }
     }
 
     if (entry.isSymbolicLink()) {
@@ -102,11 +130,25 @@ async function walk(
     if (isDirectory) {
       // A directory re-included by a deeper ignore file re-includes its whole
       // subtree, per source; shallower levels are then evaluated against it.
-      const childBases: ReincludeBases = {
-        git: gitVerdict === "unignored" ? fullPath : bases.git,
-        clip: clipVerdict === "unignored" ? fullPath : bases.clip,
-      };
-      await walk(rootDir, fullPath, sources, childBases, results, ignorecase);
+      // Under the override the base is shared, so it carries both sources.
+      const childBases: ReincludeBases = overrideGitignore
+        ? {
+            git: sharedUnignored ? fullPath : bases.git,
+            clip: sharedUnignored ? fullPath : bases.clip,
+          }
+        : {
+            git: gitVerdict === "unignored" ? fullPath : bases.git,
+            clip: clipVerdict === "unignored" ? fullPath : bases.clip,
+          };
+      await walk(
+        rootDir,
+        fullPath,
+        sources,
+        childBases,
+        results,
+        ignorecase,
+        overrideGitignore,
+      );
     } else if (entry.isFile()) {
       const relFromRoot = toPosixPath(path.relative(rootDir, fullPath));
       results.push(relFromRoot);

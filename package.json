@@ -118,6 +118,12 @@
           "default": 15000,
           "minimum": 100,
           "markdownDescription": "Overall wall-clock timeout, in milliseconds, for one `grep` search across all batches."
+        },
+        "reptclip.overrideGitignore": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "markdownDescription": "Let `.reptclipignore` negations (`!`) re-include files that `.gitignore` excludes, at the same or a deeper directory. Off by default. Only affects what is read into the context: a diff still cannot write a file the repository ignores."
         }
       }
     }
