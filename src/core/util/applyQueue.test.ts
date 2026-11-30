@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 
 const { withLock, pendingCount } =
-  require("./util/applyQueue") as typeof import("./util/applyQueue");
+  require("./applyQueue") as typeof import("./applyQueue");
 
 /** Lets every pending microtask/timer tick run before asserting. */
 async function settle(): Promise<void> {

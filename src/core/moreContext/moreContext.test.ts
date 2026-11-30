@@ -49,7 +49,7 @@ test.after(() => {
 });
 
 const { parseMoreContextCommands, moreContext } =
-  require("./moreContext") as typeof import("./moreContext");
+  require("./index") as typeof import("./index");
 
 test("parseMoreContextCommands parses valid cat command", () => {
   const commands = parseMoreContextCommands("cat src/main.ts");
@@ -445,10 +445,7 @@ test("--max-depth is counted from the search target, not the project root", asyn
     "utf8",
   );
 
-  const result = await moreContext(
-    rootDir,
-    'grep --max-depth 1 "needle" sub',
-  );
+  const result = await moreContext(rootDir, 'grep --max-depth 1 "needle" sub');
   assert.ok(result.markdown.includes("sub/a.txt"), result.markdown);
   assert.ok(result.markdown.includes("sub/deep/b.txt"), result.markdown);
   assert.ok(!result.markdown.includes("deeper/c.txt"), result.markdown);

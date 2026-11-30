@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 };
 
 const { buildMarkdown } =
-  require("./context/markdownBuilder") as typeof import("./context/markdownBuilder");
+  require("./markdownBuilder") as typeof import("./markdownBuilder");
 
 test("buildMarkdown omits file sections when includeFiles is false", () => {
   const markdown = buildMarkdown({

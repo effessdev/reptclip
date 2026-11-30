@@ -28,7 +28,7 @@ async function loadGenerateContext(): Promise<{
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-gen-bundle-"));
   const outfile = path.join(dir, "generateContext.cjs");
   await esbuild.build({
-    entryPoints: [path.join(__dirname, "context", "generateContext.ts")],
+    entryPoints: [path.join(__dirname, "generateContext.ts")],
     bundle: true,
     platform: "node",
     format: "cjs",
