@@ -32,9 +32,7 @@ export function makeLevel(
   // Drop it for both sources, so one stray line in a shared ignore file cannot
   // open what the other source excludes. A leading space is part of the
   // pattern (` !` names a file), so it is not matched here.
-  const lines = content
-    .split(/\r?\n/)
-    .filter((line) => !/^!\s*$/.test(line));
+  const lines = content.split(/\r?\n/).filter((line) => !/^!\s*$/.test(line));
   const positiveLines = lines.filter((line) => {
     const trimmed = line.trim();
     return (
@@ -87,11 +85,23 @@ function isInheritedDirectoryExclusion(
   // also matches this path. A pattern without a trailing slash (`build`)
   // excludes the directory just like `build/`, so the rule list holds every
   // positive pattern, not only the slash-terminated ones.
-  const matchesBase = level.rules.some(
-    (rule) => rule.test(baseRelDir).ignored,
-  );
+  const matchesBase = level.rules.some((rule) => rule.test(baseRelDir).ignored);
   if (!matchesBase) {
     return false;
+  }
+
+  // A file can be excluded by a separate wildcard match even when the same
+  // positive rule also matches the re-included base directory (for example,
+  // `*.secret` matching both `bundle.secret/` and `bundle.secret/key.secret`).
+  // The directory re-include must not carry across and cancel that file match.
+  if (!isDirectory) {
+    const leaf = relativePath.split("/").pop() ?? "";
+    const leafMatch = level.rules.some(
+      (rule) => rule.test(candidate).ignored && rule.test(leaf).ignored,
+    );
+    if (leafMatch) {
+      return false;
+    }
   }
 
   // A rule that excludes this path but not the base is an independent
