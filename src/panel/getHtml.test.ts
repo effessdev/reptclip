@@ -61,9 +61,10 @@ test("the copy confirmation stays visible when the status is clamped", () => {
     resolve(__dirname, "../../webview-ui/style.css"),
     "utf8",
   );
-  // A mark appended after the text scrolls out of the 2.4em box exactly when
-  // the error is long, so the confirmation is an outline on the container.
-  assert.match(css, /\.status--copied\s*\{[^}]*box-shadow/);
+  // The confirmation is a container-level change (currently a background
+  // tint), so it stays visible when the text is clamped and scrolled. A mark
+  // appended after the text (::after) would scroll out exactly then.
+  assert.match(css, /\.status--copied\s*\{[^}]*background/);
   assert.doesNotMatch(css, /\.status--copied::after/);
 });
 
