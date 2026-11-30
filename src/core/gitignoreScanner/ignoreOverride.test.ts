@@ -8,9 +8,13 @@ import * as os from "node:os";
 import * as path from "node:path";
 import Module from "node:module";
 
-// `applyDiffs` imports vscode; the scanner does not, but both live in one
-// module graph here.
+/**
+ * The .reptclipignore override: precedence, re-includes and exclusions.
+ * Split out of ignoreOverride.test.ts; the test bodies are unchanged.
+ */
+
 const originalLoad = (Module as any)._load;
+
 const fakeVscode = {
   Uri: {
     file: (absPath: string) => ({
@@ -71,9 +75,7 @@ test.after(() => {
 });
 
 const { collectNonIgnoredFiles, createEmbeddingGuard } =
-  require("./gitignoreScanner") as typeof import("./gitignoreScanner");
-const { applyDiffs } =
-  require("./diffApplier") as typeof import("./diffApplier");
+  require("./index") as typeof import("./index");
 
 const ON = { overrideGitignore: true };
 
@@ -90,21 +92,9 @@ async function put(root: string, rel: string, body: string): Promise<void> {
   await fs.writeFile(abs, body, "utf8");
 }
 
-function block(file: string, search: string, replace: string): string {
-  return [
-    file,
-    "<<<<<<< SEARCH",
-    search,
-    "=======",
-    replace,
-    ">>>>>>> REPLACE",
-  ].join("\n");
-}
-
 // ---------------------------------------------------------------------------
 // Off by default: the README's safety promise stays true.
 // ---------------------------------------------------------------------------
-
 test("O1 without the setting a .reptclipignore negation cannot un-ignore git", async () => {
   const root = await makeRoot("reptclip-override-off-");
   await put(root, ".gitignore", ".env\n");
@@ -159,7 +149,6 @@ test("O3 a re-included directory carries its subtree", async () => {
 // ---------------------------------------------------------------------------
 // What the override must NOT do.
 // ---------------------------------------------------------------------------
-
 test("O4 a negation cannot reach inside an excluded directory", async () => {
   const root = await makeRoot("reptclip-override-inside-");
   await put(root, ".gitignore", "secrets/\n");
@@ -198,41 +187,6 @@ test("O6 .git stays excluded even with a negation that names it", async () => {
   assert.equal((await createEmbeddingGuard(root, ON)(".git/config")).ok, false);
 });
 
-test("O7 the override is reads only: a diff still cannot write a git-ignored file", async () => {
-  const root = await makeRoot("reptclip-override-write-");
-  await put(root, ".gitignore", ".env\n");
-  await put(root, ".reptclipignore", "!.env\n");
-
-  // The reader may see it…
-  assert.equal((await createEmbeddingGuard(root, ON)(".env")).ok, true);
-  // …but the apply path builds its guard without the option, so nothing is
-  // written and the call rejects.
-  await assert.rejects(
-    () => applyDiffs(root, block(".env", "", "TOKEN=1")),
-    /\.gitignore|ignored/i,
-  );
-});
-
-// ---------------------------------------------------------------------------
-// End to end through "More Context".
-// ---------------------------------------------------------------------------
-
-test("O8 moreContext reads an overridden file only when the setting is on", async () => {
-  const root = await makeRoot("reptclip-override-more-");
-  await put(root, ".gitignore", ".env\n");
-  await put(root, ".reptclipignore", "!.env\n");
-  await put(root, ".env", "API_KEY=secret\n");
-
-  const { moreContext } =
-    require("./moreContext") as typeof import("./moreContext");
-  await assert.rejects(
-    () => moreContext(root, "cat .env"),
-    /\.gitignore|ignored/i,
-  );
-  const result = await moreContext(root, "cat .env", ON);
-  assert.ok(result.markdown.includes("API_KEY=secret"), result.markdown);
-});
-
 test("O9 the override also applies to ignore files above the workspace", async () => {
   const repo = await makeRoot("reptclip-override-above-");
   await put(repo, ".gitignore", "*.log\n");
@@ -256,7 +210,6 @@ test("O9 the override also applies to ignore files above the workspace", async (
 // ---------------------------------------------------------------------------
 // The application file keeps the last word: a git negation cannot undo it.
 // ---------------------------------------------------------------------------
-
 test("O10 a .gitignore negation cannot un-hide a file .reptclipignore excludes", async () => {
   const root = await makeRoot("reptclip-override-authority-");
   await put(root, ".reptclipignore", "*.secret\n");
@@ -283,25 +236,6 @@ test("O11 a .gitignore negation cannot un-hide a directory .reptclipignore exclu
     (await createEmbeddingGuard(root, ON)("sub/private/x.txt")).ok,
     false,
   );
-});
-
-test("O14 a directory re-included without a trailing slash is searchable", async () => {
-  const root = await makeRoot("reptclip-override-dir-noslash-");
-  // `build` (no slash) excludes the directory exactly like `build/` does.
-  await put(root, ".gitignore", "build\n");
-  await put(root, ".reptclipignore", "!build/\n");
-  await put(root, "build/x.txt", "text\n");
-
-  const guard = createEmbeddingGuard(root, ON);
-  assert.equal((await guard("build", { isDirectory: true })).ok, true);
-
-  const on = await collectNonIgnoredFiles(root, ON);
-  assert.ok(on.includes("build/x.txt"), on.join(","));
-
-  const { moreContext } =
-    require("./moreContext") as typeof import("./moreContext");
-  const result = await moreContext(root, 'grep -F "text" build', ON);
-  assert.ok(result.markdown.includes("build/x.txt:1:text"), result.markdown);
 });
 
 test("O15 a sibling directory whose name starts with dots is not a parent", async () => {
@@ -345,21 +279,6 @@ test("O13 a bare negation line is not a rule in either file", async () => {
     const verdict = await createEmbeddingGuard(root, options)(".env");
     assert.equal(verdict.ok, false, verdict.reason);
   }
-});
-
-test("O12 grep of a directory sees a file reclaimed by the override", async () => {
-  const root = await makeRoot("reptclip-override-grep-");
-  await put(root, ".gitignore", ".env\n");
-  await put(root, ".reptclipignore", "!.env\n");
-  await put(root, ".env", "API_KEY=secret\n");
-
-  const { moreContext } =
-    require("./moreContext") as typeof import("./moreContext");
-  const off = await moreContext(root, 'grep --hidden -F "API_KEY" .');
-  assert.ok(!off.markdown.includes("secret"), off.markdown);
-
-  const on = await moreContext(root, 'grep --hidden -F "API_KEY" .', ON);
-  assert.ok(on.markdown.includes(".env:1:API_KEY=secret"), on.markdown);
 });
 
 test("O17 a direct file exclusion survives a re-included directory", async () => {

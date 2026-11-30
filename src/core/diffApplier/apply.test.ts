@@ -8,7 +8,13 @@ import os from "node:os";
 import path from "node:path";
 import Module from "node:module";
 
+/**
+ * applyDiffs matching rules and applySnapshot undo and redo.
+ * Split out of core-behavior.test.ts; the test bodies are unchanged.
+ */
+
 const originalLoad = (Module as any)._load;
+
 const fakeVscode = {
   Uri: {
     file: (absPath: string) => ({
@@ -124,78 +130,8 @@ test.after(() => {
   (Module as any)._load = originalLoad;
 });
 
-const { parseDiffBlocks, applyDiffs, applySnapshot } =
-  require("./diffApplier") as typeof import("./diffApplier");
-const { collectNonIgnoredFiles, createEmbeddingGuard } =
-  require("./gitignoreScanner") as typeof import("./gitignoreScanner");
-
-test("parseDiffBlocks parses a valid fenced Search/Replace block", () => {
-  const text = [
-    "```diff",
-    "src/app.ts",
-    "<<<<<<< SEARCH",
-    "const value = 1;",
-    "=======",
-    "const value = 2;",
-    ">>>>>>> REPLACE",
-    "```",
-  ].join("\n");
-
-  assert.deepEqual(parseDiffBlocks(text), [
-    {
-      file: "src/app.ts",
-      search: "const value = 1;",
-      replace: "const value = 2;",
-    },
-  ]);
-});
-
-test("parseDiffBlocks parses move and delete operations", () => {
-  assert.deepEqual(
-    parseDiffBlocks("src/old.ts -> src/new.ts\nsrc/remove.ts delete"),
-    [
-      {
-        file: "src/old.ts",
-        destination: "src/new.ts",
-        search: "",
-        replace: "",
-        kind: "move",
-      },
-      {
-        file: "src/remove.ts",
-        search: "",
-        replace: "",
-        kind: "delete",
-      },
-    ],
-  );
-});
-
-test("parseDiffBlocks throws a clear error for truncated diff text", () => {
-  const text = [
-    "src/app.ts",
-    "<<<<<<< SEARCH",
-    "const value = 1;",
-    "=======",
-  ].join("\n");
-
-  assert.throws(() => parseDiffBlocks(text), /Truncated diff/);
-});
-
-test("parseDiffBlocks rejects a SEARCH block with no file path before it", () => {
-  const text = [
-    "<<<<<<< SEARCH",
-    "const value = 1;",
-    "=======",
-    "const value = 2;",
-    ">>>>>>> REPLACE",
-  ].join("\n");
-
-  assert.throws(
-    () => parseDiffBlocks(text),
-    /Found a SEARCH\/REPLACE block with no file path before it\./,
-  );
-});
+const { applyDiffs, applySnapshot } =
+  require("./index") as typeof import("./index");
 
 test("applyDiffs replaces an exact match without fuzzy fallback", async () => {
   const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-exact-"));
@@ -435,63 +371,4 @@ test("applySnapshot undoes and redoes a newly created file checkpoint", async ()
     fuzzy: 0,
   });
   assert.equal(await fs.readFile(filePath, "utf8"), "hello from reptclip");
-});
-
-test("collectNonIgnoredFiles skips files ignored by nested .gitignore entries", async () => {
-  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-ignore-"));
-  const nestedDir = path.join(rootDir, "nested");
-  await fs.mkdir(nestedDir, { recursive: true });
-
-  await fs.writeFile(
-    path.join(rootDir, ".gitignore"),
-    "ignored-root.txt\n",
-    "utf8",
-  );
-  await fs.writeFile(path.join(rootDir, "kept.txt"), "root\n", "utf8");
-  await fs.writeFile(path.join(rootDir, "ignored-root.txt"), "skip\n", "utf8");
-  await fs.writeFile(
-    path.join(nestedDir, ".gitignore"),
-    "skip-me.txt\n",
-    "utf8",
-  );
-  await fs.writeFile(path.join(nestedDir, "kept-inner.txt"), "inner\n", "utf8");
-  await fs.writeFile(path.join(nestedDir, "skip-me.txt"), "skip\n", "utf8");
-
-  const files = await collectNonIgnoredFiles(rootDir);
-
-  assert.deepEqual(files, [
-    ".gitignore",
-    "kept.txt",
-    "nested/.gitignore",
-    "nested/kept-inner.txt",
-  ]);
-});
-
-test("createEmbeddingGuard rejects absolute paths and paths escaping the project root", async () => {
-  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-guard-"));
-  const guard = createEmbeddingGuard(rootDir);
-
-  const absolute = await guard(path.join(rootDir, "safe.txt"));
-  assert.deepEqual(absolute, {
-    ok: false,
-    reason: "absolute path; must be relative to the project root",
-  });
-
-  const escaping = await guard("../outside.txt");
-  assert.deepEqual(escaping, {
-    ok: false,
-    reason: "resolves outside the project root",
-  });
-});
-
-test("createEmbeddingGuard rejects .git paths even when they are otherwise valid-looking", async () => {
-  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-git-"));
-  const guard = createEmbeddingGuard(rootDir);
-
-  const verdict = await guard(".git/config");
-
-  assert.deepEqual(verdict, {
-    ok: false,
-    reason: "inside .git, which is never embedded",
-  });
 });

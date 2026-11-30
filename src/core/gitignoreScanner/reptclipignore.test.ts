@@ -8,9 +8,13 @@ import * as os from "node:os";
 import * as path from "node:path";
 import Module from "node:module";
 
-// `applyDiffs` imports vscode; the scanner does not, but both live in the same
-// module graph once the write-path test is in this file.
+/**
+ * Rules from .reptclipignore files: nesting, negation, aliases and the confirmation to edit them.
+ * Split out of reptclipignore.test.ts; the test bodies are unchanged.
+ */
+
 const originalLoad = (Module as any)._load;
+
 const fakeVscode = {
   Uri: {
     file: (absPath: string) => ({
@@ -50,9 +54,9 @@ test.after(() => {
 });
 
 const { collectNonIgnoredFiles, createEmbeddingGuard } =
-  require("./gitignoreScanner") as typeof import("./gitignoreScanner");
+  require("./index") as typeof import("./index");
 const { applyDiffs } =
-  require("./diffApplier") as typeof import("./diffApplier");
+  require("../diffApplier") as typeof import("../diffApplier");
 
 async function makeRoot(prefix: string): Promise<string> {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), prefix));

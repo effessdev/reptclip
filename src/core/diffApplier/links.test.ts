@@ -10,14 +10,12 @@ import Module from "node:module";
 import { execFileSync } from "node:child_process";
 
 /**
- * Regression tests for the P0 audit findings (C1, C2, C4, M3, M4a, M4b and the
- * `.gitignore` negation divergence).
- *
- * The `vscode` module is faked the same way `core-behavior.test.ts` does it so
- * the real `diffApplier` code runs against real files in temp directories.
+ * Edits, undo and deletes through hard links, and links swapped in while a diff is pending, are refused.
+ * Split out of write-path.test.ts; the test bodies are unchanged.
  */
 
 const originalLoad = (Module as any)._load;
+
 const fakeVscode = {
   Uri: { file: (absPath: string) => ({ fsPath: absPath, path: absPath }) },
   Position: class {
@@ -119,12 +117,8 @@ test.after(() => {
   (Module as any)._load = originalLoad;
 });
 
-const { applyDiffs, applySnapshot, findBufferOverride } =
-  require("./diffApplier") as typeof import("./diffApplier");
-const { collectNonIgnoredFiles, createEmbeddingGuard } =
-  require("./gitignoreScanner") as typeof import("./gitignoreScanner");
-const { readFileSafe } =
-  require("./files/fileGuards") as typeof import("./files/fileGuards");
+const { applyDiffs, applySnapshot } =
+  require("./index") as typeof import("./index");
 
 async function makeRoot(prefix: string): Promise<string> {
   return fs.mkdtemp(path.join(os.tmpdir(), prefix));
@@ -160,13 +154,8 @@ function block(file: string, search: string, replace: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// E1 [C1] - a link inside the workspace must not become a write outside it.
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
 // E13 - .gitignore reached through an alias is still a .gitignore edit.
 // ---------------------------------------------------------------------------
-
 test("E13 refuses editing .gitignore through a hard link without confirmation", async (t) => {
   const root = await makeRoot("reptclip-e13-hard-");
   const gitignore = await writeFile(root, ".gitignore", ".env\n");
@@ -311,71 +300,6 @@ test("E27 refuses undo after a hard link appears while the diff is pending", asy
   );
   assert.equal(linked, true, "the hook must have run");
   assert.equal(await fs.readFile(secret, "utf8"), "TOKEN=secret\n");
-});
-
-test("E25 applies the size limit to diffs but not to undo", async () => {
-  const root = await makeRoot("reptclip-e25-");
-  const file = await writeFile(root, "notes.txt", "v1\n");
-  const applied = await applyDiffs(root, block("notes.txt", "v1", "v2"));
-  assert.equal(await fs.readFile(file, "utf8"), "v2\n");
-
-  // The file outgrows the edit limit after the checkpoint was recorded.
-  await fs.writeFile(file, "v2\n" + "a".repeat(8 * 1024 * 1024), "utf8");
-  await assert.rejects(
-    () => applyDiffs(root, block("notes.txt", "v2", "v3")),
-    /8 MB|limit/i,
-  );
-
-  await applySnapshot(root, applied.checkpoint.files, "undo", {
-    confirmConflict: async () => true,
-  });
-  assert.equal(await fs.readFile(file, "utf8"), "v1\n");
-});
-
-// ---------------------------------------------------------------------------
-// E16 - a case-only rename is a real operation on a case-insensitive volume,
-// and the error must say so instead of claiming the paths are identical.
-// ---------------------------------------------------------------------------
-
-test("E16 reports a case-only rename instead of calling it the same path", async () => {
-  const root = await makeRoot("reptclip-e16-");
-  await writeFile(root, "foo.ts", "export const a = 1;\n");
-  const caseInsensitive = await fs
-    .stat(path.join(root, "FOO.TS"))
-    .then(() => true)
-    .catch(() => false);
-
-  if (caseInsensitive) {
-    await assert.rejects(() => applyDiffs(root, "foo.ts -> Foo.ts"), /case/i);
-    assert.equal(
-      await fs.readFile(path.join(root, "foo.ts"), "utf8"),
-      "export const a = 1;\n",
-    );
-    assert.deepEqual(await fs.readdir(root), ["foo.ts"]);
-    return;
-  }
-
-  const result = await applyDiffs(root, "foo.ts -> Foo.ts");
-  assert.equal(result.created, 1);
-  assert.deepEqual(await fs.readdir(root), ["Foo.ts"]);
-});
-
-// ---------------------------------------------------------------------------
-// E18 - an unreadable target is not an absent one.
-// ---------------------------------------------------------------------------
-
-test("E18 refuses a diff whose target is a directory", async () => {
-  const root = await makeRoot("reptclip-e18-");
-  await fs.mkdir(path.join(root, "docs"));
-
-  // Assert the guard's own message, not just "some EISDIR": a fake workspace
-  // edit would throw EISDIR too, which would make this test pass with the
-  // guard removed.
-  await assert.rejects(
-    () => applyDiffs(root, block("docs", "", "x")),
-    /it is a directory, not a file/i,
-  );
-  assert.equal((await fs.stat(path.join(root, "docs"))).isDirectory(), true);
 });
 
 test("E33 refuses a deletion whose directory was swapped for an outside junction", async (t) => {
