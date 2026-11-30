@@ -133,7 +133,10 @@ test("O2 a deeper .reptclipignore negation wins over a shallower git rule", asyn
   const on = await collectNonIgnoredFiles(root, ON);
   assert.ok(on.includes("nested/keep.log"), on.join(","));
   assert.ok(!on.includes("nested/other.log"), on.join(","));
-  assert.equal((await createEmbeddingGuard(root, ON)("nested/keep.log")).ok, true);
+  assert.equal(
+    (await createEmbeddingGuard(root, ON)("nested/keep.log")).ok,
+    true,
+  );
 });
 
 test("O3 a re-included directory carries its subtree", async () => {
@@ -147,7 +150,10 @@ test("O3 a re-included directory carries its subtree", async () => {
 
   const on = await collectNonIgnoredFiles(root, ON);
   assert.ok(on.includes("build/app.txt"), on.join(","));
-  assert.equal((await createEmbeddingGuard(root, ON)("build/app.txt")).ok, true);
+  assert.equal(
+    (await createEmbeddingGuard(root, ON)("build/app.txt")).ok,
+    true,
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -217,9 +223,8 @@ test("O8 moreContext reads an overridden file only when the setting is on", asyn
   await put(root, ".reptclipignore", "!.env\n");
   await put(root, ".env", "API_KEY=secret\n");
 
-  const { moreContext } = require("./moreContext") as typeof import(
-    "./moreContext"
-  );
+  const { moreContext } =
+    require("./moreContext") as typeof import("./moreContext");
   await assert.rejects(
     () => moreContext(root, "cat .env"),
     /\.gitignore|ignored/i,
@@ -242,7 +247,10 @@ test("O9 the override also applies to ignore files above the workspace", async (
   const on = await collectNonIgnoredFiles(workspace, ON);
   assert.ok(on.includes("keep.log"), on.join(","));
   assert.ok(!on.includes("other.log"), on.join(","));
-  assert.equal((await createEmbeddingGuard(workspace, ON)("keep.log")).ok, true);
+  assert.equal(
+    (await createEmbeddingGuard(workspace, ON)("keep.log")).ok,
+    true,
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -290,9 +298,8 @@ test("O14 a directory re-included without a trailing slash is searchable", async
   const on = await collectNonIgnoredFiles(root, ON);
   assert.ok(on.includes("build/x.txt"), on.join(","));
 
-  const { moreContext } = require("./moreContext") as typeof import(
-    "./moreContext"
-  );
+  const { moreContext } =
+    require("./moreContext") as typeof import("./moreContext");
   const result = await moreContext(root, 'grep -F "text" build', ON);
   assert.ok(result.markdown.includes("build/x.txt:1:text"), result.markdown);
 });
@@ -346,12 +353,45 @@ test("O12 grep of a directory sees a file reclaimed by the override", async () =
   await put(root, ".reptclipignore", "!.env\n");
   await put(root, ".env", "API_KEY=secret\n");
 
-  const { moreContext } = require("./moreContext") as typeof import(
-    "./moreContext"
-  );
+  const { moreContext } =
+    require("./moreContext") as typeof import("./moreContext");
   const off = await moreContext(root, 'grep --hidden -F "API_KEY" .');
   assert.ok(!off.markdown.includes("secret"), off.markdown);
 
   const on = await moreContext(root, 'grep --hidden -F "API_KEY" .', ON);
   assert.ok(on.markdown.includes(".env:1:API_KEY=secret"), on.markdown);
+});
+
+test("O17 a direct file exclusion survives a re-included directory", async () => {
+  const root = await makeRoot("reptclip-override-direct-file-");
+  await put(root, ".gitignore", "*.secret\n!bundle.secret/\n");
+  await put(root, "bundle.secret/public.txt", "PUBLIC\n");
+  await put(root, "bundle.secret/key.secret", "SECRET\n");
+
+  const listed = await collectNonIgnoredFiles(root);
+  assert.ok(listed.includes("bundle.secret/public.txt"), listed.join(","));
+  assert.ok(!listed.includes("bundle.secret/key.secret"), listed.join(","));
+
+  assert.equal(
+    (await createEmbeddingGuard(root)("bundle.secret/public.txt")).ok,
+    true,
+  );
+  assert.equal(
+    (await createEmbeddingGuard(root)("bundle.secret/key.secret")).ok,
+    false,
+  );
+});
+
+test("O15 a sibling directory whose name starts with dots is not a parent", async () => {
+  const root = await makeRoot("reptclip-override-dotdot-name-");
+  await put(root, "nested/.gitignore", "*.log\n");
+  await put(root, "nested/..cache/.reptclipignore", "!x.log\n");
+  await put(root, "nested/..cache/x.log", "text\n");
+
+  const on = await collectNonIgnoredFiles(root, ON);
+  assert.ok(on.includes("nested/..cache/x.log"), on.join(","));
+  assert.equal(
+    (await createEmbeddingGuard(root, ON)("nested/..cache/x.log")).ok,
+    true,
+  );
 });
