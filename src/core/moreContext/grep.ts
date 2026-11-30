@@ -69,9 +69,15 @@ function searchWithTimeout(
  * subtree — this is how grepts' own `respectGitignore` walk gets replicated
  * here. An explicit file bypasses that filter exactly as it does today; the
  * embedding guard still runs on every result either way.
+ *
+ * Batching replaced grepts' directory walk, so the walk's three filters are
+ * re-applied here, relative to the target directory: `hidden`, `maxDepth`,
+ * and `glob`. Without this they would be accepted by the parser and ignored,
+ * and a plain `grep` would start reading dotfiles that the walk used to skip.
  */
 async function collectSearchFiles(
   rootDir: string,
+  request: GrepRequest,
   absPaths: string[],
   getNonIgnoredFiles: () => Promise<string[]>,
 ): Promise<{ absPath: string; size: number }[]> {
@@ -91,8 +97,12 @@ async function collectSearchFiles(
       if (!stat.isDirectory()) {
         continue;
       }
+      // A directory is measured through its real path: the guard resolves
+      // links, and the file list comes from the real tree, so a target spelled
+      // through a junction (or the workspace root itself) has to match it.
+      const target = await fs.realpath(absPath).catch(() => absPath);
       const relPrefix = path
-        .relative(rootDir, absPath)
+        .relative(rootDir, target)
         .split(/[\\/]+/)
         .join("/");
       const nonIgnored = await getNonIgnoredFiles();
@@ -104,7 +114,30 @@ async function collectSearchFiles(
         ) {
           continue;
         }
+        const relToTarget =
+          relPrefix === "" ? relPath : relPath.slice(relPrefix.length + 1);
+        const segments = relToTarget.split("/");
+        if (
+          !request.hidden &&
+          segments.some((segment) => segment.startsWith("."))
+        ) {
+          continue;
+        }
+        // grepts counts depth from the target directory: a file directly in it
+        // is depth 0, so `--max-depth 1` still reaches one subdirectory down.
+        if (
+          request.maxDepth !== undefined &&
+          segments.length - 1 > request.maxDepth
+        ) {
+          continue;
+        }
         const fileAbsPath = path.join(rootDir, relPath);
+        if (
+          request.glob !== undefined &&
+          !matchesGlob(fileAbsPath, request.glob)
+        ) {
+          continue;
+        }
         if (seen.has(fileAbsPath)) {
           continue;
         }
@@ -123,6 +156,25 @@ async function collectSearchFiles(
     }
   }
   return out;
+}
+
+/**
+ * The glob rule grepts' walker applies while expanding a directory: `*.ext`
+ * and `!*.ext` are suffix tests on the file name, anything else is a
+ * substring test. Kept in step with the walker so `-g` means the same thing
+ * after batching moved collection out of it. The walker split on "/", so on
+ * Windows a plain substring pattern matched the whole path; matching the name
+ * on every platform is deliberate.
+ */
+function matchesGlob(absPath: string, globPattern: string): boolean {
+  const fileName = path.basename(absPath);
+  if (globPattern.startsWith("*.")) {
+    return fileName.endsWith(globPattern.slice(1));
+  }
+  if (globPattern.startsWith("!*.")) {
+    return !fileName.endsWith(globPattern.slice(2));
+  }
+  return fileName.includes(globPattern.replace(/\*/g, ""));
 }
 
 /**
@@ -197,6 +249,14 @@ export async function runGrep(
 ): Promise<{ output: string; resultCount: number }> {
   const grepts: GreptsModule = await import("grepts");
 
+  // Every collected path comes from the real directory (the scan and the guard
+  // both resolve links), so relative paths must be measured against it too. A
+  // workspace opened through a junction, a short 8.3 name or a symlinked parent
+  // would otherwise produce prefixes that match nothing.
+  const rootReal = await fs
+    .realpath(rootDir)
+    .catch(() => path.resolve(rootDir));
+
   let regex: RegExp;
   try {
     regex = grepts.buildRegex(
@@ -215,7 +275,12 @@ export async function runGrep(
     );
   }
 
-  const files = await collectSearchFiles(rootDir, absPaths, getNonIgnoredFiles);
+  const files = await collectSearchFiles(
+    rootReal,
+    request,
+    absPaths,
+    getNonIgnoredFiles,
+  );
   if (files.length === 0) {
     return { output: "(no matches)", resultCount: 0 };
   }
@@ -295,7 +360,7 @@ export async function runGrep(
 
     for (const result of batchResults) {
       const relPath = path
-        .relative(rootDir, result.filePath)
+        .relative(rootReal, result.filePath)
         .split(/[\\/]+/)
         .join("/");
       const verdict = await guard(relPath);

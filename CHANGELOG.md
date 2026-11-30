@@ -11,6 +11,7 @@ SPDX-License-Identifier: GPL-3.0-only
 - Fixed a race condition where overlapping Apply/Undo/Redo operations on the same project could lose edits or corrupt the history stack (by [ManSio](https://github.com/ManSio))
 - Sped up "Context" generation for large projects via parallel file reads (by [ManSio](https://github.com/ManSio))
 - Add timeout, progress, and resumability for `grep` searches
+- Restored `grep` directory filters after batching: `--hidden`, `-g/--glob` and `--max-depth` were accepted but ignored, so a plain search also read dotfiles such as `.env` (by [ManSio](https://github.com/ManSio))
 - Added support for `.reptclipignore` files (by [ManSio](https://github.com/ManSio))
 - Fixed workspace folders being incorrectly excluded when re-included by a nested `.gitignore` (by [ManSio](https://github.com/ManSio))
 - Added VS Code settings to override AI instructions and configure `grep` search batch size and timeout
