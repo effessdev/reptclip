@@ -173,7 +173,7 @@ export async function moreContext(
     searchResultCount += result.resultCount;
   }
 
-  const markdown = `# Files\n\n` + sections.join("\n\n") + "\n";
+  const markdown = sections.join("\n\n") + (sections.length > 0 ? "\n" : "");
 
   return {
     markdown,
