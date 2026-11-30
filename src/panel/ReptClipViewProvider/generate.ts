@@ -97,7 +97,7 @@ export async function handleMoreContext(
     // of the `moreContext` module graph are otherwise required eagerly via a
     // static import, which blocks `resolveWebviewView` from rendering the
     // panel until that whole chain finishes loading.
-    const { moreContext } = await import("../../core/moreContext");
+    const { moreContext } = await import("../../core/moreContext/index.js");
     const result = await moreContext(rootDir, clipboardText, {
       grepBatchBytes: config.get<number>("searchBatchSize", 4 * 1024 * 1024),
       grepTimeoutMs: config.get<number>("searchTimeout", 15_000),
