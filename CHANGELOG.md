@@ -10,6 +10,7 @@ SPDX-License-Identifier: GPL-3.0-only
 - Added ReDoS protection in `grep` (by [ManSio](https://github.com/ManSio))
 - Fixed a race condition where overlapping Apply/Undo/Redo operations on the same project could lose edits or corrupt the history stack (by [ManSio](https://github.com/ManSio))
 - Sped up "Context" generation for large projects via parallel file reads (by [ManSio](https://github.com/ManSio))
+- Clicking the status line copies its full text to the clipboard (by [ManSio](https://github.com/ManSio))
 - Add timeout, progress, and resumability for `grep` searches
 - Restored `grep` directory filters after batching: `--hidden`, `-g/--glob` and `--max-depth` were accepted but ignored, so a plain search also read dotfiles such as `.env` (by [ManSio](https://github.com/ManSio))
 - Added support for `.reptclipignore` files (by [ManSio](https://github.com/ManSio))

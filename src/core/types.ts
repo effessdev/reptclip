@@ -95,7 +95,8 @@ export type HostToWebviewMessage =
       exclude: boolean[];
     }
   | { type: "moreContextProgress"; percent: number }
-  | { type: "runProgress"; text: string };
+  | { type: "runProgress"; text: string }
+  | { type: "statusCopyResult"; ok: boolean; requestId: number };
 
 /** Messages sent from the webview to the extension host. */
 export type WebviewToHostMessage =
@@ -107,4 +108,5 @@ export type WebviewToHostMessage =
   | { type: "undo" }
   | { type: "redo" }
   | { type: "suggest"; requestId: number; prefix: string }
-  | { type: "highlight"; requestId: number; attach: string; exclude: string };
+  | { type: "highlight"; requestId: number; attach: string; exclude: string }
+  | { type: "copyStatus"; text: string; requestId: number };

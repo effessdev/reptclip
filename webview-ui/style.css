@@ -434,12 +434,43 @@ button#redoBtn:disabled {
   line-height: 1.2;
   font-size: 0.85em;
   opacity: 0.85;
+  cursor: pointer;
+  border-radius: 2px;
   scrollbar-width: thin;
   scrollbar-color: var(
       --vscode-scrollbarSlider-background,
       rgba(128, 128, 128, 0.6)
     )
     transparent;
+}
+
+.status:hover {
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.15));
+}
+
+.status:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+
+.status--copied {
+  /* An outline on the container stays visible when the text is clamped and
+     scrolled, unlike a mark appended after the last character. */
+  box-shadow: inset 0 0 0 1px var(--vscode-charts-green, #89d185);
+}
+
+/* Announce copy feedback to screen readers without adding it to the visible
+   status text (which would end up on the clipboard on the next click). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 .status::-webkit-scrollbar {

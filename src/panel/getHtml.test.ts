@@ -34,3 +34,47 @@ test("status starts with the copy instructions", () => {
     /<span id="status"[^>]*>Click "Context" or press Enter inside an input to copy<\/span>/,
   );
 });
+
+test("the status line is a copy control wired to the host clipboard", () => {
+  assert.match(source, /id="status"[^>]*role="button"/);
+  assert.match(source, /id="status"[^>]*tabindex="0"/);
+  assert.match(source, /id="status"[^>]*title="Click to copy the status"/);
+  assert.match(source, /id="status"[^>]*aria-describedby="status-copy-hint"/);
+  assert.match(source, /id="status-copy-hint"[^>]*>Copy the status to the clipboard</);
+  assert.match(source, /id="status-copy-feedback"[^>]*role="status"/);
+
+  const webview = readFileSync(
+    resolve(__dirname, "../../webview-ui/main.js"),
+    "utf8",
+  );
+  assert.match(webview, /els\.status\.addEventListener\("click", copyStatus\)/);
+  assert.match(webview, /type: "copyStatus"/);
+  assert.match(webview, /requestId: latestCopy\.id/);
+  assert.match(webview, /message\.requestId !== latestCopy\.id/);
+  assert.match(webview, /message\.type === "statusCopyResult"/);
+  // Keyboard users get the same action, not just mouse users.
+  assert.match(webview, /els\.status\.addEventListener\("keydown"/);
+});
+
+test("the copy confirmation stays visible when the status is clamped", () => {
+  const css = readFileSync(
+    resolve(__dirname, "../../webview-ui/style.css"),
+    "utf8",
+  );
+  // A mark appended after the text scrolls out of the 2.4em box exactly when
+  // the error is long, so the confirmation is an outline on the container.
+  assert.match(css, /\.status--copied\s*\{[^}]*box-shadow/);
+  assert.doesNotMatch(css, /\.status--copied::after/);
+});
+
+test("the host routes copyStatus to the clipboard writer", () => {
+  const provider = readFileSync(
+    resolve(__dirname, "ReptClipViewProvider/index.ts"),
+    "utf8",
+  );
+  assert.match(provider, /case "copyStatus":/);
+  assert.match(
+    provider,
+    /handleCopyStatus\(message\.text, message\.requestId, post\)/,
+  );
+});

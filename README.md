@@ -160,7 +160,7 @@ The "Context", "More Context", and "Apply Diffs" buttons, along with the status 
 
 ### Overflow-free status area
 
-Status messages and errors wrap automatically instead of overflowing their container. If the content exceeds the available space, the status area becomes scrollable. This is rarely necessary, as there is usually enough room to display the messages.
+Status messages and errors wrap automatically instead of overflowing their container. If the content exceeds the available space, the status area becomes scrollable. Click the status line (or focus it and press Enter/Space) to copy the whole message, including the part scrolled out of view; a thin green ring confirms the copy. This is rarely necessary, as there is usually enough room to display the messages.
 
 ### Show labels checkbox
 

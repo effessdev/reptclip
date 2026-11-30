@@ -17,6 +17,7 @@ import { handleApplyDiffs } from "./apply";
 import { FileIndex } from "./fileIndex";
 import { handleMoreContext, handleRun } from "./generate";
 import { CheckpointHistory, type Post } from "./history";
+import { handleCopyStatus } from "./statusCopy";
 import { handleRedo, handleUndo } from "./undoRedo";
 
 export class ReptclipViewProvider implements vscode.WebviewViewProvider {
@@ -152,6 +153,11 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
 
           case "redo": {
             await handleRedo(rootDir, post, this.history);
+            return;
+          }
+
+          case "copyStatus": {
+            await handleCopyStatus(message.text, message.requestId, post);
             return;
           }
         }

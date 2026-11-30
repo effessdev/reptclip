@@ -25,6 +25,7 @@
     undoBtn: document.getElementById("undoBtn"),
     redoBtn: document.getElementById("redoBtn"),
     status: document.getElementById("status"),
+    statusCopyFeedback: document.getElementById("status-copy-feedback"),
     warning: document.getElementById("warning"),
     suggest: document.getElementById("suggest"),
     attachBackdrop: document.getElementById("attach-backdrop"),
@@ -239,6 +240,60 @@
   function setStatus(text, isError = false) {
     els.status.textContent = text;
     els.status.classList.toggle("status--error", isError);
+    invalidateCopy();
+  }
+
+  // The status line is clamped, so a click is the only way to get the whole
+  // message. The sandbox has no clipboard access: ask the host, and show the
+  // confirmation only once it confirms the write.
+  let statusCopiedTimer;
+  let copyRequestSeq = 0;
+  let latestCopy = null;
+
+  function clearStatusCopyFeedback() {
+    clearTimeout(statusCopiedTimer);
+    els.status.classList.remove("status--copied");
+    els.statusCopyFeedback.textContent = "";
+  }
+
+  // A new status invalidates a copy still in flight: its answer describes
+  // text that is no longer on screen.
+  function invalidateCopy() {
+    latestCopy = null;
+    clearStatusCopyFeedback();
+  }
+
+  function copyStatus() {
+    const text = els.status.textContent || "";
+    if (!text) {
+      return;
+    }
+    latestCopy = { id: ++copyRequestSeq, text };
+    vscode.postMessage({
+      type: "copyStatus",
+      text,
+      requestId: latestCopy.id,
+    });
+  }
+
+  function showStatusCopyResult(message) {
+    // Only the newest request may speak: a slower earlier click must not
+    // overwrite the feedback for the one the user made last. A status change
+    // already cleared `latestCopy` (see `setStatus`), so an answer that
+    // arrives after the text moved on is dropped here too.
+    if (!latestCopy || message.requestId !== latestCopy.id) {
+      return;
+    }
+    latestCopy = null;
+    // A hostile or malformed message must not turn a string "false" into a
+    // success; only a literal true is a success.
+    const ok = message.ok === true;
+    els.status.classList.toggle("status--copied", ok);
+    els.statusCopyFeedback.textContent = ok
+      ? "Status copied to clipboard"
+      : "Could not copy the status";
+    clearTimeout(statusCopiedTimer);
+    statusCopiedTimer = setTimeout(clearStatusCopyFeedback, 1500);
   }
 
   // Compact token count for the status line, e.g. 1234 -> "1.2K", 950 -> "950", 1,234,567 -> "1.2M".
@@ -567,6 +622,20 @@
   els.undoBtn.addEventListener("click", undo);
   els.redoBtn.addEventListener("click", redo);
 
+  els.status.addEventListener("click", copyStatus);
+  els.status.addEventListener("keydown", (event) => {
+    // Cancel the defaults for the activation keys first: a held Space would
+    // otherwise scroll the overflowing status area while suppressing repeats.
+    if (event.key !== "Enter" && event.key !== " ") {
+      return;
+    }
+    event.preventDefault();
+    if (event.repeat) {
+      return;
+    }
+    copyStatus();
+  });
+
   // Switching to another tab in the bottom panel fires a visibilitychange
   // before dynamic content is suspended — flush any debounced save so edits
   // typed right before the switch are never lost.
@@ -625,6 +694,11 @@
 
     if (message.type === "moreContextProgress") {
       setStatus(`Searching… ${message.percent}%`);
+      return;
+    }
+
+    if (message.type === "statusCopyResult") {
+      showStatusCopyResult(message);
       return;
     }
 
