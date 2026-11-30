@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import * as path from "path";
-import { collectNonIgnoredFiles } from "./gitignoreScanner";
-import type { ScannerOptions } from "./gitignoreScanner";
+import { collectNonIgnoredFiles } from "../gitignoreScanner";
+import type { ScannerOptions } from "../gitignoreScanner";
 
 const MAX_SUGGESTIONS = 50;
 

@@ -11,7 +11,7 @@ import {
   hasSavedProjectState,
   loadLabelsEnabled,
   saveLabelsEnabled,
-} from "../../core/projectStorage";
+} from "../projectStorage";
 import type { WebviewToHostMessage } from "../../core/types";
 import { handleApplyDiffs } from "./apply";
 import { FileIndex } from "./fileIndex";

@@ -31,7 +31,7 @@ export interface BuildMarkdownInput {
 // without escaping. esbuild inlines it as a string at build time (see the
 // `loader: { '.md': 'text' }` rule in esbuild.js), so nothing is read from
 // disk at runtime and the file never ships separately to users.
-import AI_INSTRUCTIONS_SECTION from "./ai-instructions.md";
+import AI_INSTRUCTIONS_SECTION from "../ai-instructions.md";
 
 /**
  * Produces the same overall shape as the original CLI's output:

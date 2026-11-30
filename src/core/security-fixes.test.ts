@@ -125,7 +125,7 @@ const { applyDiffs, applySnapshot, findBufferOverride } =
 const { collectNonIgnoredFiles, createEmbeddingGuard } =
   require("./gitignoreScanner") as typeof import("./gitignoreScanner");
 const { readFileSafe } =
-  require("./fileGuards") as typeof import("./fileGuards");
+  require("./files/fileGuards") as typeof import("./files/fileGuards");
 
 async function makeRoot(prefix: string): Promise<string> {
   return fs.mkdtemp(path.join(os.tmpdir(), prefix));

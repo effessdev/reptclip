@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import * as vscode from "vscode";
-import { UiState, defaultUiState } from "./types";
+import { UiState, defaultUiState } from "../core/types";
 
 const STORAGE_KEY = "reptclip.projectStates";
 const LAST_APPLIED_KEY = "reptclip.lastAppliedDiffs";

@@ -3,10 +3,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import * as vscode from "vscode";
-import { collectCandidates, filterCandidates } from "../../core/completions";
+import {
+  collectCandidates,
+  filterCandidates,
+} from "../../core/files/completions";
 import { collectNonIgnoredFiles } from "../../core/gitignoreScanner";
-import { matchesAnyFile } from "../../core/patternMatcher";
-import { tokenize } from "../../core/tokenizer";
+import { matchesAnyFile } from "../../core/files/patternMatcher";
+import { tokenize } from "../../core/tokens/tokenizer";
 import type { Post } from "./history";
 
 /**

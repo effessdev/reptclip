@@ -3,10 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import * as vscode from "vscode";
-import { copyToClipboard, readClipboard } from "../../core/clipboard";
-import { generateContext } from "../../core/generateContext";
-import { writeOutputFile } from "../../core/outputWriter";
-import { saveProjectState } from "../../core/projectStorage";
+import { copyToClipboard, readClipboard } from "../clipboard";
+import { generateContext } from "../../core/context/generateContext";
+import { writeOutputFile } from "../../core/context/outputWriter";
+import { saveProjectState } from "../projectStorage";
 import type { WebviewToHostMessage } from "../../core/types";
 import type { Post } from "./history";
 

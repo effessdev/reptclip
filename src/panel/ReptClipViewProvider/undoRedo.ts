@@ -4,7 +4,7 @@
 
 import * as vscode from "vscode";
 import * as path from "path";
-import { withLock } from "../../core/applyQueue";
+import { withLock } from "../../core/util/applyQueue";
 import { applySnapshot } from "../../core/diffApplier";
 import {
   captureBuffers,

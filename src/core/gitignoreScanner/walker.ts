@@ -10,7 +10,7 @@ import { ALWAYS_IGNORED_DIR_NAMES, PROTECTION_FILE } from "./types";
 import type { IgnoreSources, ReincludeBases, ScannerOptions } from "./types";
 import { makeLevel, toPosixPath, verdictOf } from "./verdict";
 import { combinedVerdict } from "./override";
-import { mapLimit } from "../mapLimit";
+import { mapLimit } from "../util/mapLimit";
 
 /** How many sibling subdirectories may be walked concurrently. */
 const WALK_CONCURRENCY = 32;

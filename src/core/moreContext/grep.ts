@@ -5,7 +5,7 @@
 import * as path from "path";
 import * as fs from "fs/promises";
 import * as vm from "node:vm";
-import { isUtf8TextFile } from "../fileGuards";
+import { isUtf8TextFile } from "../files/fileGuards";
 import type { EmbeddingGuard, GrepRequest } from "./types";
 
 type GreptsModule = typeof import("grepts");

@@ -6,9 +6,9 @@ import {
   createEmbeddingGuard,
   collectNonIgnoredFiles,
 } from "../gitignoreScanner";
-import { readFileSafe } from "../fileGuards";
-import { fencedSection } from "../fence";
-import { estimateTokens } from "../tokenEstimator";
+import { readFileSafe } from "../files/fileGuards";
+import { fencedSection } from "../context/fence";
+import { estimateTokens } from "../tokens/tokenEstimator";
 import {
   DEFAULT_GREP_BATCH_BYTES,
   DEFAULT_GREP_TIMEOUT_MS,

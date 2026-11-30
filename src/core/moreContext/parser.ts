@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
 // SPDX-License-Identifier: GPL-3.0-only
 
-import { tokenize } from "../tokenizer";
+import { tokenize } from "../tokens/tokenizer";
 import { parseGrepArgs, parsePositiveInt } from "./grepArgs";
 import type { MoreContextCommand } from "./types";
 

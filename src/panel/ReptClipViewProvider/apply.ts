@@ -3,13 +3,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import * as vscode from "vscode";
-import { withLock } from "../../core/applyQueue";
-import { readClipboard } from "../../core/clipboard";
+import { withLock } from "../../core/util/applyQueue";
+import { readClipboard } from "../clipboard";
 import { applyDiffs, fingerprintDiff } from "../../core/diffApplier";
 import {
   loadLastAppliedFingerprint,
   saveLastAppliedFingerprint,
-} from "../../core/projectStorage";
+} from "../projectStorage";
 import { captureBuffers } from "./buffers";
 import type { CheckpointHistory, Post } from "./history";
 

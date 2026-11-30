@@ -3,7 +3,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mapLimit } from "./mapLimit";
+import { mapLimit } from "./util/mapLimit";
 
 test("mapLimit keeps the order of the input", async () => {
   const items = [3, 1, 2, 5, 4];

@@ -6,7 +6,7 @@ import * as path from "path";
 import * as fs from "fs/promises";
 import { createEmbeddingGuard } from "../gitignoreScanner";
 import type { ScannerOptions } from "../gitignoreScanner";
-import { countFileLines } from "../fileGuards";
+import { countFileLines } from "../files/fileGuards";
 import type {
   EmbeddingGuard,
   MoreContextCommand,

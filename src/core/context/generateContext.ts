@@ -7,18 +7,18 @@ import * as fs from "fs/promises";
 import {
   collectNonIgnoredFiles,
   createEmbeddingGuard,
-} from "./gitignoreScanner";
-import type { ScannerOptions } from "./gitignoreScanner";
-import { selectFiles } from "./patternMatcher";
-import { tokenize } from "./tokenizer";
-import { readFileSafe, countFileLines, countLines } from "./fileGuards";
-import { mapLimit } from "./mapLimit";
+} from "../gitignoreScanner";
+import type { ScannerOptions } from "../gitignoreScanner";
+import { selectFiles } from "../files/patternMatcher";
+import { tokenize } from "../tokens/tokenizer";
+import { readFileSafe, countFileLines, countLines } from "../files/fileGuards";
+import { mapLimit } from "../util/mapLimit";
 
 /** How many files the "Context" click may have open at once. */
 const READ_CONCURRENCY = 32;
 import { buildMarkdown } from "./markdownBuilder";
-import { estimateTokens } from "./tokenEstimator";
-import { GenerateResult, UiState } from "./types";
+import { estimateTokens } from "../tokens/tokenEstimator";
+import { GenerateResult, UiState } from "../types";
 
 /**
  * Wraps a raw progress callback so it only fires when the percent-complete
