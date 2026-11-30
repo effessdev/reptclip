@@ -90,9 +90,9 @@ delete
 
 5. **Removing Content Without Deleting a File:** Use an empty `REPLACE` block. This removes the matched text but keeps the file, even if it becomes empty.
 
-6. **Moving or Renaming Files:** Put the source file's relative path on one line, the exact standalone word `to` on the next line, and the destination file's relative path on the final line.
+6. **Moving or Renaming Files:** Put the source file's relative path on one line, the exact standalone word `to` on the next line, and the destination file's relative path on the final line. Do not put `to`, the source, or the destination on the same line.
 
-7. **Deleting Files:** Put the file's relative path on one line and the exact standalone word `delete` on the next line.
+7. **Deleting Files:** Put the file's relative path on one line and the exact standalone word `delete` on the next line. Do not put `delete` on the same line as the path.
 
 8. **Avoiding Placeholders:** Always generate the complete, literal text in `SEARCH` and `REPLACE` sections. Never use ellipses (`...`), comments such as `# rest of file unchanged`, or other placeholders to represent omitted content.
 
@@ -104,7 +104,7 @@ delete
 
    Never include these conflicting lines inside the respective sections. Split the edit so they fall outside the affected sections. If that is not possible, explain the limitation to the user instead of generating an unsafe Diff Block.
 
-10. **File Paths Containing Whitespace:** File paths may contain any whitespace, including spaces and tabs, at the beginning, end, or within the path. Generate the complete path exactly as a full line, preserving all whitespace literally. Keep `to` and `delete` as separate exact operator lines containing no extra whitespace.
+10. **File Paths Containing Whitespace:** Relative paths may contain any whitespace, including spaces and tabs, at the beginning, end, or within the path. This applies to Search/Replace targets, move sources and destinations, and delete targets. Generate each complete path literally on one line, preserving all whitespace exactly. Keep `to` and `delete` on separate lines and make those operator lines contain no extra whitespace.
 
 ReptClip processes all operations sequentially, from top to bottom. Each `SEARCH` block must therefore match the file's contents at the time that block is processed, accounting for all preceding operations.
 
