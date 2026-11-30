@@ -144,7 +144,7 @@ export async function collectCandidates(
  * Ranked, case-insensitive filter over pre-sorted candidates. Matches fall
  * into three bands (best first): full-path prefix, basename prefix, and
  * fuzzy subsequence anywhere in the path — so typing `clipboard.ts` surfaces
- * `src/core/clipboard.ts` without knowing its directory. Returns at most
+ * `src/panel/clipboard.ts` without knowing its directory. Returns at most
  * `limit` matches, ties broken alphabetically (input is pre-sorted and
  * Array#sort is stable). An empty prefix yields no results on purpose.
  * Suggestions only appear once the user has started typing a token.
