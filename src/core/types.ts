@@ -94,7 +94,8 @@ export type HostToWebviewMessage =
       attach: boolean[];
       exclude: boolean[];
     }
-  | { type: "moreContextProgress"; percent: number };
+  | { type: "moreContextProgress"; percent: number }
+  | { type: "runProgress"; text: string };
 
 /** Messages sent from the webview to the extension host. */
 export type WebviewToHostMessage =

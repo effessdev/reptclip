@@ -43,6 +43,7 @@ export async function handleRun(
       showLineCounts,
       aiInstructions,
       { overrideGitignore },
+      (text) => post({ type: "runProgress", text }),
     );
 
     if (message.state.clipboard) {

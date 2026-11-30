@@ -20,13 +20,37 @@ import { buildMarkdown } from "./markdownBuilder";
 import { estimateTokens } from "./tokenEstimator";
 import { GenerateResult, UiState } from "./types";
 
+/**
+ * Wraps a raw progress callback so it only fires when the percent-complete
+ * value actually changes, rather than once per file — the same granularity
+ * "More Context" already reports its search progress at.
+ */
+function throttledPercent(
+  total: number,
+  onProgress: (percent: number) => void,
+): (done: number) => void {
+  let lastPercent = -1;
+  return (done: number) => {
+    if (total === 0) {
+      return;
+    }
+    const percent = Math.floor((done / total) * 100);
+    if (percent !== lastPercent) {
+      lastPercent = percent;
+      onProgress(percent);
+    }
+  };
+}
+
 export async function generateContext(
   rootDir: string,
   state: UiState,
   showLineCounts: boolean = true,
   aiInstructions?: string,
   scanner: ScannerOptions = {},
+  onProgress?: (text: string) => void,
 ): Promise<GenerateResult> {
+  onProgress?.("Scanning project files…");
   const allFiles = await collectNonIgnoredFiles(rootDir, scanner);
 
   const attachPatterns = tokenize(state.attach);
@@ -40,12 +64,23 @@ export async function generateContext(
   // embed them (in `buildContext`), so only the files that are NOT attached
   // need a separate dedicated read here.
   const attachedSet = new Set(attachedFiles);
+  const toCount = allFiles.filter((f) => !attachedSet.has(f));
   const lineCounts = computeLineCounts
     ? await collectLineCounts(
         rootDir,
-        allFiles.filter((f) => !attachedSet.has(f)),
+        toCount,
+        onProgress &&
+          throttledPercent(toCount.length, (percent) =>
+            onProgress(`Counting lines… ${percent}%`),
+          ),
       )
     : undefined;
+
+  onProgress?.(
+    attachedFiles.length > 0
+      ? `Reading ${attachedFiles.length} file(s)…`
+      : "Building output…",
+  );
 
   return buildContext(
     rootDir,
@@ -61,6 +96,10 @@ export async function generateContext(
     attachedFiles,
     allFiles,
     scanner,
+    onProgress &&
+      throttledPercent(attachedFiles.length, (percent) =>
+        onProgress(`Reading files… ${percent}%`),
+      ),
   );
 }
 
@@ -72,12 +111,17 @@ export async function generateContext(
 async function collectLineCounts(
   rootDir: string,
   files: string[],
+  onProgress?: (done: number) => void,
 ): Promise<Record<string, number | undefined>> {
+  let done = 0;
   const counted = await mapLimit(files, READ_CONCURRENCY, async (relPath) => {
     try {
       return await countFileLines(path.join(rootDir, relPath));
     } catch {
       return undefined;
+    } finally {
+      done += 1;
+      onProgress?.(done);
     }
   });
   const counts: Record<string, number | undefined> = {};
@@ -224,42 +268,49 @@ async function buildContext(
   attachedFiles: string[],
   allFiles: string[],
   scanner: ScannerOptions = {},
+  onProgress?: (done: number) => void,
 ): Promise<GenerateResult> {
   const guard = createEmbeddingGuard(rootDir, scanner);
   const lineCounts: Record<string, number | undefined> = {
     ...options.lineCounts,
   };
+  let done = 0;
   const contents = await mapLimit(
     attachedFiles,
     READ_CONCURRENCY,
     async (relPath) => {
-      const verdict = await guard(relPath);
-      if (!verdict.ok) {
-        if (options.computeLineCounts) {
-          lineCounts[relPath] = undefined;
-        }
-        return `[Skipped: ${verdict.reason}]`;
-      }
-
-      // Read the canonical path the guard validated; re-joining the user path
-      // would follow a link the guard just rejected.
-      const absPath = verdict.absPath ?? path.join(rootDir, relPath);
       try {
-        const result = await readFileSafe(absPath);
-        // This file is already being read for embedding; derive its line
-        // count from this same content instead of letting `collectLineCounts`
-        // open and read it a second time.
-        if (options.computeLineCounts) {
-          lineCounts[relPath] = result.skipped
-            ? undefined
-            : countLines(result.content ?? "");
+        const verdict = await guard(relPath);
+        if (!verdict.ok) {
+          if (options.computeLineCounts) {
+            lineCounts[relPath] = undefined;
+          }
+          return `[Skipped: ${verdict.reason}]`;
         }
-        return result.skipped ? `[${result.reason}]` : (result.content ?? "");
-      } catch {
-        if (options.computeLineCounts) {
-          lineCounts[relPath] = undefined;
+
+        // Read the canonical path the guard validated; re-joining the user
+        // path would follow a link the guard just rejected.
+        const absPath = verdict.absPath ?? path.join(rootDir, relPath);
+        try {
+          const result = await readFileSafe(absPath);
+          // This file is already being read for embedding; derive its line
+          // count from this same content instead of letting
+          // `collectLineCounts` open and read it a second time.
+          if (options.computeLineCounts) {
+            lineCounts[relPath] = result.skipped
+              ? undefined
+              : countLines(result.content ?? "");
+          }
+          return result.skipped ? `[${result.reason}]` : (result.content ?? "");
+        } catch {
+          if (options.computeLineCounts) {
+            lineCounts[relPath] = undefined;
+          }
+          return "[File not found]";
         }
-        return "[File not found]";
+      } finally {
+        done += 1;
+        onProgress?.(done);
       }
     },
   );

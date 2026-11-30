@@ -624,6 +624,11 @@
       return;
     }
 
+    if (message.type === "runProgress") {
+      setStatus(message.text);
+      return;
+    }
+
     if (message.type === "runResult") {
       if (message.ok) {
         const destinationStatus =
