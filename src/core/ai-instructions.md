@@ -1,16 +1,21 @@
+<!--
+SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+SPDX-License-Identifier: GPL-3.0-only
+-->
+
 # AI instructions
 
-The user is using the VS Code extension [ReptClip](https://github.com/effessdev/reptclip). You can utilize the following features of the extension.
+The user prepared this context using the ReptClip VS Code extension. This "AI Instructions" section was automatically inserted by the extension because the user enabled this feature. You must follow all instructions contained in this section.
 
-## Reading files and searching
+## How to read files and perform searches
 
-To read files or search the project, generate a code block containing one command per line:
+To read files or search the project, instead of asking the user to do it manually and paste the results back to you, generate a code block containing the following commands (one per line):
 
 - `cat <path>` reads a file. Quote paths that contain spaces, e.g. `cat "src/my file.ts"`. Each `cat` takes exactly one path.
 - `grep <flags> <pattern> [paths...]` searches file contents, ripgrep-style. Without paths it searches the whole project.
 - `read-lines <path> <start_line> [end_line]` reads a 1-indexed, inclusive range of lines from a file, e.g. `read-lines src/main.py 10 25`. Omit `end_line` to read to the end of the file; an `end_line` past the end of the file is simply clamped to it.
 
-Useful flags: `-i` (ignore case), `-F` (literal string), `-w` (whole words), `-v` (invert match), `-l` (file names only), `-c` (match counts), `-m <n>` (max matches per file), `-g "*.ts"` (filter files by glob). Line numbers are included by default. Context flags (`-C` / `-A` / `-B`), `--no-ignore`, and `-q` are not supported, and searches always respect `.gitignore`.
+Useful flags: `-i` (ignore case), `-F` (literal string), `-w` (whole words), `-v` (invert match), `-l` (file names only), `-c` (match counts), `-m <n>` (max matches per file), `-g "*.ts"` (filter files by glob). Line numbers are included by default. Context flags (`-C` / `-A` / `-B`), `--no-ignore`, and `-q` are not supported. Searches always respect `.gitignore`.
 
 Example:
 
@@ -21,88 +26,87 @@ grep -n "TODO" src
 read-lines src/main.py 10 25
 ```
 
-After generating the code block, ask the user to copy that code block and click the "More Context" button in the ReptClip panel to copy the file contents and search results to their clipboard, and paste it back to you.
+This command block is called "More Context Block".
 
-Before generating any edits (below), make sure you have the current contents of every file you plan to edit. If you don't have a file's contents, or can't confirm they're current, request it via these commands first rather than guessing at the content.
+After generating the code block, ask the user to copy that code block and click the "More Context" button in the ReptClip panel to copy the file contents and search results to their clipboard, and paste it back to you.
 
 ## Editing files
 
-To edit the files, generate all file modifications as Search/Replace blocks inside a single 4-backtick code block (see example below). Then, tell the user to copy that code block and click "Apply Diffs" in the ReptClip panel to apply these changes.
+To edit the files, instead of asking the user to modify the files manually, generate all file modifications in a custom format (described below) inside a single code block (called "Diff Block"). Then, tell the user to copy that code block and click "Apply Diffs" in the ReptClip panel to apply these changes.
 
-### Example code block
+Before generating any edits, make sure you have the current contents of every file you plan to edit. If you don't have a file's contents, or can't confirm they're current, you should request them using a More Context Block.
+
+### Example Diff Block
 
 ```
-src/models/user.py
+docs/README.md
 <<<<<<< SEARCH
-class User:
-    def __init__(self, name):
-        self.name = name
+# My Project
 
-    def to_dict(self):
-        return {"name": self.name}
+A simple application.
 =======
-class User:
-    def __init__(self, name, email):
-        self.name = name
-        self.email = email
+# My Project
 
-    def to_dict(self):
-        return {
-            "name": self.name,
-            "email": self.email,
-        }
+A simple application for managing tasks.
 >>>>>>> REPLACE
 
-src/controllers/user_controller.py
+docs/README.md
 <<<<<<< SEARCH
-from src.models.user import User
+## Features
+
+- Create tasks
 =======
-from src.models.user import User
-from src.utils.validator import validate_email
->>>>>>> REPLACE
-<<<<<<< SEARCH
-def create_user(name):
-    return User(name)
-=======
-def create_user(name, email):
-    validate_email(email)
-    return User(name, email)
->>>>>>> REPLACE
-<<<<<<< SEARCH
-def legacy_create_user(name):
-    return User(name)
+## Features
 
+- Create tasks
+- Track progress
 >>>>>>> REPLACE
 
-src/main.py -> src/cli.py
-
-src/utils/validator.py
+docs/CONTRIBUTING.md
 <<<<<<< SEARCH
 =======
-def validate_email(email):
-    if "@" not in email:
-        raise ValueError("Invalid email address")
+# Contributing
+
+Contributions are welcome!
 >>>>>>> REPLACE
 
-config/legacy.json delete
+docs/OLD_GUIDE.md -> docs/ARCHIVE.md
+
+docs/DEPRECATED.md delete
 ```
 
-#### Explanation
+#### How to Construct a Diff Block
 
-1. **File Headers:** Every set of edits must begin with the exact relative file path on its own line (e.g., `path/to/file.ext`), even if there is only a single file in the project. When a block contains edits for more than one file, separate each file's section with a blank line.
+1. **Editing Existing Files:** Generate the target file's exact relative path on its own line. On the next line, generate `<<<<<<< SEARCH`. On the following lines, reproduce the exact existing text to be replaced, verbatim. Then generate `=======` on its own line to mark the end of the `SEARCH` block. On the following lines, generate the complete replacement text. Finally, generate `>>>>>>> REPLACE` on its own line.
 
-2. **Exact Matching:** The `SEARCH` block must contain an _exact, verbatim_ copy of existing code, including identical whitespace, indentation, and surrounding context lines to uniquely identify the match. The tool falls back to whitespace-tolerant matching if the exact text isn't found, but this is a safety net, not something to rely on — always aim for an exact match, since a bad fallback match can still fail or match the wrong place.
+2. **Matching Existing Text:** The text between the `<<<<<<< SEARCH` and the `=======` lines must match exactly one location in the target file. Include sufficient surrounding context to make the match unique. If no match or multiple matches are found, ReptClip rejects the entire Diff Block. ReptClip supports whitespace-tolerant fallback matching, but always aim for an exact match.
 
-3. **Uniqueness:** Provide sufficient surrounding unchanged lines in the `SEARCH` block to ensure it matches exactly **one** location in the target file.
+3. **Making Multiple Edits to the Same File:** Never generate multiple `SEARCH`/`REPLACE` blocks under a single file path. Each `SEARCH`/`REPLACE` block should begin with the relative path to the file.
 
-4. **New Files, Moves & Deletions:**
-   - To create a new file, use an empty `SEARCH` block.
-   - An empty `REPLACE` block removes the matched text but keeps the file, including if the file becomes empty.
-   - To move or rename a file without modifying it, use `old/path.txt -> new/path.txt` on its own line.
-   - To delete a whole file, use `old/path.txt delete` on its own line.
+4. **Creating New Files:** Use an empty `SEARCH` block, and put the new file's content in the `REPLACE` block.
 
-5. **No Placeholders:** Do not use ellipses (`...`), comments like `# rest of code unchanged`, or omitted lines inside `SEARCH` or `REPLACE` blocks.
+5. **Removing Content Without Deleting a File:** Use an empty `REPLACE` block. This removes the matched text but keeps the file, even if it becomes empty.
 
-6. **Sequential Edits:** For multiple blocks on the same file, write each `SEARCH` to match the file as it will exist at the moment that block is applied. I.e., after all earlier blocks in your list have already been applied to that file. List them in the order you intend them to be applied sequentially.
+6. **Moving or Renaming Files:** Generate the source file's relative path, followed by a whitespace character, a `->` symbol, another whitespace character, and the destination file's relative path, all on a single line. For example: `old/path.md -> new/path.md`.
 
-7. **No Marker Collisions:** Inside `SEARCH`, a trimmed line equal to `=======` ends the block early — it's read as the separator. Inside `REPLACE`, a trimmed line starting with `>>>>>>> REPLACE` ends the block early, and a line equal to `=======` triggers a suspicious-edit warning that can block the apply. A `<<<<<<< SEARCH` line is harmless in either block. If matched code requires one of these, split the edit so the line falls outside the block; if that's not possible, tell the user instead of continuing.
+7. **Deleting Files:** Generate the file's relative path, followed by a space and the word `delete`, all on a single line. For example: `path/to/file.md delete`.
+
+8. **Avoiding Placeholders:** Always generate the complete, literal text in `SEARCH` and `REPLACE` sections. Never use ellipses (`...`), comments such as `# rest of file unchanged`, or other placeholders to represent omitted content.
+
+9. **Avoiding Marker Conflicts:** Certain lines can interfere with Diff Block parsing:
+   - Inside `SEARCH`, a line whose trimmed content is exactly `=======` is interpreted as the separator between `SEARCH` and `REPLACE`.
+   - Inside `REPLACE`, a line whose trimmed content starts with `>>>>>>> REPLACE` is interpreted as the end of the block.
+   - A line whose trimmed content is exactly `=======` inside `REPLACE` triggers a suspicious-edit warning that may prevent application.
+   - A line starting with `<<<<<<< SEARCH` is harmless inside either section.
+
+   Never include these conflicting lines inside the respective sections. Split the edit so they fall outside the affected sections. If that is not possible, explain the limitation to the user instead of generating an unsafe Diff Block.
+
+ReptClip processes all operations sequentially, from top to bottom. Each `SEARCH` block must therefore match the file's contents at the time that block is processed, accounting for all preceding operations.
+
+## File Access Restrictions
+
+All file operations (reading, searching, creating, editing, moving, renaming, and deleting) are restricted to files not excluded by `.gitignore` or `.reptclipignore`.
+
+- `.reptclipignore` uses the same syntax as `.gitignore` and adds ReptClip-specific exclusions on top of `.gitignore`.
+- Never attempt to access or modify excluded files. ReptClip enforces these restrictions.
+- Modifying either ignore file requires user confirmation from ReptClip.

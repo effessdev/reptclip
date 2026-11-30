@@ -261,3 +261,36 @@ test("buildMarkdown replaces AI instructions with the configured override", () =
   assert.ok(markdown.includes("Use TypeScript."));
   assert.ok(!markdown.includes("Search/Replace"));
 });
+
+test("buildMarkdown removes HTML comments from the built-in AI instructions", () => {
+  const markdown = buildMarkdown({
+    allFiles: [],
+    attachedFiles: [],
+    fileContents: {},
+    includeStructure: false,
+    includeDiffFormat: true,
+    includeFiles: false,
+    includePromptTail: false,
+  });
+
+  assert.ok(markdown.includes("# AI instructions"));
+  assert.ok(!markdown.includes("<!--"));
+  assert.ok(!markdown.includes("SPDX-FileCopyrightText"));
+  assert.ok(!markdown.includes("SPDX-License-Identifier"));
+});
+
+test("buildMarkdown removes HTML comments from configured AI instructions", () => {
+  const markdown = buildMarkdown({
+    allFiles: [],
+    attachedFiles: [],
+    fileContents: {},
+    includeStructure: false,
+    includeDiffFormat: true,
+    includeFiles: false,
+    includePromptTail: false,
+    aiInstructions:
+      "<!-- hidden metadata -->\n# Rules\n\nKeep <!-- an inline note -->this text.",
+  });
+
+  assert.equal(markdown, "# Rules\n\nKeep this text.\n");
+});

@@ -33,6 +33,10 @@ export interface BuildMarkdownInput {
 // disk at runtime and the file never ships separately to users.
 import AI_INSTRUCTIONS_SECTION from "../ai-instructions.md";
 
+function removeHtmlComments(markdown: string): string {
+  return markdown.replace(/<!--[\s\S]*?-->/g, "").trim();
+}
+
 /**
  * Produces the same overall shape as the original CLI's output:
  *   # Project structure   (optional, full non-ignored tree)
@@ -52,7 +56,7 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
         })
       : input.allFiles;
     const heading = input.lineCounts
-      ? "# Project structure\n\nThe number in parentheses after a file is its raw line count (including blank lines); binary or unreadable files are listed without one."
+      ? "# Project structure\n\nThe number in parentheses after a file is its raw line count (including blank lines). Binary or unreadable files are listed without a line count. Files excluded by `.gitignore` or `.reptclipignore` are not shown here. The `.reptclipignore` file follows the same syntax and rules as `.gitignore`, but its exclusions apply only to ReptClip, applied on top of what `.gitignore` already excludes."
       : "# Project structure";
     const listing = lines.join("\n");
     const fence = fenceFor(listing);
@@ -61,7 +65,9 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
 
   if (input.includeDiffFormat) {
     const override = input.aiInstructions?.trim();
-    parts.push(override ? override : AI_INSTRUCTIONS_SECTION);
+    parts.push(
+      removeHtmlComments(override ? override : AI_INSTRUCTIONS_SECTION),
+    );
   }
 
   if (input.includeFiles) {
