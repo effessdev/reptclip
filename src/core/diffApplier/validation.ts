@@ -94,7 +94,7 @@ export async function resolveAndValidatePaths(
     }
 
     if (block.kind === "move") {
-      if (!block.destination || block.destination.trim() === "") {
+      if (!block.destination || block.destination === "") {
         throw new Error(`Move from ${block.file} has no destination path.`);
       }
 

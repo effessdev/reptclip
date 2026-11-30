@@ -381,14 +381,14 @@ test("E32 deletes and moves one name of a hard link without touching the other",
   }
 
   // Deleting one name leaves the file under the other one: not a content write.
-  const deleted = await applyDiffs(root, "innocent.txt delete");
+  const deleted = await applyDiffs(root, "innocent.txt\ndelete");
   assert.equal(deleted.deleted, 1);
   assert.equal(await exists(alias), false);
   assert.equal(await fs.readFile(secret, "utf8"), "TOKEN=1\n");
 
   // A move is create + delete for the same reason.
   await fs.link(secret, alias);
-  const moved = await applyDiffs(root, "innocent.txt -> moved.txt");
+  const moved = await applyDiffs(root, "innocent.txt\nto\nmoved.txt");
   assert.equal(moved.created, 1);
   assert.equal(moved.deleted, 1);
   assert.equal(

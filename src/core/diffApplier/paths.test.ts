@@ -120,8 +120,7 @@ test.after(() => {
   (Module as any)._load = originalLoad;
 });
 
-const { applyDiffs } =
-  require("./index") as typeof import("./index");
+const { applyDiffs } = require("./index") as typeof import("./index");
 const { createEmbeddingGuard } =
   require("../gitignoreScanner") as typeof import("../gitignoreScanner");
 
@@ -351,7 +350,7 @@ adsTest(
     await writeFile(root, ".env", "TOKEN=1\n");
 
     await assert.rejects(
-      () => applyDiffs(root, ".env::$DATA delete"),
+      () => applyDiffs(root, ".env::$DATA\ndelete"),
       /gitignore/i,
     );
     assert.equal(
@@ -371,7 +370,7 @@ adsTest(
 
     // Source is an ADS alias of a gitignored file.
     await assert.rejects(
-      () => applyDiffs(root, ".env::$DATA -> moved.txt"),
+      () => applyDiffs(root, ".env::$DATA\nto\nmoved.txt"),
       /gitignore/i,
     );
     assert.equal(
@@ -384,7 +383,7 @@ adsTest(
 
     // Destination is an ADS alias of a gitignored path.
     await assert.rejects(
-      () => applyDiffs(root, "plain.txt -> secrets.json::$DATA"),
+      () => applyDiffs(root, "plain.txt\nto\nsecrets.json::$DATA"),
       /gitignore/i,
     );
     assert.equal(

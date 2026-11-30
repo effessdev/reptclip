@@ -129,8 +129,7 @@ test.after(() => {
   (Module as any)._load = originalLoad;
 });
 
-const { parseDiffBlocks } =
-  require("./index") as typeof import("./index");
+const { parseDiffBlocks } = require("./index") as typeof import("./index");
 
 test("parseDiffBlocks parses a valid fenced Search/Replace block", () => {
   const text = [
@@ -153,9 +152,11 @@ test("parseDiffBlocks parses a valid fenced Search/Replace block", () => {
   ]);
 });
 
-test("parseDiffBlocks parses move and delete operations", () => {
+test("parseDiffBlocks parses next-line to and delete operations", () => {
   assert.deepEqual(
-    parseDiffBlocks("src/old.ts -> src/new.ts\nsrc/remove.ts delete"),
+    parseDiffBlocks(
+      ["src/old.ts", "to", "src/new.ts", "src/remove.ts", "delete"].join("\n"),
+    ),
     [
       {
         file: "src/old.ts",
@@ -171,6 +172,96 @@ test("parseDiffBlocks parses move and delete operations", () => {
         kind: "delete",
       },
     ],
+  );
+});
+
+test("parseDiffBlocks supports spaces and operator-like text in paths", () => {
+  assert.deepEqual(
+    parseDiffBlocks(
+      [
+        "src/my old file.ts",
+        "to",
+        "docs/my new file.ts",
+        "src/a file ending in delete",
+        "delete",
+        "src/a to symbol.txt",
+        "to",
+        "dst/a to renamed.txt",
+      ].join("\n"),
+    ),
+    [
+      {
+        file: "src/my old file.ts",
+        destination: "docs/my new file.ts",
+        search: "",
+        replace: "",
+        kind: "move",
+      },
+      {
+        file: "src/a file ending in delete",
+        search: "",
+        replace: "",
+        kind: "delete",
+      },
+      {
+        file: "src/a to symbol.txt",
+        destination: "dst/a to renamed.txt",
+        search: "",
+        replace: "",
+        kind: "move",
+      },
+    ],
+  );
+});
+
+test("parseDiffBlocks preserves leading and trailing whitespace in paths", () => {
+  assert.deepEqual(
+    parseDiffBlocks(
+      [
+        "  src/padded source.ts  ",
+        "to",
+        "\tdocs/padded destination.ts\t",
+        "   src/delete me.ts   ",
+        "delete",
+        " ",
+        "delete",
+      ].join("\n"),
+    ),
+    [
+      {
+        file: "  src/padded source.ts  ",
+        destination: "\tdocs/padded destination.ts\t",
+        search: "",
+        replace: "",
+        kind: "move",
+      },
+      {
+        file: "   src/delete me.ts   ",
+        search: "",
+        replace: "",
+        kind: "delete",
+      },
+      {
+        file: " ",
+        search: "",
+        replace: "",
+        kind: "delete",
+      },
+    ],
+  );
+});
+
+test("parseDiffBlocks rejects operator text with surrounding whitespace", () => {
+  assert.deepEqual(
+    parseDiffBlocks("src/old.ts\n to \nsrc/new.ts\nsrc/remove.ts\n delete "),
+    [],
+  );
+});
+
+test("parseDiffBlocks rejects same-line move and delete operations", () => {
+  assert.deepEqual(
+    parseDiffBlocks("src/old.ts to src/new.ts\nsrc/remove.ts delete"),
+    [],
   );
 });
 
@@ -197,5 +288,14 @@ test("parseDiffBlocks rejects a SEARCH block with no file path before it", () =>
   assert.throws(
     () => parseDiffBlocks(text),
     /Found a SEARCH\/REPLACE block with no file path before it\./,
+  );
+});
+
+test("parseDiffBlocks requires to and delete to be standalone lines", () => {
+  assert.deepEqual(
+    parseDiffBlocks(
+      ["src/old.ts", "to src/new.ts", "src/remove.ts delete"].join("\n"),
+    ),
+    [],
   );
 });

@@ -16,20 +16,41 @@ const REPLACE_MARKER = ">>>>>>> REPLACE";
  * The line immediately preceding a SEARCH marker identifies the target.
  * Consecutive blocks for the same file reuse the last resolved path.
  *
- * Code fences around the whole dump are ignored.
+ * Standalone moves use the source path, then `to`, then the destination path.
+ * Standalone deletes use the source path, then `delete`.
  */
 export function parseDiffBlocks(text: string): DiffBlock[] {
   const blocks: DiffBlock[] = [];
   const lines = text.split(/\r?\n/);
 
-  let state: "outside" | "search" | "replace" = "outside";
+  let state: "outside" | "search" | "replace" | "moveDestination" = "outside";
   let currentFile: string | undefined;
   let candidatePath: string | undefined;
+  let moveSource: string | undefined;
   let searchLines: string[] = [];
   let replaceLines: string[] = [];
 
   for (const line of lines) {
     const trimmed = line.trim();
+
+    if (state === "moveDestination") {
+      if (line === "" || trimmed.startsWith("```")) {
+        continue;
+      }
+      if (moveSource) {
+        blocks.push({
+          file: moveSource,
+          destination: line,
+          search: "",
+          replace: "",
+          kind: "move",
+        });
+      }
+      moveSource = undefined;
+      candidatePath = undefined;
+      state = "outside";
+      continue;
+    }
 
     if (state === "outside") {
       if (trimmed.startsWith(SEARCH_MARKER)) {
@@ -38,36 +59,29 @@ export function parseDiffBlocks(text: string): DiffBlock[] {
         continue;
       }
 
-      if (trimmed.startsWith("```") || trimmed === "") {
+      if (trimmed.startsWith("```") || line === "") {
         continue;
       }
 
-      const arrow = trimmed.match(/^(.+?)\s+->\s+(.+)$/);
-
-      if (arrow) {
+      if (line === "delete" && candidatePath) {
         blocks.push({
-          file: arrow[1].trim(),
-          destination: arrow[2].trim(),
-          search: "",
-          replace: "",
-          kind: "move",
-        });
-        continue;
-      }
-
-      const deleteMatch = trimmed.match(/^(.+?)\s+delete$/i);
-
-      if (deleteMatch) {
-        blocks.push({
-          file: deleteMatch[1].trim(),
+          file: candidatePath,
           search: "",
           replace: "",
           kind: "delete",
         });
+        candidatePath = undefined;
         continue;
       }
 
-      candidatePath = trimmed;
+      if (line === "to" && candidatePath) {
+        moveSource = candidatePath;
+        candidatePath = undefined;
+        state = "moveDestination";
+        continue;
+      }
+
+      candidatePath = line;
       continue;
     }
 
@@ -105,6 +119,10 @@ export function parseDiffBlocks(text: string): DiffBlock[] {
     }
 
     replaceLines.push(line);
+  }
+
+  if (state === "moveDestination") {
+    throw new Error("Truncated diff: move destination is missing.");
   }
 
   if (state !== "outside") {

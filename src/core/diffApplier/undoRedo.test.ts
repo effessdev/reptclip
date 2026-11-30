@@ -282,7 +282,7 @@ test("standalone move and delete operations apply and round-trip", async () => {
   const source = await writeFile(root, "src/old.txt", "keep me\n");
   await writeFile(root, "src/remove.txt", "remove me\n");
 
-  const moved = await applyDiffs(root, "src/old.txt -> src/new.txt");
+  const moved = await applyDiffs(root, "src/old.txt\nto\nsrc/new.txt");
   assert.equal(await exists(source), false);
   assert.equal(
     await fs.readFile(path.join(root, "src/new.txt"), "utf8"),
@@ -295,7 +295,7 @@ test("standalone move and delete operations apply and round-trip", async () => {
   assert.equal(await exists(source), true);
   assert.equal(await exists(path.join(root, "src/new.txt")), false);
 
-  const deleted = await applyDiffs(root, "src/remove.txt delete");
+  const deleted = await applyDiffs(root, "src/remove.txt\ndelete");
   assert.equal(await exists(path.join(root, "src/remove.txt")), false);
   assert.equal(deleted.deleted, 1);
 

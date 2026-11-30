@@ -225,7 +225,7 @@ test("E11 refuses deleting .gitignore without confirmation", async () => {
   await writeFile(root, ".gitignore", ".env\n");
 
   await assert.rejects(
-    () => applyDiffs(root, ".gitignore delete"),
+    () => applyDiffs(root, ".gitignore\ndelete"),
     /gitignore/i,
   );
   assert.equal(
@@ -233,7 +233,7 @@ test("E11 refuses deleting .gitignore without confirmation", async () => {
     ".env\n",
   );
 
-  const result = await applyDiffs(root, ".gitignore delete", {
+  const result = await applyDiffs(root, ".gitignore\ndelete", {
     confirmGitignoreEdits: async () => true,
   });
   assert.equal(result.deleted, 1);
@@ -252,7 +252,7 @@ test("E11 refuses moving .gitignore away or onto a new path without confirmation
 
   // Moving .gitignore away from its tracked location.
   await assert.rejects(
-    () => applyDiffs(root, ".gitignore -> old.gitignore.bak"),
+    () => applyDiffs(root, ".gitignore\nto\nold.gitignore.bak"),
     /gitignore/i,
   );
   assert.equal(
@@ -263,7 +263,7 @@ test("E11 refuses moving .gitignore away or onto a new path without confirmation
   // Moving some other file onto a new .gitignore destination.
   await writeFile(root, "staged-ignore.txt", "*.log\n");
   await assert.rejects(
-    () => applyDiffs(root, "staged-ignore.txt -> nested/.gitignore"),
+    () => applyDiffs(root, "staged-ignore.txt\nto\nnested/.gitignore"),
     /gitignore/i,
   );
   assert.equal(
@@ -276,7 +276,7 @@ test("E11 refuses moving .gitignore away or onto a new path without confirmation
 
   const result = await applyDiffs(
     root,
-    "staged-ignore.txt -> nested/.gitignore",
+    "staged-ignore.txt\nto\nnested/.gitignore",
     { confirmGitignoreEdits: async () => true },
   );
   assert.equal(result.created, 1);

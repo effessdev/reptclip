@@ -177,7 +177,7 @@ test("E16 reports a case-only rename instead of calling it the same path", async
     .catch(() => false);
 
   if (caseInsensitive) {
-    await assert.rejects(() => applyDiffs(root, "foo.ts -> Foo.ts"), /case/i);
+    await assert.rejects(() => applyDiffs(root, "foo.ts\nto\nFoo.ts"), /case/i);
     assert.equal(
       await fs.readFile(path.join(root, "foo.ts"), "utf8"),
       "export const a = 1;\n",
@@ -186,7 +186,7 @@ test("E16 reports a case-only rename instead of calling it the same path", async
     return;
   }
 
-  const result = await applyDiffs(root, "foo.ts -> Foo.ts");
+  const result = await applyDiffs(root, "foo.ts\nto\nFoo.ts");
   assert.equal(result.created, 1);
   assert.deepEqual(await fs.readdir(root), ["Foo.ts"]);
 });
