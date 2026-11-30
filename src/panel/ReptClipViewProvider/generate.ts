@@ -5,7 +5,6 @@
 import * as vscode from "vscode";
 import { copyToClipboard, readClipboard } from "../../core/clipboard";
 import { generateContext } from "../../core/generateContext";
-import { moreContext } from "../../core/moreContext";
 import { writeOutputFile } from "../../core/outputWriter";
 import { saveProjectState } from "../../core/projectStorage";
 import type { WebviewToHostMessage } from "../../core/types";
@@ -94,6 +93,11 @@ export async function handleMoreContext(
     }
 
     const config = vscode.workspace.getConfiguration("reptclip");
+    // Loaded on first use, not at extension activation: `grepts` and the rest
+    // of the `moreContext` module graph are otherwise required eagerly via a
+    // static import, which blocks `resolveWebviewView` from rendering the
+    // panel until that whole chain finishes loading.
+    const { moreContext } = await import("../../core/moreContext");
     const result = await moreContext(rootDir, clipboardText, {
       grepBatchBytes: config.get<number>("searchBatchSize", 4 * 1024 * 1024),
       grepTimeoutMs: config.get<number>("searchTimeout", 15_000),

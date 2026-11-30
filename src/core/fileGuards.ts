@@ -151,10 +151,19 @@ export async function countFileLines(
   if (content === undefined) {
     return undefined;
   }
+  return countLines(content);
+}
+
+/**
+ * Raw line count (including blank lines) of content already read into
+ * memory. Shared by `countFileLines` and by `generateContext`'s attached-file
+ * pass, so a file that is both listed in the project structure and attached
+ * only has its content decoded/read from disk once.
+ */
+export function countLines(content: string): number {
   if (content.length === 0) {
     return 0;
   }
-
   const matches = content.match(/\r\n|\r|\n/g);
   const newlineCount = matches ? matches.length : 0;
   const endsWithNewline = /(?:\r\n|\r|\n)$/.test(content);

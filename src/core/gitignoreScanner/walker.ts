@@ -10,6 +10,10 @@ import { ALWAYS_IGNORED_DIR_NAMES, PROTECTION_FILE } from "./types";
 import type { IgnoreSources, ReincludeBases, ScannerOptions } from "./types";
 import { makeLevel, toPosixPath, verdictOf } from "./verdict";
 import { combinedVerdict } from "./override";
+import { mapLimit } from "../mapLimit";
+
+/** How many sibling subdirectories may be walked concurrently. */
+const WALK_CONCURRENCY = 32;
 
 /**
  * Recursively walks `rootDir` and returns every file's path relative to
@@ -43,15 +47,7 @@ export async function collectNonIgnoredFiles(
     // it is a file git (or the project) would track.
     return [];
   }
-  await walk(
-    root,
-    root,
-    levels,
-    bases,
-    results,
-    ignorecase,
-    overrideGitignore,
-  );
+  await walk(root, root, levels, bases, results, ignorecase, overrideGitignore);
   return results.sort();
 }
 
@@ -65,6 +61,7 @@ async function walk(
   overrideGitignore: boolean,
 ): Promise<void> {
   let sources = levels;
+  const subdirWalks: Array<() => Promise<void>> = [];
 
   const gitContent = await readIgnoreFile(path.join(currentDir, ".gitignore"));
   const clipContent = await readIgnoreFile(
@@ -102,7 +99,12 @@ async function walk(
     let clipVerdict: "ignored" | "unignored" | "none";
     let sharedUnignored = false;
     if (overrideGitignore) {
-      const combined = combinedVerdict(fullPath, isDirectory, sources, bases.git);
+      const combined = combinedVerdict(
+        fullPath,
+        isDirectory,
+        sources,
+        bases.git,
+      );
       gitVerdict = combined.verdict;
       clipVerdict = "none";
       if (combined.verdict === "ignored") {
@@ -111,12 +113,7 @@ async function walk(
       sharedUnignored = combined.verdict === "unignored";
     } else {
       gitVerdict = verdictOf(fullPath, isDirectory, sources.git, bases.git);
-      clipVerdict = verdictOf(
-        fullPath,
-        isDirectory,
-        sources.clip,
-        bases.clip,
-      );
+      clipVerdict = verdictOf(fullPath, isDirectory, sources.clip, bases.clip);
       if (gitVerdict === "ignored" || clipVerdict === "ignored") {
         continue;
       }
@@ -140,18 +137,28 @@ async function walk(
             git: gitVerdict === "unignored" ? fullPath : bases.git,
             clip: clipVerdict === "unignored" ? fullPath : bases.clip,
           };
-      await walk(
-        rootDir,
-        fullPath,
-        sources,
-        childBases,
-        results,
-        ignorecase,
-        overrideGitignore,
+      // Sibling subdirectories are independent of each other (each does its
+      // own `.gitignore` lookup and `readdir` call), so they are queued here
+      // and run with bounded concurrency instead of one at a time.
+      subdirWalks.push(() =>
+        walk(
+          rootDir,
+          fullPath,
+          sources,
+          childBases,
+          results,
+          ignorecase,
+          overrideGitignore,
+        ),
       );
     } else if (entry.isFile()) {
       const relFromRoot = toPosixPath(path.relative(rootDir, fullPath));
       results.push(relFromRoot);
     }
   }
+
+  // `results` is shared and pushed into synchronously between awaits, so
+  // concurrent pushes from parallel subdirectory walks are safe; the final
+  // `.sort()` in `collectNonIgnoredFiles` makes push order irrelevant anyway.
+  await mapLimit(subdirWalks, WALK_CONCURRENCY, (run) => run());
 }

@@ -11,7 +11,7 @@ import {
 import type { ScannerOptions } from "./gitignoreScanner";
 import { selectFiles } from "./patternMatcher";
 import { tokenize } from "./tokenizer";
-import { readFileSafe, countFileLines } from "./fileGuards";
+import { readFileSafe, countFileLines, countLines } from "./fileGuards";
 import { mapLimit } from "./mapLimit";
 
 /** How many files the "Context" click may have open at once. */
@@ -35,10 +35,17 @@ export async function generateContext(
     ? selectFiles(allFiles, attachPatterns, excludePatterns)
     : [];
 
-  const lineCounts =
-    state.projectStructure && showLineCounts
-      ? await collectLineCounts(rootDir, allFiles)
-      : undefined;
+  const computeLineCounts = state.projectStructure && showLineCounts;
+  // Attached files get their line count derived from the same read used to
+  // embed them (in `buildContext`), so only the files that are NOT attached
+  // need a separate dedicated read here.
+  const attachedSet = new Set(attachedFiles);
+  const lineCounts = computeLineCounts
+    ? await collectLineCounts(
+        rootDir,
+        allFiles.filter((f) => !attachedSet.has(f)),
+      )
+    : undefined;
 
   return buildContext(
     rootDir,
@@ -49,6 +56,7 @@ export async function generateContext(
       includePromptTail: state.promptTail,
       aiInstructions,
       lineCounts,
+      computeLineCounts,
     },
     attachedFiles,
     allFiles,
@@ -196,6 +204,12 @@ interface SectionOptions {
   aiInstructions?: string;
   /** Per-file raw line counts for the project structure listing. */
   lineCounts?: Record<string, number | undefined>;
+  /**
+   * When true, the attached-file read pass below also derives each attached
+   * file's line count from the content it just read, merging it into
+   * `lineCounts` instead of leaving that file to `collectLineCounts`.
+   */
+  computeLineCounts?: boolean;
 }
 
 // Reads every selected file and assembles the final Markdown. Shared by
@@ -212,12 +226,18 @@ async function buildContext(
   scanner: ScannerOptions = {},
 ): Promise<GenerateResult> {
   const guard = createEmbeddingGuard(rootDir, scanner);
+  const lineCounts: Record<string, number | undefined> = {
+    ...options.lineCounts,
+  };
   const contents = await mapLimit(
     attachedFiles,
     READ_CONCURRENCY,
     async (relPath) => {
       const verdict = await guard(relPath);
       if (!verdict.ok) {
+        if (options.computeLineCounts) {
+          lineCounts[relPath] = undefined;
+        }
         return `[Skipped: ${verdict.reason}]`;
       }
 
@@ -226,8 +246,19 @@ async function buildContext(
       const absPath = verdict.absPath ?? path.join(rootDir, relPath);
       try {
         const result = await readFileSafe(absPath);
+        // This file is already being read for embedding; derive its line
+        // count from this same content instead of letting `collectLineCounts`
+        // open and read it a second time.
+        if (options.computeLineCounts) {
+          lineCounts[relPath] = result.skipped
+            ? undefined
+            : countLines(result.content ?? "");
+        }
         return result.skipped ? `[${result.reason}]` : (result.content ?? "");
       } catch {
+        if (options.computeLineCounts) {
+          lineCounts[relPath] = undefined;
+        }
         return "[File not found]";
       }
     },
@@ -245,7 +276,7 @@ async function buildContext(
     includeDiffFormat: options.includeDiffFormat,
     includeFiles: options.includeFiles,
     includePromptTail: options.includePromptTail,
-    lineCounts: options.lineCounts,
+    lineCounts: options.computeLineCounts ? lineCounts : options.lineCounts,
     aiInstructions: options.aiInstructions,
   });
 
