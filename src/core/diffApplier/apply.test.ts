@@ -71,6 +71,7 @@ const fakeVscode = {
     }
   },
   workspace: {
+    textDocuments: [] as any[],
     async applyEdit(edit: { operations: any[] }) {
       for (const operation of edit.operations) {
         const [kind, uri, ...rest] = operation;
@@ -615,4 +616,285 @@ test("a hard link to a protection file is asked once", async (t) => {
   );
   // Deleting one name of a hard link leaves the protection file itself.
   assert.equal(await fs.readFile(gitignore, "utf8"), ".env\n");
+});
+
+function dirtyDocument(absPath: string, text: string) {
+  return {
+    uri: {
+      scheme: "file",
+      fsPath: absPath,
+      toString: () => `file://${absPath.replace(/\\/g, "/")}`,
+    },
+    isDirty: true,
+    getText: () => text,
+  };
+}
+
+test("a document opened and edited after planning is not overwritten", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-dirty-open-"));
+  const file = path.join(rootDir, "a.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+
+  fakeVscode.workspace.textDocuments = [
+    dirtyDocument(file, "one\nunsaved line\n"),
+  ];
+  try {
+    await assert.rejects(
+      () => applyDiffs(rootDir, "a.txt\n<<<<<<< SEARCH\none\n=======\nONE\n>>>>>>> REPLACE\n"),
+      /Documents have unsaved changes that are not part of this operation: a\.txt\. Nothing was applied\./,
+    );
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+  assert.equal(await fs.readFile(file, "utf8"), "one\n");
+});
+
+test("a dirty document whose text matches the plan does not block", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-dirty-same-"));
+  const file = path.join(rootDir, "a.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+
+  fakeVscode.workspace.textDocuments = [dirtyDocument(file, "one\n")];
+  try {
+    await applyDiffs(
+      rootDir,
+      "a.txt\n<<<<<<< SEARCH\none\n=======\nONE\n>>>>>>> REPLACE\n",
+    );
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+  assert.equal(await fs.readFile(file, "utf8"), "ONE\n");
+});
+
+test("a dirty document blocks deleting that file", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-dirty-del-"));
+  const file = path.join(rootDir, "a.txt");
+  await fs.writeFile(file, "keep\n", "utf8");
+
+  fakeVscode.workspace.textDocuments = [dirtyDocument(file, "keep\nunsaved\n")];
+  try {
+    await assert.rejects(
+      () =>
+        applyDiffs(rootDir, "a.txt\ndelete\n", {
+          confirmDestructive: async () => true,
+        }),
+      /Documents have unsaved changes that are not part of this operation: a\.txt\. Nothing was applied\./,
+    );
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+  assert.equal(await fs.readFile(file, "utf8"), "keep\n");
+});
+
+test("a dirty document for another file does not block the apply", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-dirty-other-"));
+  await fs.writeFile(path.join(rootDir, "a.txt"), "one\n", "utf8");
+  await fs.writeFile(path.join(rootDir, "b.txt"), "two\n", "utf8");
+
+  fakeVscode.workspace.textDocuments = [
+    dirtyDocument(path.join(rootDir, "b.txt"), "two\nunsaved\n"),
+  ];
+  try {
+    await applyDiffs(
+      rootDir,
+      "a.txt\n<<<<<<< SEARCH\none\n=======\nONE\n>>>>>>> REPLACE\n",
+    );
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+  assert.equal(await fs.readFile(path.join(rootDir, "a.txt"), "utf8"), "ONE\n");
+});
+
+test("a clean document with a normalized line ending does not block", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-clean-doc-"));
+  const file = path.join(rootDir, "a.txt");
+  await fs.writeFile(file, "one\r\n", "utf8");
+
+  // A clean document is not an unsaved edit, even though VS Code may present
+  // its text with normalized line endings.
+  fakeVscode.workspace.textDocuments = [
+    {
+      uri: {
+        scheme: "file",
+        fsPath: file,
+        toString: () => `file://${file.replace(/\\/g, "/")}`,
+      },
+      isDirty: false,
+      getText: () => "one\n",
+    },
+  ];
+  try {
+    await applyDiffs(
+      rootDir,
+      "a.txt\n<<<<<<< SEARCH\none\n=======\nONE\n>>>>>>> REPLACE\n",
+    );
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+  assert.equal(await fs.readFile(file, "utf8"), "ONE\r\n");
+});
+
+test("a document open under a different casing is still guarded", async (t) => {
+  if (process.platform !== "win32" && process.platform !== "darwin") {
+    t.skip("case-insensitive filesystem only");
+    return;
+  }
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-case-doc-"));
+  const file = path.join(rootDir, "a.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+  const upper = path.join(rootDir, "A.TXT");
+
+  fakeVscode.workspace.textDocuments = [dirtyDocument(upper, "one\nunsaved\n")];
+  try {
+    await assert.rejects(
+      () => applyDiffs(rootDir, "a.txt\n<<<<<<< SEARCH\none\n=======\nONE\n>>>>>>> REPLACE\n"),
+      /Documents have unsaved changes that are not part of this operation: a\.txt\. Nothing was applied\./,
+    );
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+  assert.equal(await fs.readFile(file, "utf8"), "one\n");
+});
+
+test("a non-file document does not block", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-untitled-"));
+  const file = path.join(rootDir, "a.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+
+  fakeVscode.workspace.textDocuments = [
+    {
+      uri: { scheme: "untitled", fsPath: file, toString: () => "untitled:1" },
+      isDirty: true,
+      getText: () => "one\nunsaved\n",
+    },
+  ];
+  try {
+    await applyDiffs(
+      rootDir,
+      "a.txt\n<<<<<<< SEARCH\none\n=======\nONE\n>>>>>>> REPLACE\n",
+    );
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+  assert.equal(await fs.readFile(file, "utf8"), "ONE\n");
+});
+
+test("undo refuses a document edited after the checkpoint", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-dirty-undo-"));
+  const file = path.join(rootDir, "a.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+
+  const applied = await applyDiffs(
+    rootDir,
+    "a.txt\n<<<<<<< SEARCH\none\n=======\nONE\n>>>>>>> REPLACE\n",
+  );
+  fakeVscode.workspace.textDocuments = [dirtyDocument(file, "ONE\nunsaved\n")];
+  try {
+    await assert.rejects(
+      () => applySnapshot(rootDir, applied.checkpoint.files, "undo"),
+      /Documents have unsaved changes that are not part of this operation: a\.txt\. Nothing was applied\./,
+    );
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+  assert.equal(await fs.readFile(file, "utf8"), "ONE\n");
+});
+
+test("a document open through a link is still guarded", async (t) => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-linkdoc-"));
+  const real = path.join(base, "real");
+  const link = path.join(base, "link");
+  await fs.mkdir(real);
+  try {
+    await fs.symlink(real, link, process.platform === "win32" ? "junction" : "dir");
+  } catch {
+    t.skip("this filesystem does not allow directory links");
+    await fs.rm(base, { recursive: true, force: true });
+    return;
+  }
+
+  const file = path.join(real, "a.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+  fakeVscode.workspace.textDocuments = [
+    dirtyDocument(path.join(link, "a.txt"), "one\nunsaved\n"),
+  ];
+  try {
+    // The diff names the real path; the document is open through the link.
+    await assert.rejects(
+      () => applyDiffs(base, "real/a.txt\n<<<<<<< SEARCH\none\n=======\nONE\n>>>>>>> REPLACE\n"),
+      /Documents have unsaved changes that are not part of this operation: real\/a\.txt\. Nothing was applied\./,
+    );
+    assert.equal(await fs.readFile(file, "utf8"), "one\n");
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+    await fs.rm(base, { recursive: true, force: true });
+  }
+});
+
+test("every document for the same path is checked on any platform", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-samepath-"));
+  const file = path.join(rootDir, "a.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+
+  fakeVscode.workspace.textDocuments = [
+    dirtyDocument(file, "one\n"),
+    dirtyDocument(file, "one\nunsaved elsewhere\n"),
+  ];
+  try {
+    await assert.rejects(
+      () => applyDiffs(rootDir, "a.txt\n<<<<<<< SEARCH\none\n=======\nONE\n>>>>>>> REPLACE\n"),
+      /Documents have unsaved changes that are not part of this operation: a\.txt\. Nothing was applied\./,
+    );
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+  assert.equal(await fs.readFile(file, "utf8"), "one\n");
+});
+
+test("every document for the same file is checked, not just the first", async (t) => {
+  if (process.platform !== "win32" && process.platform !== "darwin") {
+    t.skip("needs a case-insensitive filesystem");
+    return;
+  }
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-multidoc-"));
+  const file = path.join(rootDir, "a.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+
+  fakeVscode.workspace.textDocuments = [
+    dirtyDocument(file, "one\n"),
+    dirtyDocument(path.join(rootDir, "A.TXT"), "one\nunsaved elsewhere\n"),
+  ];
+  try {
+    await assert.rejects(
+      () => applyDiffs(rootDir, "a.txt\n<<<<<<< SEARCH\none\n=======\nONE\n>>>>>>> REPLACE\n"),
+      /Documents have unsaved changes that are not part of this operation: a\.txt\. Nothing was applied\./,
+    );
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+  assert.equal(await fs.readFile(file, "utf8"), "one\n");
+});
+
+test("a different file that differs only by case is not treated as the same file", async (t) => {
+  if (process.platform === "win32" || process.platform === "darwin") {
+    t.skip("needs a case-sensitive filesystem");
+    return;
+  }
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-casefiles-"));
+  const file = path.join(rootDir, "a.txt");
+  const other = path.join(rootDir, "A.TXT");
+  await fs.writeFile(file, "one\n", "utf8");
+  await fs.writeFile(other, "other\n", "utf8");
+
+  fakeVscode.workspace.textDocuments = [dirtyDocument(other, "other\nunsaved\n")];
+  try {
+    await applyDiffs(
+      rootDir,
+      "a.txt\n<<<<<<< SEARCH\none\n=======\nONE\n>>>>>>> REPLACE\n",
+    );
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+  assert.equal(await fs.readFile(file, "utf8"), "ONE\n");
+  assert.equal(await fs.readFile(other, "utf8"), "other\n");
 });
