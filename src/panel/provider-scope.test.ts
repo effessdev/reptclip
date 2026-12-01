@@ -440,10 +440,10 @@ test("a clipboard without a block-type header copies the error to the clipboard"
   assert.equal(result?.isError, true, JSON.stringify(result));
   assert.equal(
     result.status,
-    'Error copied to clipboard. Clipboard must start with "block-type: read" or "block-type: write".',
+    'Error copied to clipboard. Clipboard must start with "block-type: read" or "block-type: write". Remove any text above the header.',
   );
   assert.deepEqual(clipboardWrites, [
-    'Clipboard must start with "block-type: read" or "block-type: write".',
+    'Clipboard must start with "block-type: read" or "block-type: write". Remove any text above the header.',
   ]);
 });
 

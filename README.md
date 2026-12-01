@@ -43,7 +43,9 @@ The chatbot will give you a single code block. Its first line identifies what Re
 
 ### Step 3: Execute the response
 
-Copy the block's content, without the surrounding ``` lines, and click **Execute**. If the code block is a read block, ReptClip executes the commands and copies their output to your clipboard, so you can paste it back to the chatbot. If its a write block, ReptClip applies those changes to your project, and copies the output to the clipboard. Paste it back to the chatbot to continue to your next task. Undo and Redo are available for applied changes!
+Copy the block — the surrounding ``` lines, if any, are removed automatically — and click **Execute**. If the code block is a read block, ReptClip executes the commands and copies their output to your clipboard, so you can paste it back to the chatbot. If its a write block, ReptClip applies those changes to your project, and copies the output to the clipboard. Paste it back to the chatbot to continue to your next task. Undo and Redo are available for applied changes!
+
+ReptClip accepts the block as your chat renders it: a copied code fence, a bold or inline-code header, a list bullet, a numbered item, a quote marker, or a different letter case are all unwrapped before the header is read. A block that still says the wrong thing — a read header over Search/Replace changes, or a write header over a body of read commands — is refused with a message that names the right header.
 
 ## Features
 
