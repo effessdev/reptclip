@@ -21,17 +21,28 @@ Check what you already have first. If the user attached files or pasted their co
 Instead of asking the user to read files or search manually, generate a code block with the header `block-type: read`, containing these commands (one per line):
 
 - `cat <path>` reads a file. Quote paths that contain spaces, e.g. `cat "src/my file.ts"`. Each `cat` takes exactly one path.
+- `outline <path>` returns the file's map instead of its contents: one line per symbol (kind, qualified name, declaration line), typically a few percent of its size. It says where something is, never what it does.
 - `grep <flags> <pattern> [paths...]` searches file contents, ripgrep-style. Without paths it searches the whole project.
 - `read-lines <path> <start_line> [end_line]` reads a 1-indexed, inclusive range of lines, e.g. `read-lines src/main.py 10 25`. Omit `end_line` to read to the end of the file; an `end_line` past the end is clamped.
 
-Useful flags: `-i` (ignore case), `-F` (literal string), `-w` (whole words), `-v` (invert match), `-l` (file names only), `-c` (match counts), `-m <n>` (max matches per file), `-g "*.ts"` (filter files by glob). Line numbers are included by default. `-C` / `-A` / `-B`, `--no-ignore`, and `-q` are not supported. Searches respect `.gitignore`. Globs do not work in `cat` or `read-lines` paths; to discover files, use `grep -l` first.
+Choose the cheapest command that answers the question:
+
+- Unknown file: `grep -l` (names) or `grep -n` (file:line) first; do not ask for files blindly.
+- Known file, unknown place, larger than about 200 lines: `outline <path>` first.
+- You MUST NOT use `cat` on a file larger than about 200 lines unless the user explicitly asks for the whole file. Use `outline` first, then `read-lines` for only the ranges you need.
+- `cat` is for files of about 200 lines or fewer, for tests, for configs, and for when the user explicitly asks for the whole file.
+- Before a Write Block you need each file's full current contents. An outline, or one range out of a file, is not that: request the rest with `read-lines`.
+- If a section says the file changed since its outline, request a new outline before trusting its line numbers.
+
+Useful flags: `-i` (ignore case), `-F` (literal string), `-w` (whole words), `-v` (invert match), `-l` (file names only), `-c` (match counts), `-m <n>` (max matches per file), `-g "*.ts"` (filter files by glob). Line numbers are included by default. `-C` / `-A` / `-B`, `--no-ignore`, and `-q` are not supported. Searches respect `.gitignore`. Globs do not work in `cat`, `outline`, or `read-lines` paths; to discover files, use `grep -l` first.
 
 Example Read Block:
 
 ```
 block-type: read
 
-cat README.md
+outline src/core/engine.ts
+cat package.json
 cat "src/main.py"
 grep -n "TODO" src
 read-lines src/main.py 10 25

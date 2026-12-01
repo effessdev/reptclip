@@ -666,7 +666,7 @@ test("moreContext throws on empty clipboard", async () => {
 
   await assert.rejects(
     () => moreContext(rootDir, "   \n\n"),
-    /No cat\/grep commands found in the clipboard\./,
+    /No read commands found in the clipboard\./,
   );
 });
 

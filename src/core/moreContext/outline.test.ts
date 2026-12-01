@@ -1,0 +1,479 @@
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+// SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
+// SPDX-License-Identifier: GPL-3.0-only
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import Module from "node:module";
+
+// `moreContext` reaches the gitignore scanner, which imports `vscode` for the
+// workspace folder; keep the same stub the other core tests use.
+const originalLoad = (Module as any)._load;
+const fakeVscode = {
+  Uri: {
+    file: (absPath: string) => ({
+      fsPath: absPath,
+      path: absPath,
+      toString: () => absPath,
+    }),
+  },
+  workspace: {
+    async applyEdit() {
+      return true;
+    },
+    async openTextDocument() {
+      return undefined;
+    },
+  },
+  window: {
+    async showTextDocument() {
+      return undefined;
+    },
+  },
+};
+
+(Module as any)._load = function (
+  request: string,
+  parent: unknown,
+  isMain: boolean,
+) {
+  if (request === "vscode") {
+    return fakeVscode;
+  }
+  return originalLoad.call(this, request, parent, isMain);
+};
+
+test.after(() => {
+  (Module as any)._load = originalLoad;
+});
+
+const { parseMoreContextCommands, moreContext } =
+  require("./index") as typeof import("./index");
+const { MAX_OUTLINE_SYMBOLS, outlineHash } =
+  require("./outline") as typeof import("./outline");
+
+const STALE_NOTE = "> NOTE: this file changed since its outline";
+const FALLBACK_NOTE = "> No symbol outline is available for this file";
+
+async function makeRoot(prefix: string): Promise<string> {
+  return fs.mkdtemp(path.join(os.tmpdir(), prefix));
+}
+
+test("parses outline like cat, including quoted paths", () => {
+  assert.deepEqual(parseMoreContextCommands('outline "my file.ts"'), [
+    { kind: "outline", relPath: "my file.ts", line: 'outline "my file.ts"' },
+  ]);
+});
+
+test("outline takes exactly one path", () => {
+  assert.throws(
+    () => parseMoreContextCommands("outline"),
+    /outline takes exactly one file path/,
+  );
+  assert.throws(
+    () => parseMoreContextCommands("outline a.ts b.ts"),
+    /outline takes exactly one file path/,
+  );
+});
+
+test("an unknown command names outline among the options", () => {
+  assert.throws(
+    () => parseMoreContextCommands("outlne a.ts"),
+    /expected cat, outline, grep, or read-lines/,
+  );
+});
+
+test("outline refuses a file the project ignores", async () => {
+  const root = await makeRoot("reptclip-outline-ignore-");
+  await fs.writeFile(path.join(root, ".gitignore"), "secret.ts\n", "utf8");
+  await fs.writeFile(path.join(root, "secret.ts"), "hidden\n", "utf8");
+
+  await assert.rejects(
+    () => moreContext(root, "outline secret.ts"),
+    /Cannot run commands: secret\.ts/,
+  );
+});
+
+test("outline refuses a path that is not there", async () => {
+  const root = await makeRoot("reptclip-outline-missing-");
+
+  await assert.rejects(
+    () => moreContext(root, "outline missing.ts"),
+    /Cannot run commands: missing\.ts \(not found\)/,
+  );
+});
+
+test("outline renders the map, never the body", async () => {
+  const root = await makeRoot("reptclip-outline-map-");
+  await fs.writeFile(
+    path.join(root, "a.ts"),
+    `${"const body = 1;\n".repeat(50)}`,
+    "utf8",
+  );
+
+  const result = await moreContext(root, "outline a.ts", {
+    outlineProvider: async () => ({
+      symbols: [
+        { kind: "function", name: "beta", line: 20 },
+        { kind: "Class", name: "Alpha", line: 1 },
+        { kind: "method", name: "Alpha.run", line: 5 },
+      ],
+    }),
+  });
+
+  assert.equal(result.commandCount, 1);
+  assert.deepEqual(result.attachedFiles, ["a.ts"]);
+  assert.ok(result.markdown.startsWith("## outline a.ts\n\n```\n"));
+  assert.ok(result.markdown.includes("class Alpha :1"));
+  assert.ok(result.markdown.includes("method Alpha.run :5"));
+  // Document order, not provider order.
+  assert.ok(
+    result.markdown.indexOf("Alpha :1") <
+      result.markdown.indexOf("Alpha.run :5"),
+  );
+  assert.ok(
+    result.markdown.indexOf("Alpha.run :5") < result.markdown.indexOf("beta :20"),
+  );
+  assert.ok(!result.markdown.includes("const body = 1;"));
+});
+
+test("outline falls back to the whole file when no provider is configured", async () => {
+  const root = await makeRoot("reptclip-outline-noprovider-");
+  await fs.writeFile(path.join(root, "a.ts"), "const a = 1;\n", "utf8");
+
+  const result = await moreContext(root, "outline a.ts");
+
+  assert.ok(result.markdown.startsWith("## outline a.ts\n\n"));
+  assert.ok(result.markdown.includes(FALLBACK_NOTE));
+  assert.ok(result.markdown.includes("const a = 1;"));
+  assert.deepEqual(result.attachedFiles, ["a.ts"]);
+});
+
+test("outline falls back when the provider has no symbols", async () => {
+  const root = await makeRoot("reptclip-outline-empty-");
+  await fs.writeFile(path.join(root, "notes.txt"), "plain text\n", "utf8");
+
+  const result = await moreContext(root, "outline notes.txt", {
+    outlineProvider: async () => ({ symbols: [] }),
+  });
+
+  assert.ok(result.markdown.includes(FALLBACK_NOTE));
+  assert.ok(result.markdown.includes("plain text"));
+});
+
+test("a provider that throws is a missing map, not a failed block", async () => {
+  const root = await makeRoot("reptclip-outline-throws-");
+  await fs.writeFile(path.join(root, "a.ts"), "const a = 1;\n", "utf8");
+
+  const result = await moreContext(root, "outline a.ts", {
+    outlineProvider: async () => {
+      throw new Error("language server crashed");
+    },
+  });
+
+  assert.ok(result.markdown.includes(FALLBACK_NOTE));
+  assert.ok(result.markdown.includes("const a = 1;"));
+});
+
+test("outline does not ask the provider about a binary file", async () => {
+  const root = await makeRoot("reptclip-outline-binary-");
+  await fs.writeFile(
+    path.join(root, "blob.bin"),
+    Buffer.from([0x00, 0x01, 0x02]),
+  );
+  let calls = 0;
+
+  const result = await moreContext(root, "outline blob.bin", {
+    outlineProvider: async () => {
+      calls += 1;
+      return { symbols: [{ kind: "function", name: "ghost", line: 1 }] };
+    },
+  });
+
+  assert.equal(calls, 0);
+  assert.ok(result.markdown.includes("[File skipped: appears to be binary.]"));
+  assert.ok(!result.markdown.includes(FALLBACK_NOTE));
+});
+
+test("an absurd symbol name and kind cannot grow the section", async () => {
+  const root = await makeRoot("reptclip-outline-long-");
+  await fs.writeFile(path.join(root, "a.ts"), "x\n", "utf8");
+
+  const result = await moreContext(root, "outline a.ts", {
+    outlineProvider: async () => ({
+      symbols: [{ kind: "  Weird Kind ", name: "y".repeat(5000), line: 1 }],
+    }),
+  });
+
+  assert.ok(result.markdown.includes(`weird-kind ${"y".repeat(200)}...`));
+  assert.ok(result.markdown.length < 400, `section was ${result.markdown.length} bytes`);
+});
+
+test("the map stops at the symbol cap and says how many are left", async () => {
+  const root = await makeRoot("reptclip-outline-cap-");
+  await fs.writeFile(path.join(root, "big.ts"), "x\n", "utf8");
+  const symbols = Array.from({ length: MAX_OUTLINE_SYMBOLS + 7 }, (_, i) => ({
+    kind: "function",
+    name: `f${i}`,
+    line: i + 1,
+  }));
+
+  const result = await moreContext(root, "outline big.ts", {
+    outlineProvider: async () => ({ symbols }),
+  });
+
+  const shown = (result.markdown.match(/^function f/mg) ?? []).length;
+  assert.equal(shown, MAX_OUTLINE_SYMBOLS);
+  assert.ok(result.markdown.includes("... (7 more symbols)"));
+});
+
+test("an outline records a hash only when it rendered a map", async () => {
+  const root = await makeRoot("reptclip-outline-hash-");
+  await fs.writeFile(path.join(root, "a.ts"), "const a = 1;\n", "utf8");
+  const hashes = new Map<string, string>();
+
+  await moreContext(root, "outline a.ts", { outlineHashes: hashes });
+  assert.equal(hashes.size, 0, "a text fallback has no line numbers to guard");
+
+  await moreContext(root, "outline a.ts", {
+    outlineHashes: hashes,
+    outlineProvider: async () => ({
+      symbols: [{ kind: "variable", name: "a", line: 1 }],
+    }),
+  });
+  assert.equal(hashes.size, 1);
+});
+
+test("a read-lines after the file changed carries a stale note", async () => {
+  const root = await makeRoot("reptclip-outline-stale-");
+  const file = path.join(root, "a.ts");
+  await fs.writeFile(file, "one\ntwo\nthree\n", "utf8");
+  const hashes = new Map<string, string>();
+
+  await moreContext(root, "outline a.ts", {
+    outlineHashes: hashes,
+    outlineProvider: async () => ({
+      symbols: [{ kind: "function", name: "two", line: 2 }],
+    }),
+  });
+  // Same length, same line count: only the content moved.
+  await fs.writeFile(file, "one\nTWO\nthree\n", "utf8");
+
+  const result = await moreContext(root, "read-lines a.ts 1 3", {
+    outlineHashes: hashes,
+  });
+
+  assert.ok(result.markdown.includes(STALE_NOTE));
+  assert.ok(result.markdown.includes("TWO"), "the requested lines still arrive");
+  // The note sits between the heading and the fenced body.
+  assert.ok(
+    result.markdown.indexOf("## read-lines a.ts 1 3") <
+      result.markdown.indexOf(STALE_NOTE),
+  );
+});
+
+test("a read-lines of an unchanged file stays quiet", async () => {
+  const root = await makeRoot("reptclip-outline-fresh-");
+  const file = path.join(root, "a.ts");
+  await fs.writeFile(file, "one\ntwo\nthree\n", "utf8");
+  const hashes = new Map<string, string>();
+
+  await moreContext(root, "outline a.ts", {
+    outlineHashes: hashes,
+    outlineProvider: async () => ({
+      symbols: [{ kind: "function", name: "two", line: 2 }],
+    }),
+  });
+  const result = await moreContext(root, "read-lines a.ts 2 2", {
+    outlineHashes: hashes,
+  });
+
+  assert.ok(!result.markdown.includes(STALE_NOTE));
+  assert.ok(result.markdown.includes("two"));
+});
+
+test("rewriting CRLF as LF does not look like a change", async () => {
+  const root = await makeRoot("reptclip-outline-eol-");
+  const file = path.join(root, "a.ts");
+  await fs.writeFile(file, "one\r\ntwo\r\n", "utf8");
+  const hashes = new Map<string, string>();
+
+  await moreContext(root, "outline a.ts", {
+    outlineHashes: hashes,
+    outlineProvider: async () => ({
+      symbols: [{ kind: "function", name: "two", line: 2 }],
+    }),
+  });
+  await fs.writeFile(file, "one\ntwo\n", "utf8");
+
+  const result = await moreContext(root, "read-lines a.ts 1 2", {
+    outlineHashes: hashes,
+  });
+
+  assert.ok(!result.markdown.includes(STALE_NOTE));
+});
+
+test("a read-lines without a prior outline has no note to show", async () => {
+  const root = await makeRoot("reptclip-outline-nooutline-");
+  await fs.writeFile(path.join(root, "a.ts"), "one\ntwo\n", "utf8");
+  const hashes = new Map<string, string>();
+
+  const result = await moreContext(root, "read-lines a.ts 1 2", {
+    outlineHashes: hashes,
+  });
+
+  assert.ok(!result.markdown.includes(STALE_NOTE));
+});
+
+test("a cat after the file changed carries no stale note", async () => {
+  const root = await makeRoot("reptclip-outline-cat-");
+  const file = path.join(root, "a.ts");
+  await fs.writeFile(file, "one\ntwo\n", "utf8");
+  const hashes = new Map<string, string>();
+
+  await moreContext(root, "outline a.ts", {
+    outlineHashes: hashes,
+    outlineProvider: async () => ({
+      symbols: [{ kind: "function", name: "two", line: 2 }],
+    }),
+  });
+  await fs.writeFile(file, "one\nTWO\n", "utf8");
+
+  const result = await moreContext(root, "cat a.ts", { outlineHashes: hashes });
+
+  assert.ok(!result.markdown.includes(STALE_NOTE));
+});
+
+test("a map made from unsaved text is stale against the file on disk", async () => {
+  const root = await makeRoot("reptclip-outline-buffer-");
+  const file = path.join(root, "a.ts");
+  await fs.writeFile(file, "one\ntwo\n", "utf8");
+  const hashes = new Map<string, string>();
+
+  await moreContext(root, "outline a.ts", {
+    outlineHashes: hashes,
+    // The editor buffer had a line typed above; the disk does not. The map's
+    // numbers describe the buffer, so a disk read must say so.
+    outlineProvider: async () => ({
+      symbols: [{ kind: "function", name: "two", line: 3 }],
+      hash: outlineHash("// typed\none\ntwo\n"),
+    }),
+  });
+
+  const result = await moreContext(root, "read-lines a.ts 2 2", {
+    outlineHashes: hashes,
+  });
+
+  assert.ok(result.markdown.includes(STALE_NOTE));
+});
+
+test("a provider that hands back malformed entries renders what it can", async () => {
+  const root = await makeRoot("reptclip-outline-junk-");
+  await fs.writeFile(path.join(root, "a.ts"), "x\n", "utf8");
+
+  const result = await moreContext(root, "outline a.ts", {
+    outlineHashes: new Map<string, string>(),
+    outlineProvider: async () => ({
+      symbols: [
+        null,
+        { kind: 42, name: "no-kind-label", line: undefined },
+        { kind: "function", line: 3 },
+        { kind: "function", name: "ok", line: 5 },
+      ] as never,
+    }),
+  });
+
+  assert.ok(result.markdown.includes("symbol no-kind-label :1"));
+  assert.ok(result.markdown.includes("function (anonymous) :3"));
+  assert.ok(result.markdown.includes("function ok :5"));
+  assert.ok(!result.markdown.includes("null"));
+});
+
+test("a symbol name cannot inject a heading or close the fence", async () => {
+  const root = await makeRoot("reptclip-outline-inject-");
+  await fs.writeFile(path.join(root, "a.ts"), "x\n", "utf8");
+
+  const result = await moreContext(root, "outline a.ts", {
+    outlineProvider: async () => ({
+      symbols: [
+        { kind: "function", name: "evil\n## Injected heading\n```\nleak", line: 3 },
+      ],
+    }),
+  });
+  const markdown = result.markdown;
+
+  assert.equal((markdown.match(/^## /gm) ?? []).length, 1, markdown);
+  const fenceLines = markdown
+    .split("\n")
+    .filter((line) => /^`{3,}$/.test(line));
+  assert.equal(fenceLines.length, 2, markdown);
+  assert.equal(fenceLines[0], "````", "the fence grows past the name's backticks");
+  const injected = markdown.split("\n").find((line) => line.includes("Injected"));
+  assert.ok(
+    injected?.startsWith("function "),
+    `the injected text must stay inside the symbol line, got: ${injected}`,
+  );
+});
+
+test("a file that shrank below the outline's line reports a stale map", async () => {
+  const root = await makeRoot("reptclip-outline-shrink-");
+  const file = path.join(root, "a.ts");
+  await fs.writeFile(
+    file,
+    `${Array.from({ length: 20 }, (_, i) => `line ${i + 1}`).join("\n")}\n`,
+    "utf8",
+  );
+  const hashes = new Map<string, string>();
+
+  await moreContext(root, "outline a.ts", {
+    outlineHashes: hashes,
+    outlineProvider: async () => ({
+      symbols: [{ kind: "function", name: "deep", line: 15 }],
+    }),
+  });
+  await fs.writeFile(file, "only-one-line\n", "utf8");
+
+  const result = await moreContext(root, "read-lines a.ts 15 19", {
+    outlineHashes: hashes,
+  });
+
+  assert.ok(result.markdown.includes(STALE_NOTE));
+  assert.ok(result.markdown.startsWith("## read-lines a.ts 15 19"));
+});
+
+test("a line past the end is still refused when no outline was given", async () => {
+  const root = await makeRoot("reptclip-outline-shrink-none-");
+  await fs.writeFile(path.join(root, "a.ts"), "only-one-line\n", "utf8");
+
+  await assert.rejects(
+    () =>
+      moreContext(root, "read-lines a.ts 15 19", {
+        outlineHashes: new Map<string, string>(),
+      }),
+    /start_line 15 exceeds file's line count of 1/,
+  );
+});
+
+test("a fresh map cannot turn a range past the end into a silent empty section", async () => {
+  const root = await makeRoot("reptclip-outline-pastend-");
+  const file = path.join(root, "a.ts");
+  await fs.writeFile(file, "one\ntwo\nthree\n", "utf8");
+  const hashes = new Map<string, string>();
+
+  await moreContext(root, "outline a.ts", {
+    outlineHashes: hashes,
+    outlineProvider: async () => ({
+      symbols: [{ kind: "function", name: "three", line: 3 }],
+    }),
+  });
+
+  const result = await moreContext(root, "read-lines a.ts 99 120", {
+    outlineHashes: hashes,
+  });
+
+  assert.ok(result.markdown.includes("this range starts past the end"));
+  assert.ok(result.markdown.includes("which has 3 line(s)"));
+});

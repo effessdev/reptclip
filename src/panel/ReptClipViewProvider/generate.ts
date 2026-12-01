@@ -7,8 +7,19 @@ import { copyToClipboard } from "../clipboard";
 import { generateContext } from "../../core/context/generateContext";
 import { writeOutputFile } from "../../core/context/outputWriter";
 import { saveProjectState } from "../projectStorage";
+import { createOutlineProvider } from "./outline";
 import type { UiState, WebviewToHostMessage } from "../../core/types";
 import type { Post } from "./history";
+
+/**
+ * Outlines answered so far, keyed by absolute path. Kept per extension host
+ * rather than per block: the point is to notice that a file moved between the
+ * `outline` in one Execute click and the `read-lines` in a later one.
+ */
+const outlineHashes = new Map<string, string>();
+
+/** LSP-backed symbol source for `outline`; `moreContext` falls back to text. */
+const outlineProvider = createOutlineProvider();
 
 /** Mirrors the webview's former formatTokenCount, now needed on the host
  * since the "Execute" status text is built here instead of in main.js. */
@@ -83,8 +94,8 @@ export async function handleRun(
 }
 
 /**
- * Runs a "read" Execute block: cat/grep/read-lines commands that were the
- * body of a `block-type: read` clipboard paste. On success, builds the same
+ * Runs a "read" Execute block: cat/outline/grep/read-lines commands that were
+ * the body of a `block-type: read` clipboard paste. On success, builds the same
  * status text "More Context" always produced (unchanged). On failure, the
  * actual error goes to the clipboard and only a generic notice is returned.
  */
@@ -98,7 +109,7 @@ export async function runReadBlock(
   try {
     if (!body.trim()) {
       throw new Error(
-        "The block has no commands. Add cat/grep/read-lines lines below the header.",
+        "The block has no commands. Add cat/outline/grep/read-lines lines below the header.",
       );
     }
 
@@ -112,6 +123,11 @@ export async function runReadBlock(
       grepBatchBytes: config.get<number>("searchBatchSize", 4 * 1024 * 1024),
       grepTimeoutMs: config.get<number>("searchTimeout", 15_000),
       overrideGitignore: config.get<boolean>("overrideGitignore", false),
+      // One map per extension host: an outline answered in one Execute click
+      // has to be visible to the read-lines in the next one, or the stale
+      // warning could never fire.
+      outlineHashes,
+      outlineProvider,
       onSearchProgress: (percent) => {
         post({ type: "moreContextProgress", percent });
       },

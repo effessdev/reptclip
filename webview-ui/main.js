@@ -273,7 +273,7 @@
 
   // The host reads the clipboard (the webview sandbox has no clipboard
   // access), reads its block-type header, and runs it through the matching
-  // pipeline (cat/grep/read-lines, or Search/Replace diffs).
+  // pipeline (cat/outline/grep/read-lines, or Search/Replace diffs).
   function execute() {
     setStatus("Working…");
     vscode.postMessage({ type: "execute", state: currentState() });
