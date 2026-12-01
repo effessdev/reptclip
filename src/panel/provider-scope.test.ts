@@ -247,8 +247,11 @@ test("an Apply queued behind another reads the file after the first write", asyn
     JSON.stringify(results),
   );
   const rejected = results.find((post) => post.isError);
-  assert.match(rejected.status, /^Not applied\. No files were changed\./);
-  // The status is generic; the actual reason is copied to the clipboard.
+  assert.match(
+    rejected.status,
+    /^Error copied to clipboard\. Not applied\. No files were changed\./,
+  );
+  // The status shows the full reason too; it is also copied to the clipboard.
   const failureText = clipboardWrites.find((text) =>
     text.startsWith("Not applied."),
   );
@@ -378,9 +381,9 @@ test("a write block that fails to apply copies the error to the clipboard", asyn
   assert.equal(await fs.readFile(file, "utf8"), "one\n");
   const result = posts.find((post) => post.type === "executeResult");
   assert.equal(result?.isError, true, JSON.stringify(result));
-  assert.equal(
+  assert.match(
     result.status,
-    "Not applied. No files were changed. Error copied to clipboard.",
+    /^Error copied to clipboard\. Not applied\. No files were changed\. [\s\S]*no match/i,
   );
   assert.equal(clipboardWrites.length, 1, clipboardWrites.join(" | "));
   assert.match(
@@ -416,7 +419,7 @@ test("an empty read block copies the error to the clipboard", async () => {
   assert.equal(result?.isError, true, JSON.stringify(result));
   assert.equal(
     result.status,
-    "An error occurred. The error message was copied to clipboard.",
+    "Error copied to clipboard. Clipboard is empty. Please copy cat/grep commands first.",
   );
   // Read failures copy the bare message, without the "Not applied." prefix
   // that write failures use.
@@ -437,7 +440,7 @@ test("a clipboard without a block-type header copies the error to the clipboard"
   assert.equal(result?.isError, true, JSON.stringify(result));
   assert.equal(
     result.status,
-    "An error occurred. The error message was copied to clipboard.",
+    'Error copied to clipboard. Clipboard must start with "block-type: read" or "block-type: write".',
   );
   assert.deepEqual(clipboardWrites, [
     'Clipboard must start with "block-type: read" or "block-type: write".',

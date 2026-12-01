@@ -92,8 +92,7 @@ export async function runWriteBlock(
     await copyToClipboard(`Not applied. No files were changed. ${message_}`);
     return {
       success: false,
-      statusText:
-        "Not applied. No files were changed. Error copied to clipboard.",
+      statusText: `Error copied to clipboard. Not applied. No files were changed. ${message_}`,
     };
   }
 }

@@ -50,7 +50,7 @@ export async function handleExecute(
     await copyToClipboard(message_);
     post({
       type: "executeResult",
-      status: "An error occurred. The error message was copied to clipboard.",
+      status: `Error copied to clipboard. ${message_}`,
       isError: true,
     });
     return;

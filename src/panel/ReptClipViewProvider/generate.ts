@@ -152,8 +152,7 @@ export async function runReadBlock(
     await copyToClipboard(message_);
     return {
       success: false,
-      statusText:
-        "An error occurred. The error message was copied to clipboard.",
+      statusText: `Error copied to clipboard. ${message_}`,
     };
   }
 }
