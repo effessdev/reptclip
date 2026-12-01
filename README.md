@@ -43,7 +43,7 @@ The chatbot will give you a single code block. Its first line identifies what Re
 
 ### Step 3: Execute the response
 
-Copy the entire block, and click **Execute**. If the code block is a read block, ReptClip executes the commands and copies their output to your clipboard, so you can paste it back to the chatbot. If its a write block, ReptClip applies those changes to your project, and copies the output to the clipboard. Paste it back to the chatbot to continue to your next task. Undo and Redo are available for applied changes!
+Copy the block's content, without the surrounding ``` lines, and click **Execute**. If the code block is a read block, ReptClip executes the commands and copies their output to your clipboard, so you can paste it back to the chatbot. If its a write block, ReptClip applies those changes to your project, and copies the output to the clipboard. Paste it back to the chatbot to continue to your next task. Undo and Redo are available for applied changes!
 
 ## Features
 

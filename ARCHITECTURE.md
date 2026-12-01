@@ -31,9 +31,13 @@ Clicking **Context** runs the following, in order:
 10. If an output file path is set, parent directories are created as needed and the Markdown is written there (relative paths resolve against the project root).
 11. The panel reports the number of attached files, the total files in the structure listing, whether it copied/wrote, and the token count — or an error message if any step above failed.
 
-## More Context
+## Execute (block-type gate)
 
-Clicking **More Context** expects the clipboard to hold `cat`/`grep`/`read-lines` commands (one per line), generated earlier from a code block in chat. It runs as follows:
+The clipboard must hold exactly one block. Its first line is `block-type: read` or `block-type: write`; everything after it is routed to the matching pipeline below. A paste with a second block header outside a SEARCH/REPLACE span is refused before either pipeline runs, and a paste copied together with its ``` fence gets a message saying the fence must be removed.
+
+## More Context (block-type: read)
+
+Clicking **Execute** with a `block-type: read` clipboard expects `cat`/`grep`/`read-lines` commands (one per line), generated earlier from a code block in chat. It runs as follows:
 
 1. If no folder is open, or the clipboard is empty/whitespace-only, the panel reports an error and stops.
 2. The clipboard text is parsed into commands:
@@ -62,9 +66,9 @@ Clicking **More Context** expects the clipboard to hold `cat`/`grep`/`read-lines
    - Unlike Context, only the listed files and search output are included — no `# Project structure`, `## AI instructions`, or `# Prompt` sections — so the result pastes cleanly onto context the chatbot already has.
 5. The resulting Markdown is copied to the clipboard and/or written to the output file exactly as in Context, and the panel reports the attached-file count, number of searches run, total search results, and estimated token count.
 
-## Apply Diffs
+## Apply Diffs (block-type: write)
 
-Clicking **Apply Diffs** expects the clipboard to hold one or more Search/Replace blocks (or move/delete lines). It runs as follows:
+Clicking **Execute** with a `block-type: write` clipboard expects one or more Search/Replace blocks (or move/delete lines). It runs as follows:
 
 1. If no folder is open, the panel reports an error and stops.
 2. The clipboard is read immediately, before anything is queued, so the apply acts on whatever was on the clipboard at the moment of the click — not on anything a later dialog might change.
@@ -82,7 +86,7 @@ Clicking **Apply Diffs** expects the clipboard to hold one or more Search/Replac
       - A move requires the source to exist, rejects moving a file onto itself, explicitly refuses a case-only rename on a case-insensitive filesystem (telling the user to rename it in the editor instead), and requires the destination to not already exist.
       - A `SEARCH`/`REPLACE` block with an empty `SEARCH` creates a new file (or appends, if the file is mid-creation in this same diff) and is rejected if the target already exists with content; otherwise the `SEARCH` text is located by trying, in order: an exact match (tried across CRLF/LF variants and with/without a trailing newline), then three progressively more lenient whitespace-tolerant matches (ignoring trailing whitespace, then also leading indentation, then collapsing internal whitespace runs). A match found only via one of the lenient passes is counted as "fuzzy." Multiple candidate matches at any stage abort the whole apply as ambiguous; no match at all aborts it as unmatched. The replacement text's line endings are normalized to match whatever was actually matched.
    10. A checkpoint is captured from the simulated plans — the exact before/after content of every touched file — for undo/redo, before anything is written.
-   11. The buffer-version check from step (iv) is asserted again right here, immediately before committing: if anything changed underneath while the diff was being validated, the apply is aborted with "A file changed while the diff was being prepared, so nothing was applied. Run Apply Diffs again."
+   11. The buffer-version check from step (iv) is asserted again right here, immediately before committing: if anything changed underneath while the diff was being validated, the apply is aborted with "A file changed while the diff was being prepared, so nothing was applied. Copy the block again, then run Execute again."
    12. All changes are committed together as a single VS Code workspace edit (creates, full-content replacements, and deletions). Immediately before that edit is applied, every target is re-validated one final time — re-resolved, re-checked that it doesn't now land inside `.git`, re-checked against the embedding guard, and (for non-deletions) re-checked for the single-hard-link rule — since dialogs and awaits earlier in the process could have let something change; the buffer-version assertion is also checked one last time at this final moment. If VS Code itself refuses to apply the edit, the apply fails outright.
    13. Every created or modified document is then saved to disk (preserving the editor's own undo history), opened as a pinned (non-preview) tab, and the first touched file is revealed/focused.
    14. The diff's fingerprint is saved as the project's "last applied," the resulting checkpoint is pushed onto the undo stack (capped at 10 entries, oldest dropped first), and the redo stack is cleared.

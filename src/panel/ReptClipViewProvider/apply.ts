@@ -34,7 +34,7 @@ export async function runWriteBlock(
     const outcome = await withLock(rootDir, async () => {
       if (!body.trim()) {
         throw new Error(
-          "Clipboard is empty. Please copy a Search/Replace diff first.",
+          "The block has no changes. Add file operations below the header (Search/Replace, create, move, delete).",
         );
       }
       const fingerprint = fingerprintDiff(body);

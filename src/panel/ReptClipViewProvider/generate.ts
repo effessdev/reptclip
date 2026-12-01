@@ -98,7 +98,7 @@ export async function runReadBlock(
   try {
     if (!body.trim()) {
       throw new Error(
-        "Clipboard is empty. Please copy cat/grep commands first.",
+        "The block has no commands. Add cat/grep/read-lines lines below the header.",
       );
     }
 
