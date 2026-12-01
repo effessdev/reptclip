@@ -237,63 +237,59 @@
   }
   const persistDebounced = debounce(persist, 300);
 
-  function setStatus(text, isError = false) {
+  // The status line is clamped, so a click is the only way to get the whole
+  // message. The sandbox has no clipboard access: ask the host, and show
+  // "(Copied) <status>" in place of the status text once it confirms the
+  // write, then revert after a short delay.
+  let statusText = "";
+  let busy = false; // true while a progress message ("Working…" etc.) is showing
+  let copyRequestId = 0;
+  let statusCopiedTimer;
+
+  // `busy` is set at every call site that reports in-progress work, and
+  // cleared the moment a final result (success, error, or progress update
+  // that isn't itself terminal) replaces it — see setStatus call sites below.
+  function setStatus(text, isError = false, isBusy = false) {
+    statusText = text;
+    busy = isBusy;
+    copyRequestId = 0; // any copy reply still in flight now describes stale text
+    clearTimeout(statusCopiedTimer);
     els.status.textContent = text;
     els.status.classList.toggle("status--error", isError);
-    invalidateCopy();
-  }
-
-  // The status line is clamped, so a click is the only way to get the whole
-  // message. The sandbox has no clipboard access: ask the host, and show the
-  // confirmation only once it confirms the write.
-  let statusCopiedTimer;
-  let copyRequestSeq = 0;
-  let latestCopy = null;
-
-  function clearStatusCopyFeedback() {
-    clearTimeout(statusCopiedTimer);
-    els.status.classList.remove("status--copied");
+    // Only show the pointer cursor (and allow tab focus) once there's a
+    // finished result to copy, not while work is still in progress.
+    const copyable = !!statusText && !busy;
+    els.status.classList.toggle("status--copyable", copyable);
+    els.status.tabIndex = copyable ? 0 : -1;
     els.statusCopyFeedback.textContent = "";
   }
 
-  // A new status invalidates a copy still in flight: its answer describes
-  // text that is no longer on screen.
-  function invalidateCopy() {
-    latestCopy = null;
-    clearStatusCopyFeedback();
-  }
-
   function copyStatus() {
-    const text = els.status.textContent || "";
-    if (!text) {
+    if (!statusText || busy) {
       return;
     }
-    latestCopy = { id: ++copyRequestSeq, text };
-    vscode.postMessage({
-      type: "copyStatus",
-      text,
-      requestId: latestCopy.id,
-    });
+    const requestId = ++copyRequestId;
+    vscode.postMessage({ type: "copyStatus", text: statusText, requestId });
   }
 
   function showStatusCopyResult(message) {
-    // Only the newest request may speak: a slower earlier click must not
-    // overwrite the feedback for the one the user made last. A status change
-    // already cleared `latestCopy` (see `setStatus`), so an answer that
-    // arrives after the text moved on is dropped here too.
-    if (!latestCopy || message.requestId !== latestCopy.id) {
+    // Ignore replies to a stale request: a slower earlier click, or any
+    // click made before the status text last changed (see `setStatus`).
+    if (message.requestId !== copyRequestId) {
       return;
     }
-    latestCopy = null;
     // A hostile or malformed message must not turn a string "false" into a
     // success; only a literal true is a success.
     const ok = message.ok === true;
-    els.status.classList.toggle("status--copied", ok);
+    els.status.textContent = `${ok ? "(✓ Copied) " : "(Copy failed) "}${statusText}`;
     els.statusCopyFeedback.textContent = ok
       ? "Status copied to clipboard"
       : "Could not copy the status";
     clearTimeout(statusCopiedTimer);
-    statusCopiedTimer = setTimeout(clearStatusCopyFeedback, 1500);
+    statusCopiedTimer = setTimeout(() => {
+      els.status.textContent = statusText;
+      els.statusCopyFeedback.textContent = "";
+    }, 1500);
   }
 
   // Compact token count for the status line, e.g. 1234 -> "1.2K", 950 -> "950", 1,234,567 -> "1.2M".
@@ -323,31 +319,31 @@
   }
 
   function run() {
-    setStatus("Working…");
+    setStatus("Working…", false, true);
     vscode.postMessage({ type: "run", state: currentState() });
   }
 
   // The host reads the clipboard (the webview sandbox has no clipboard
   // access) and applies the Search/Replace blocks it finds there.
   function applyFromClipboard() {
-    setStatus("Applying…");
+    setStatus("Applying…", false, true);
     vscode.postMessage({ type: "applyDiffs" });
   }
 
   function undo() {
-    setStatus("Undoing…");
+    setStatus("Undoing…", false, true);
     vscode.postMessage({ type: "undo" });
   }
 
   function redo() {
-    setStatus("Redoing…");
+    setStatus("Redoing…", false, true);
     vscode.postMessage({ type: "redo" });
   }
 
   // The host reads cat/grep commands from the clipboard, embeds the named
   // files, runs the searches, and honors the same output options as "Context".
   function moreContextFromClipboard() {
-    setStatus("Working…");
+    setStatus("Working…", false, true);
     vscode.postMessage({ type: "moreContext", state: currentState() });
   }
 
@@ -693,7 +689,7 @@
     }
 
     if (message.type === "moreContextProgress") {
-      setStatus(`Searching… ${message.percent}%`);
+      setStatus(`Searching… ${message.percent}%`, false, true);
       return;
     }
 
@@ -703,7 +699,7 @@
     }
 
     if (message.type === "runProgress") {
-      setStatus(message.text);
+      setStatus(message.text, false, true);
       return;
     }
 

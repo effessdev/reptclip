@@ -38,9 +38,11 @@ test("status starts with the copy instructions", () => {
 test("the status line is a copy control wired to the host clipboard", () => {
   assert.match(source, /id="status"[^>]*role="button"/);
   assert.match(source, /id="status"[^>]*tabindex="0"/);
-  assert.match(source, /id="status"[^>]*title="Click to copy the status"/);
   assert.match(source, /id="status"[^>]*aria-describedby="status-copy-hint"/);
-  assert.match(source, /id="status-copy-hint"[^>]*>Copy the status to the clipboard</);
+  assert.match(
+    source,
+    /id="status-copy-hint"[^>]*>Copy the status to the clipboard</,
+  );
   assert.match(source, /id="status-copy-feedback"[^>]*role="status"/);
 
   const webview = readFileSync(
@@ -49,23 +51,10 @@ test("the status line is a copy control wired to the host clipboard", () => {
   );
   assert.match(webview, /els\.status\.addEventListener\("click", copyStatus\)/);
   assert.match(webview, /type: "copyStatus"/);
-  assert.match(webview, /requestId: latestCopy\.id/);
-  assert.match(webview, /message\.requestId !== latestCopy\.id/);
+  assert.match(webview, /message\.requestId !== copyRequestId/);
   assert.match(webview, /message\.type === "statusCopyResult"/);
   // Keyboard users get the same action, not just mouse users.
   assert.match(webview, /els\.status\.addEventListener\("keydown"/);
-});
-
-test("the copy confirmation stays visible when the status is clamped", () => {
-  const css = readFileSync(
-    resolve(__dirname, "../../webview-ui/style.css"),
-    "utf8",
-  );
-  // The confirmation is a container-level change (currently a background
-  // tint), so it stays visible when the text is clamped and scrolled. A mark
-  // appended after the text (::after) would scroll out exactly then.
-  assert.match(css, /\.status--copied\s*\{[^}]*background/);
-  assert.doesNotMatch(css, /\.status--copied::after/);
 });
 
 test("the host routes copyStatus to the clipboard writer", () => {

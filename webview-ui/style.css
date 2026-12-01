@@ -434,7 +434,6 @@ button#redoBtn:disabled {
   white-space: normal;
   font-size: 0.85em;
   opacity: 0.85;
-  cursor: pointer;
   border-radius: 2px;
   scrollbar-width: thin;
   scrollbar-color: var(
@@ -444,18 +443,9 @@ button#redoBtn:disabled {
     transparent;
 }
 
-.status:hover {
-  text-decoration: underline;
-}
-
 .status:focus-visible {
   outline: 1px solid var(--vscode-focusBorder);
   outline-offset: 1px;
-}
-
-.status--copied {
-  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.15));
-  cursor: default;
 }
 
 /* Announce copy feedback to screen readers without adding it to the visible
@@ -499,6 +489,10 @@ button#redoBtn:disabled {
 .status--error {
   color: var(--vscode-errorForeground);
   opacity: 1;
+}
+
+.status--copyable {
+  cursor: pointer;
 }
 
 /* Autocomplete dropdown for the attach/exclude boxes. Absolutely positioned

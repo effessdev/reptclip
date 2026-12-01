@@ -102,7 +102,7 @@ export function getHtml(
     <button id="runBtn" type="button">Context</button>
     <button id="moreContextBtn" type="button" title="Run cat/grep commands from the clipboard to embed files and search the project">More Context</button>
     <button id="applyBtn" type="button" title="Read Search/Replace blocks from the clipboard and apply them to the workspace">Apply Diffs</button>
-    <span id="status" class="status" role="button" tabindex="0" title="Click to copy the status" aria-describedby="status-copy-hint" aria-live="polite">Click "Context" or press Enter inside an input to copy</span>
+    <span id="status" class="status" role="button" tabindex="0" aria-describedby="status-copy-hint" aria-live="polite">Click "Context" or press Enter inside an input to copy</span>
     <span id="status-copy-hint" class="sr-only">Copy the status to the clipboard</span>
     <span id="status-copy-feedback" class="sr-only" role="status"></span>
     <span class="undo-redo-group">

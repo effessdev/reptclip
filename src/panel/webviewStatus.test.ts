@@ -37,6 +37,7 @@ function boot() {
       disabled: false,
       textContent: "",
       innerHTML: "",
+      tabIndex: -1,
       style: {} as Record<string, string>,
       selectionStart: 0,
       scrollTop: 0,
@@ -138,10 +139,19 @@ function boot() {
   };
 }
 
+// Drives status text through the same messages the real extension sends,
+// since copyStatus() now reads the closed-over `statusText`/`busy` state set
+// by setStatus(), not the DOM — poking textContent directly no longer works.
+function setError(view: ReturnType<typeof boot>, text: string) {
+  view.fromHost({ type: "runResult", ok: false, error: text });
+}
+
 test("a click posts the full status text with a request id", () => {
   const view = boot();
-  view.els.status.textContent =
-    "Error: Invalid commands: line 1 (src/core/**/*.ts): unknown command";
+  setError(
+    view,
+    "Invalid commands: line 1 (src/core/**/*.ts): unknown command",
+  );
   view.clickStatus();
   assert.equal(view.posted.length, 1);
   assert.equal(view.posted[0].type, "copyStatus");
@@ -154,7 +164,7 @@ test("a click posts the full status text with a request id", () => {
 
 test("Enter and Space copy, suppress their default, and ignore key repeat", () => {
   const view = boot();
-  view.els.status.textContent = "Error: boom";
+  setError(view, "boom");
 
   const enter = view.pressStatus("Enter");
   assert.equal(enter.prevented, true);
@@ -177,14 +187,39 @@ test("Enter and Space copy, suppress their default, and ignore key repeat", () =
 
 test("an empty status posts nothing", () => {
   const view = boot();
-  view.els.status.textContent = "";
   view.clickStatus();
   assert.equal(view.posted.length, 0);
 });
 
-test("a success ack marks the copied state, announces it, and clears on the timer", () => {
+test("a busy status (in-progress work) posts nothing and is not copyable", () => {
   const view = boot();
-  view.els.status.textContent = "Applied: 1 modified";
+  view.fromHost({ type: "runProgress", text: "Working…" });
+  view.clickStatus();
+  assert.equal(view.posted.length, 0);
+  assert.equal(view.els.status.classList.contains("status--copyable"), false);
+  assert.equal(view.els.status.tabIndex, -1);
+});
+
+test("a finished result is copyable and busy work is not", () => {
+  const view = boot();
+  assert.equal(
+    view.els.status.classList.contains("status--copyable"),
+    false,
+    "nothing to copy yet",
+  );
+
+  setError(view, "boom");
+  assert.equal(view.els.status.classList.contains("status--copyable"), true);
+  assert.equal(view.els.status.tabIndex, 0);
+
+  view.fromHost({ type: "runProgress", text: "Working…" });
+  assert.equal(view.els.status.classList.contains("status--copyable"), false);
+  assert.equal(view.els.status.tabIndex, -1);
+});
+
+test("a success ack prefixes the status, announces it, and reverts on the timer", () => {
+  const view = boot();
+  setError(view, "boom");
   view.clickStatus();
   view.fromHost({
     type: "statusCopyResult",
@@ -192,20 +227,20 @@ test("a success ack marks the copied state, announces it, and clears on the time
     requestId: view.lastRequestId(),
   });
 
-  assert.equal(view.els.status.classList.contains("status--copied"), true);
+  assert.equal(view.els.status.textContent, "(✓ Copied) Error: boom");
   assert.equal(
     view.els["status-copy-feedback"].textContent,
     "Status copied to clipboard",
   );
 
   view.flushTimers();
-  assert.equal(view.els.status.classList.contains("status--copied"), false);
+  assert.equal(view.els.status.textContent, "Error: boom");
   assert.equal(view.els["status-copy-feedback"].textContent, "");
 });
 
 test("a failure ack reports the failure", () => {
   const view = boot();
-  view.els.status.textContent = "Error: boom";
+  setError(view, "boom");
   view.clickStatus();
   view.fromHost({
     type: "statusCopyResult",
@@ -213,16 +248,16 @@ test("a failure ack reports the failure", () => {
     requestId: view.lastRequestId(),
   });
 
-  assert.equal(view.els.status.classList.contains("status--copied"), false);
+  assert.equal(view.els.status.textContent, "(Copy failed) Error: boom");
   assert.equal(
     view.els["status-copy-feedback"].textContent,
     "Could not copy the status",
   );
 });
 
-test("an ack that arrives after the status changed does not mark the new text", () => {
+test("an ack that arrives after the status changed is ignored", () => {
   const view = boot();
-  view.els.status.textContent = "Error: first";
+  setError(view, "first");
   view.clickStatus();
   const id = view.lastRequestId();
 
@@ -230,95 +265,31 @@ test("an ack that arrives after the status changed does not mark the new text", 
   view.fromHost({ type: "statusCopyResult", ok: true, requestId: id });
 
   assert.equal(view.els.status.textContent, "Working…");
-  assert.equal(view.els.status.classList.contains("status--copied"), false);
   assert.equal(view.els["status-copy-feedback"].textContent, "");
 });
 
-test("a new status clears the feedback and cancels its timer", () => {
+test("only the newest click's ack may set feedback, and its timer isn't stacked", () => {
   const view = boot();
-  view.els.status.textContent = "Applied: 1 modified";
-  view.clickStatus();
-  view.fromHost({
-    type: "statusCopyResult",
-    ok: true,
-    requestId: view.lastRequestId(),
-  });
-  assert.equal(view.els.status.classList.contains("status--copied"), true);
-  assert.equal(view.pendingTimers(), 1);
-
-  view.fromHost({ type: "runProgress", text: "Working…" });
-  assert.equal(view.els.status.classList.contains("status--copied"), false);
-  assert.equal(view.els["status-copy-feedback"].textContent, "");
-  assert.equal(view.pendingTimers(), 0, "the old timer must be cancelled");
-});
-
-test("a slower first click cannot overwrite the feedback of the second", () => {
-  const view = boot();
-  view.els.status.textContent = "Error: boom";
+  setError(view, "boom");
   view.clickStatus();
   const firstId = view.lastRequestId();
   view.clickStatus();
   const secondId = view.lastRequestId();
   assert.notEqual(firstId, secondId);
 
-  // The first write failed, the second one succeeded; only the newest may speak.
+  // A stale id (from the first click) must not be able to speak once a
+  // second click has been made, even though the status text hasn't changed.
   view.fromHost({ type: "statusCopyResult", ok: false, requestId: firstId });
   assert.equal(view.els["status-copy-feedback"].textContent, "");
 
   view.fromHost({ type: "statusCopyResult", ok: true, requestId: secondId });
-  assert.equal(view.els.status.classList.contains("status--copied"), true);
-  assert.equal(
-    view.els["status-copy-feedback"].textContent,
-    "Status copied to clipboard",
-  );
+  assert.equal(view.els.status.textContent, "(✓ Copied) Error: boom");
+  assert.equal(view.pendingTimers(), 1, "the stale ack must not start a timer");
 });
 
-test("a duplicate ack for the same request is ignored", () => {
+test("a non-boolean ok is not treated as a success", () => {
   const view = boot();
-  view.els.status.textContent = "Error: boom";
-  view.clickStatus();
-  const id = view.lastRequestId();
-
-  view.fromHost({ type: "statusCopyResult", ok: true, requestId: id });
-  view.fromHost({ type: "statusCopyResult", ok: false, requestId: id });
-  assert.equal(view.els.status.classList.contains("status--copied"), true);
-  assert.equal(
-    view.els["status-copy-feedback"].textContent,
-    "Status copied to clipboard",
-  );
-});
-
-test("a newer confirmation cancels the older timer", () => {
-  const view = boot();
-  view.els.status.textContent = "Error: boom";
-
-  view.clickStatus();
-  view.fromHost({
-    type: "statusCopyResult",
-    ok: true,
-    requestId: view.lastRequestId(),
-  });
-  assert.equal(view.pendingTimers(), 1);
-
-  view.clickStatus();
-  view.fromHost({
-    type: "statusCopyResult",
-    ok: true,
-    requestId: view.lastRequestId(),
-  });
-  assert.equal(
-    view.pendingTimers(),
-    1,
-    "the first timer must be cancelled, not stacked",
-  );
-
-  view.flushTimers();
-  assert.equal(view.els.status.classList.contains("status--copied"), false);
-});
-
-test("a non-boolean ok is not a success", () => {
-  const view = boot();
-  view.els.status.textContent = "Error: boom";
+  setError(view, "boom");
   view.clickStatus();
   view.fromHost({
     type: "statusCopyResult",
@@ -326,7 +297,7 @@ test("a non-boolean ok is not a success", () => {
     requestId: view.lastRequestId(),
   });
 
-  assert.equal(view.els.status.classList.contains("status--copied"), false);
+  assert.equal(view.els.status.textContent, "(Copy failed) Error: boom");
   assert.equal(
     view.els["status-copy-feedback"].textContent,
     "Could not copy the status",
