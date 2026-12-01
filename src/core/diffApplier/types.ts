@@ -40,6 +40,11 @@ export interface ApplyResult extends ApplySummary {
   checkpoint: Checkpoint;
 }
 
+/** A delete or move, i.e. a file operation that removes the old path. */
+export type DestructiveOperation =
+  | { kind: "delete"; path: string }
+  | { kind: "move"; path: string; destination: string };
+
 /** Optional hooks a host provides so core code stays free of VS Code dialogs. */
 export interface ApplyOptions {
   /**
@@ -65,9 +70,22 @@ export interface ApplyOptions {
    * Resolve true to create, modify, delete, or move a `.gitignore` or
    * `.reptclipignore` file.
    * Changing one can un-ignore previously protected paths, so the host must
-   * warn the user explicitly before this is allowed to proceed.
+   * warn the user explicitly before this is allowed to proceed. `moves`
+   * carries the source paths of moves whose *destination* is a protection
+   * file, so the dialog can name what leaves the old location.
    */
-  confirmGitignoreEdits?: (paths: string[]) => Promise<boolean>;
+  confirmGitignoreEdits?: (
+    paths: string[],
+    moves?: Array<{ from: string; to: string }>,
+  ) => Promise<boolean>;
+
+  /**
+   * Resolve true to delete or move ordinary files. Without this hook the
+   * apply refuses destructive operations, so no caller can delete a file
+   * silently. Protection files are reported through `confirmGitignoreEdits`
+   * instead, so a single operation asks one question, not two.
+   */
+  confirmDestructive?: (operations: DestructiveOperation[]) => Promise<boolean>;
 }
 
 /** Options for `applySnapshot` (undo/redo). */

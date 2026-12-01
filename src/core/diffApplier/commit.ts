@@ -4,7 +4,7 @@
 
 import * as vscode from "vscode";
 import { createEmbeddingGuard } from "../gitignoreScanner";
-import { assertWritableTarget } from "./files";
+import { assertWritableTarget, readCurrentContent } from "./files";
 import { resolveFile } from "./paths";
 import type { FilePlan } from "./types";
 
@@ -18,6 +18,8 @@ export async function commitPlans(
   rootDir: string,
   plans: Iterable<FilePlan>,
   assertBuffersCurrent?: () => void,
+  bufferOverrides?: Map<string, string>,
+  enforceEditLimit: boolean = true,
 ): Promise<{ modified: number; created: number; deleted: number }> {
   const items = Array.from(plans);
   const edit = new vscode.WorkspaceEdit();
@@ -81,9 +83,34 @@ export async function commitPlans(
     }
   }
 
-  // Buffers last: every await above can let an editor change under us, and
-  // VS Code captures document versions when the edit is applied, so a check
-  // made before the loop would not see that change.
+  // The plans were built before every confirmation dialog. Re-check the paths
+  // themselves last: a file that appeared where a create is about to write, or
+  // changed after a plan captured its content, must fail the whole apply
+  // instead of overwriting the newer data.
+  const changed: string[] = [];
+  for (const plan of items) {
+    const current = await readCurrentContent(
+      plan.absPath,
+      bufferOverrides,
+      enforceEditLimit,
+    );
+    const unchanged = plan.existed
+      ? current === plan.original
+      : current === undefined;
+    if (!unchanged) {
+      changed.push(plan.relPath);
+    }
+  }
+  if (changed.length > 0) {
+    throw new Error(
+      `Files changed while the diff was being prepared: ${changed.join(", ")}. Nothing was applied.`,
+    );
+  }
+
+  // Buffers last: the reread above is another await, and a clean document that
+  // was edited meanwhile has no override to compare against. VS Code captures
+  // document versions when the edit is applied, and nothing awaits between this
+  // check and `applyEdit`.
   assertBuffersCurrent?.();
 
   const applied = await vscode.workspace.applyEdit(edit);

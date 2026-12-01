@@ -5,7 +5,11 @@
 import * as vscode from "vscode";
 import { withLock } from "../../core/util/applyQueue";
 import { copyToClipboard } from "../clipboard";
-import { applyDiffs, fingerprintDiff } from "../../core/diffApplier";
+import {
+  applyDiffs,
+  fingerprintDiff,
+  formatDestructiveOperation,
+} from "../../core/diffApplier";
 import {
   loadLastAppliedFingerprint,
   saveLastAppliedFingerprint,
@@ -65,13 +69,33 @@ export async function runWriteBlock(
           );
           return choice === "Apply anyway";
         },
-        confirmGitignoreEdits: async (paths) => {
+        confirmGitignoreEdits: async (paths, moves) => {
+          const moveNote =
+            moves && moves.length > 0
+              ? ` It also moves ${moves.map((move) => `${move.from} -> ${move.to}`).join(", ")}.`
+              : "";
           const choice = await vscode.window.showWarningMessage(
-            `This diff modifies an ignore file (${paths.join(", ")}). Changing it can un-ignore sensitive files, such as .env, so they would start being read and written by ReptClip. Apply anyway?`,
+            `This diff modifies an ignore file (${paths.join(", ")}).${moveNote} Changing it can un-ignore sensitive files, such as .env, so they would start being read and written by ReptClip. Apply anyway?`,
             { modal: true },
             "Apply anyway",
           );
           return choice === "Apply anyway";
+        },
+        confirmDestructive: async (operations) => {
+          const preview = operations
+            .slice(0, 8)
+            .map(formatDestructiveOperation)
+            .join("\n");
+          const more =
+            operations.length > 8
+              ? `\nand ${operations.length - 8} more`
+              : "";
+          const choice = await vscode.window.showWarningMessage(
+            `This block removes ${operations.length} file(s):\n\n${preview}${more}\n\nNothing has been changed yet. Apply anyway?`,
+            { modal: true },
+            "Apply changes",
+          );
+          return choice === "Apply changes";
         },
       });
       await saveLastAppliedFingerprint(context, rootDir, fingerprint);

@@ -470,3 +470,114 @@ test("two blocks pasted together are refused before anything runs", async () => 
     "Clipboard contains more than one block. Paste one block-type block at a time.",
   ]);
 });
+
+test("a write block that deletes asks first and changes nothing when dismissed", async () => {
+  const root = await makeRoot("reptclip-destructive-no-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "keep\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push("block-type: write\na.txt\ndelete\n");
+  await execute();
+
+  const warning = posts.find((post) => post.type === "warning");
+  assert.match(
+    warning?.message ?? "",
+    /removes 1 file\(s\)[\s\S]*delete a\.txt/,
+  );
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.match(result.status, /Cancelled: delete a\.txt\. Nothing was applied\./);
+  assert.equal(await fs.readFile(file, "utf8"), "keep\n");
+});
+
+test("a write block that deletes applies after the confirmation", async () => {
+  const root = await makeRoot("reptclip-destructive-yes-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "bye\n", "utf8");
+
+  mount(root);
+  const original = fakeVscode.window.showWarningMessage;
+  fakeVscode.window.showWarningMessage = async () => "Apply changes";
+  try {
+    clipboardQueue.push("block-type: write\na.txt\ndelete\n");
+    await execute();
+  } finally {
+    fakeVscode.window.showWarningMessage = original;
+  }
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, false, JSON.stringify(result));
+  assert.equal(
+    await fs.access(file).then(() => true, () => false),
+    false,
+  );
+  assert.match(clipboardWrites[0], /^Applied: 0 modified, 0 created, 1 deleted\./);
+});
+
+test("a move lists both paths in the confirmation", async () => {
+  const root = await makeRoot("reptclip-destructive-move-");
+  await fs.writeFile(path.join(root, "a.txt"), "move me\n", "utf8");
+
+  mount(root);
+  const original = fakeVscode.window.showWarningMessage;
+  fakeVscode.window.showWarningMessage = async (message: string) => {
+    posts.push({ type: "warning", message });
+    return "Apply changes";
+  };
+  try {
+    clipboardQueue.push("block-type: write\na.txt\nto\nb.txt\n");
+    await execute();
+  } finally {
+    fakeVscode.window.showWarningMessage = original;
+  }
+
+  const warning = posts.find((post) => post.type === "warning");
+  assert.match(warning?.message ?? "", /move a\.txt -> b\.txt/);
+  assert.equal(await fs.readFile(path.join(root, "b.txt"), "utf8"), "move me\n");
+});
+
+test("the destructive dialog caps the list and reports the remainder", async () => {
+  const root = await makeRoot("reptclip-destructive-cap-");
+  const names = Array.from({ length: 9 }, (_, index) => `f${index}.txt`);
+  for (const name of names) {
+    await fs.writeFile(path.join(root, name), "keep\n", "utf8");
+  }
+
+  mount(root);
+  const body = names.map((name) => `${name}\ndelete`).join("\n\n");
+  clipboardQueue.push(`block-type: write\n${body}\n`);
+  await execute();
+
+  const warning = posts.find((post) => post.type === "warning");
+  assert.match(warning?.message ?? "", /removes 9 file\(s\)/);
+  assert.match(warning?.message ?? "", /and 1 more/);
+  for (const name of names) {
+    assert.equal(await fs.readFile(path.join(root, name), "utf8"), "keep\n");
+  }
+});
+
+test("a move into a protection file names the source in the ignore dialog", async () => {
+  const root = await makeRoot("reptclip-move-protection-");
+  await fs.writeFile(path.join(root, "a.txt"), "move me\n", "utf8");
+
+  mount(root);
+  const original = fakeVscode.window.showWarningMessage;
+  fakeVscode.window.showWarningMessage = async (message: string) => {
+    posts.push({ type: "warning", message });
+    return "Apply anyway";
+  };
+  try {
+    clipboardQueue.push("block-type: write\na.txt\nto\n.gitignore\n");
+    await execute();
+  } finally {
+    fakeVscode.window.showWarningMessage = original;
+  }
+
+  const warning = posts.find((post) => post.type === "warning");
+  assert.match(
+    warning?.message ?? "",
+    /modifies an ignore file \(\.gitignore\)[\s\S]*moves a\.txt -> \.gitignore/,
+  );
+  assert.equal(await fs.readFile(path.join(root, ".gitignore"), "utf8"), "move me\n");
+});

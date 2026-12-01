@@ -132,22 +132,26 @@ export async function resolveAndValidatePaths(
 
 /**
  * Requires explicit confirmation before any operation that touches a
- * `.gitignore` file.
+ * `.gitignore` file, and returns the indices of the blocks it covered so the
+ * destructive-file confirmation does not ask about the same block twice.
  */
 export async function validateGitignoreEdits(
   blocks: DiffBlock[],
   targets: ResolvedPath[],
   destinations: (ResolvedPath | undefined)[],
   options: ApplyOptions,
-): Promise<void> {
+): Promise<Set<number>> {
   // Judge the path the write really lands on, not just the spelling: a link
   // named `ignore-mirror` can point at `.gitignore`, and editing it then
   // un-ignores files with no dialog at all.
   const gitignoreTouches = new Set<string>();
+  const protectedBlocks = new Set<number>();
+  const moves: Array<{ from: string; to: string }> = [];
 
   for (let index = 0; index < blocks.length; index += 1) {
     const block = blocks[index];
     const target = targets[index];
+    let touchesProtection = false;
 
     if (
       isProtectionFile(block.file) ||
@@ -155,6 +159,7 @@ export async function validateGitignoreEdits(
       (await aliasesProtectionFile(target.absPath))
     ) {
       gitignoreTouches.add(block.file);
+      touchesProtection = true;
     }
 
     const destination = destinations[index];
@@ -168,11 +173,19 @@ export async function validateGitignoreEdits(
         (await aliasesProtectionFile(destination.absPath)))
     ) {
       gitignoreTouches.add(block.destination);
+      touchesProtection = true;
+    }
+
+    if (touchesProtection) {
+      protectedBlocks.add(index);
+      if (block.kind === "move" && block.destination) {
+        moves.push({ from: block.file, to: block.destination });
+      }
     }
   }
 
   if (gitignoreTouches.size === 0) {
-    return;
+    return protectedBlocks;
   }
 
   const files = [...gitignoreTouches];
@@ -185,11 +198,16 @@ export async function validateGitignoreEdits(
     );
   }
 
-  const confirmed = await options.confirmGitignoreEdits(files);
+  const confirmed = await options.confirmGitignoreEdits(
+    files,
+    moves.length > 0 ? moves : undefined,
+  );
 
   if (!confirmed) {
     throw new Error(
       `Apply cancelled: changes to ${files.join(", ")} were not confirmed.`,
     );
   }
+
+  return protectedBlocks;
 }
