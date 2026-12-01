@@ -3,6 +3,17 @@ SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
 SPDX-License-Identifier: GPL-3.0-only
 -->
 
+## Unreleased
+
+- Clearer Execute errors: an empty block says it has no commands or no changes, a pasted code fence is explained, and a paste containing two blocks is refused instead of running only the first.
+- The block header tolerates a byte-order mark and a header on the last line without a trailing newline.
+- Fixed the stale "Run Apply Diffs again" message to name the Execute button.
+
+## v2.3.0
+
+- "More Context" and "Apply Diffs" are now a single "Execute" action. The block on the clipboard starts with `block-type: read` or `block-type: write`, and a paste cannot mix both operations.
+- When Execute fails, the error text is copied to the clipboard so it can be pasted back to the chatbot.
+
 ## v2.2.0
 
 - Fixed a Markdown escaping issue where file contents could break out of their fenced block (by [ManSio](https://github.com/ManSio))

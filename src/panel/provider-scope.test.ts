@@ -403,7 +403,7 @@ test("an empty write block copies the error to the clipboard", async () => {
   const result = posts.find((post) => post.type === "executeResult");
   assert.equal(result?.isError, true, JSON.stringify(result));
   assert.deepEqual(clipboardWrites, [
-    "Not applied. No files were changed. Clipboard is empty. Please copy a Search/Replace diff first.",
+    "Not applied. No files were changed. The block has no changes. Add file operations below the header (Search/Replace, create, move, delete).",
   ]);
 });
 
@@ -419,12 +419,12 @@ test("an empty read block copies the error to the clipboard", async () => {
   assert.equal(result?.isError, true, JSON.stringify(result));
   assert.equal(
     result.status,
-    "Error copied to clipboard. Clipboard is empty. Please copy cat/grep commands first.",
+    "Error copied to clipboard. The block has no commands. Add cat/grep/read-lines lines below the header.",
   );
   // Read failures copy the bare message, without the "Not applied." prefix
   // that write failures use.
   assert.deepEqual(clipboardWrites, [
-    "Clipboard is empty. Please copy cat/grep commands first.",
+    "The block has no commands. Add cat/grep/read-lines lines below the header.",
   ]);
 });
 
@@ -444,5 +444,29 @@ test("a clipboard without a block-type header copies the error to the clipboard"
   );
   assert.deepEqual(clipboardWrites, [
     'Clipboard must start with "block-type: read" or "block-type: write".',
+  ]);
+});
+
+test("two blocks pasted together are refused before anything runs", async () => {
+  const root = await makeRoot("reptclip-fail-two-blocks-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push(
+    `${writeBlock("a.txt", "one", "two")}\nblock-type: read\ncat a.txt\n`,
+  );
+
+  await execute();
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.equal(
+    result.status,
+    "Error copied to clipboard. Clipboard contains more than one block. Paste one block-type block at a time.",
+  );
+  assert.equal(await fs.readFile(file, "utf8"), "one\n");
+  assert.deepEqual(clipboardWrites, [
+    "Clipboard contains more than one block. Paste one block-type block at a time.",
   ]);
 });

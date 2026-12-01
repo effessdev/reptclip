@@ -34,3 +34,12 @@ test("status starts with the copy instructions", () => {
     /<span id="status"[^>]*>Click "Context" or press Enter inside an input to copy<\/span>/,
   );
 });
+
+test("the buffer-change message names the Execute button", () => {
+  const buffers = readFileSync(
+    resolve(__dirname, "ReptClipViewProvider/buffers.ts"),
+    "utf8",
+  );
+  assert.match(buffers, /Copy the block again, then run Execute again/);
+  assert.doesNotMatch(buffers, /Run Apply Diffs again/);
+});
