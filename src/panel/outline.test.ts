@@ -112,8 +112,41 @@ test("nested document symbols become qualified, one-based entries", async () => 
   assert.deepEqual(result?.symbols, [
     { kind: "class", name: "Grepper", line: 10 },
     { kind: "method", name: "Grepper.run", line: 15 },
-    { kind: "variable", name: "Grepper.run.batch", line: 17 },
+    // `batch` is a local inside `run`: not a map entry.
     { kind: "function", name: "helper", line: 41 },
+  ]);
+});
+
+test("locals inside a function are not map entries", async () => {
+  reset();
+  symbols = [
+    {
+      name: "runGrep",
+      kind: 11, // function
+      range: { start: { line: 240 } },
+      children: [
+        { name: "startTime", kind: 12, range: { start: { line: 295 } } },
+        {
+          name: "askToContinue",
+          kind: 11,
+          range: { start: { line: 300 } },
+          children: [
+            { name: "proceed", kind: 12, range: { start: { line: 304 } } },
+          ],
+        },
+      ],
+    },
+    { name: "Options", kind: 10, range: { start: { line: 207 } }, children: [
+      { name: "timeout", kind: 6, range: { start: { line: 213 } } },
+    ] },
+  ];
+
+  const result = await createOutlineProvider()("src/a.ts");
+
+  assert.deepEqual(result?.symbols, [
+    { kind: "function", name: "runGrep", line: 241 },
+    { kind: "interface", name: "Options", line: 208 },
+    { kind: "property", name: "Options.timeout", line: 214 },
   ]);
 });
 
@@ -138,6 +171,44 @@ test("flat symbol information is folded through its container name", async () =>
   assert.deepEqual(result?.symbols, [
     { kind: "method", name: "Grepper.run", line: 3 },
     { kind: "function", name: "loose", line: 8 },
+  ]);
+});
+
+test("flat locals are dropped through their container's kind", async () => {
+  reset();
+  symbols = [
+    {
+      name: "run",
+      kind: 11,
+      location: { uri: {}, range: { start: { line: 0 } } },
+    },
+    // A local inside `run`; the flat shape names the container, and `run` is
+    // in this same list as a function.
+    {
+      name: "counter",
+      kind: 12,
+      containerName: "run",
+      location: { uri: {}, range: { start: { line: 3 } } },
+    },
+    {
+      name: "Grepper",
+      kind: 4,
+      location: { uri: {}, range: { start: { line: 20 } } },
+    },
+    {
+      name: "name",
+      kind: 6,
+      containerName: "Grepper",
+      location: { uri: {}, range: { start: { line: 21 } } },
+    },
+  ];
+
+  const result = await createOutlineProvider()("src/a.ts");
+
+  assert.deepEqual(result?.symbols, [
+    { kind: "function", name: "run", line: 1 },
+    { kind: "class", name: "Grepper", line: 21 },
+    { kind: "property", name: "Grepper.name", line: 22 },
   ]);
 });
 
@@ -250,7 +321,7 @@ test("a cyclic symbol tree stops at the depth cap instead of crashing", async ()
   reset();
   const child: any = {
     name: "loop",
-    kind: 11,
+    kind: 4,
     range: { start: { line: 1 } },
     children: [],
   };

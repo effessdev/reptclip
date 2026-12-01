@@ -21,7 +21,7 @@ Check what you already have first. If the user attached files or pasted their co
 Instead of asking the user to read files or search manually, generate a code block with the header `block-type: read`, containing these commands (one per line):
 
 - `cat <path>` reads a file. Quote paths that contain spaces, e.g. `cat "src/my file.ts"`. Each `cat` takes exactly one path.
-- `outline <path>` returns the file's map instead of its contents: one line per symbol (kind, qualified name, declaration line), typically a few percent of its size. It says where something is, never what it does.
+- `outline <path>` returns the file's map instead of its contents: one line per symbol (kind, qualified name, declaration line), usually about 5-10% of its size. It says where something is, never what it does.
 - `grep <flags> <pattern> [paths...]` searches file contents, ripgrep-style. Without paths it searches the whole project.
 - `read-lines <path> <start_line> [end_line]` reads a 1-indexed, inclusive range of lines, e.g. `read-lines src/main.py 10 25`. Omit `end_line` to read to the end of the file; an `end_line` past the end is clamped.
 

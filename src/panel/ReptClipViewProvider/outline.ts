@@ -60,6 +60,27 @@ export const DEFAULT_OUTLINE_TIMEOUT_MS = 1500;
 export const MAX_OUTLINE_DEPTH = 32;
 
 /**
+ * Kinds that legitimately own members a map should show: a class holds its
+ * methods, an interface its properties, a namespace its declarations. Anything
+ * else that contains a symbol — a function, a `const` holding an arrow, an
+ * object literal — contains a *local*, and a local is never a `read-lines`
+ * target of its own: it lives inside the range of the function around it.
+ *
+ * This matters because TypeScript reports every local in `documentSymbol`:
+ * without the filter a 400-line file's map was 3 160 bytes of loop counters and
+ * callbacks instead of 216 bytes of declarations.
+ */
+const MEMBER_CONTAINER_KINDS = new Set([
+  "class",
+  "interface",
+  "enum",
+  "struct",
+  "namespace",
+  "module",
+  "package",
+]);
+
+/**
  * The panel's symbol source: the built-in LSP facade, no custom parser and no
  * per-language code. Anything it cannot answer — no server, an unsupported
  * language, an empty document, a server that throws or hangs — becomes
@@ -93,7 +114,20 @@ export function createOutlineProvider(
     const symbols: OutlineSymbol[] = [];
     let hash: string;
     try {
-      collect(found, "", symbols);
+      // Flat results name their container but not its kind; collect the kinds
+      // first so locals can be told apart from class members.
+      const flatKinds = new Map<string, string>();
+      for (const symbol of found) {
+        if (
+          symbol &&
+          typeof symbol === "object" &&
+          "location" in symbol &&
+          typeof symbol.name === "string"
+        ) {
+          flatKinds.set(symbol.name.trim(), kindLabel(symbol.kind));
+        }
+      }
+      collect(found, "", symbols, 0, "", flatKinds);
       // The map describes this text, not necessarily the bytes on disk: the
       // document may hold unsaved edits. The core compares this hash against
       // what `read-lines` later reads, so an unsaved buffer makes the map
@@ -109,13 +143,16 @@ export function createOutlineProvider(
 /**
  * The command returns a hierarchy (`DocumentSymbol`) from servers that support
  * it and a flat list (`SymbolInformation`) from those that do not; both are
- * documented shapes, so both are normalised into one qualified list.
+ * documented shapes, so both are normalised into one qualified list. Children
+ * of a function or method are dropped: they are locals, not map entries.
  */
 function collect(
   symbols: (vscode.DocumentSymbol | vscode.SymbolInformation)[],
   parent: string,
   out: OutlineSymbol[],
-  depth: number = 0,
+  depth: number,
+  parentKind: string,
+  flatKinds: Map<string, string>,
 ): void {
   if (depth >= MAX_OUTLINE_DEPTH) {
     return;
@@ -128,24 +165,37 @@ function collect(
     if (!name) {
       continue;
     }
+    const kind = kindLabel(symbol.kind);
     if ("location" in symbol) {
+      // Flat results carry only the container's name, so its kind comes from
+      // the flattened list itself. A known non-member container means a local;
+      // an unknown one is kept, since a server may name a parent it did not
+      // list.
+      const container = symbol.containerName;
+      const containerKind = container ? flatKinds.get(container) : undefined;
+      if (containerKind !== undefined && !MEMBER_CONTAINER_KINDS.has(containerKind)) {
+        continue;
+      }
       out.push({
-        kind: kindLabel(symbol.kind),
-        name: symbol.containerName ? `${symbol.containerName}.${name}` : name,
+        kind,
+        name: container ? `${container}.${name}` : name,
         // A malformed provider may omit the range; the first line is a
         // harmless answer and keeps the entry visible.
         line: (symbol.location?.range?.start?.line ?? 0) + 1,
       });
       continue;
     }
+    if (parentKind !== "" && !MEMBER_CONTAINER_KINDS.has(parentKind)) {
+      continue;
+    }
     const qualified = parent ? `${parent}.${name}` : name;
     out.push({
-      kind: kindLabel(symbol.kind),
+      kind,
       name: qualified,
       line: (symbol.range?.start?.line ?? 0) + 1,
     });
     if (symbol.children && symbol.children.length > 0) {
-      collect(symbol.children, qualified, out, depth + 1);
+      collect(symbol.children, qualified, out, depth + 1, kind, flatKinds);
     }
   }
 }
