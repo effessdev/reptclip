@@ -424,3 +424,22 @@ test("an empty read block copies the error to the clipboard", async () => {
     "Clipboard is empty. Please copy cat/grep commands first.",
   ]);
 });
+
+test("a clipboard without a block-type header copies the error to the clipboard", async () => {
+  const root = await makeRoot("reptclip-fail-header-");
+
+  mount(root);
+  clipboardQueue.push("cat a.txt\n");
+
+  await execute();
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.equal(
+    result.status,
+    "An error occurred. The error message was copied to clipboard.",
+  );
+  assert.deepEqual(clipboardWrites, [
+    'Clipboard must start with "block-type: read" or "block-type: write".',
+  ]);
+});

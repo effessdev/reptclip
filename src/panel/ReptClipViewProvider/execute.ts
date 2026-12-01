@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import * as vscode from "vscode";
-import { readClipboard } from "../clipboard";
+import { copyToClipboard, readClipboard } from "../clipboard";
 import { parseExecuteBlock } from "../../core/executeParser";
 import { saveProjectState } from "../projectStorage";
 import type { WebviewToHostMessage } from "../../core/types";
@@ -47,7 +47,12 @@ export async function handleExecute(
     parsed = parseExecuteBlock(clipboardText);
   } catch (err) {
     const message_ = err instanceof Error ? err.message : String(err);
-    post({ type: "executeResult", status: message_, isError: true });
+    await copyToClipboard(message_);
+    post({
+      type: "executeResult",
+      status: "An error occurred. The error message was copied to clipboard.",
+      isError: true,
+    });
     return;
   }
 
