@@ -60,16 +60,7 @@ export type HostToWebviewMessage =
       searchResultCount?: number;
     }
   | { type: "runResult"; ok: false; error: string }
-  | {
-      type: "applyResult";
-      ok: true;
-      modified: number;
-      created: number;
-      deleted: number;
-      fuzzy: number;
-      alreadyApplied?: boolean;
-    }
-  | { type: "applyResult"; ok: false; error: string }
+  | { type: "executeResult"; status: string; isError: boolean }
   | {
       type: "undoResult";
       ok: true;
@@ -102,8 +93,7 @@ export type WebviewToHostMessage =
   | { type: "stateChanged"; state: UiState }
   | { type: "labelsChanged"; labels: boolean }
   | { type: "run"; state: UiState }
-  | { type: "moreContext"; state: UiState }
-  | { type: "applyDiffs" }
+  | { type: "execute"; state: UiState }
   | { type: "undo" }
   | { type: "redo" }
   | { type: "suggest"; requestId: number; prefix: string }

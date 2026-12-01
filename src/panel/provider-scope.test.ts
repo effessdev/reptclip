@@ -16,6 +16,7 @@ import Module from "node:module";
  */
 
 const clipboardQueue: string[] = [];
+const clipboardWrites: string[] = [];
 const events: string[] = [];
 const posts: any[] = [];
 let handler: ((message: any) => Promise<void>) | undefined;
@@ -128,7 +129,8 @@ const fakeVscode: any = {
         events.push("clipboard");
         return clipboardQueue.shift() ?? "";
       },
-      async writeText() {
+      async writeText(text: string) {
+        clipboardWrites.push(text);
         return undefined;
       },
     },
@@ -176,8 +178,18 @@ const block = (file: string, search: string, replace: string) =>
     "\n",
   );
 
+const state = { pattern: "*.ts", gitignore: true, diffFormat: true };
+
+/** Clipboard content for the Execute button: a write block with its header. */
+const writeBlock = (file: string, search: string, replace: string) =>
+  `block-type: write\n${block(file, search, replace)}`;
+
+/** One click on the Execute button. */
+const execute = () => handler!({ type: "execute", state });
+
 function mount(rootDir: string): void {
   clipboardQueue.length = 0;
+  clipboardWrites.length = 0;
   events.length = 0;
   posts.length = 0;
   handler = undefined;
@@ -220,39 +232,45 @@ test("an Apply queued behind another reads the file after the first write", asyn
   // The second click carries a diff that was valid a moment ago; once the
   // first click rewrote that line it must not match the stale copy.
   clipboardQueue.push(
-    block("a.txt", "one", "ONE"),
-    block("a.txt", "one", "ONE AGAIN"),
+    writeBlock("a.txt", "one", "ONE"),
+    writeBlock("a.txt", "one", "ONE AGAIN"),
   );
 
-  await Promise.all([
-    handler!({ type: "applyDiffs" }),
-    handler!({ type: "applyDiffs" }),
-  ]);
+  await Promise.all([execute(), execute()]);
 
   assert.equal(await fs.readFile(file, "utf8"), "ONE\ntwo\n");
-  const results = posts.filter((post) => post.type === "applyResult");
+  const results = posts.filter((post) => post.type === "executeResult");
   assert.equal(results.length, 2);
   assert.equal(
-    results.filter((post) => post.ok).length,
+    results.filter((post) => !post.isError).length,
     1,
     JSON.stringify(results),
   );
-  const rejected = results.find((post) => !post.ok);
-  assert.match(rejected.error, /no match/i);
+  const rejected = results.find((post) => post.isError);
+  assert.match(
+    rejected.status,
+    /^Error copied to clipboard\. Not applied\. No files were changed\./,
+  );
+  // The status shows the full reason too; it is also copied to the clipboard.
+  const failureText = clipboardWrites.find((text) =>
+    text.startsWith("Not applied."),
+  );
+  assert.match(failureText ?? "", /no match/i);
 });
 
-test("an Undo queued behind an Apply sees that Apply's checkpoint", async () => {
+test("an Undo after an Execute sees that Execute's checkpoint", async () => {
   const root = await makeRoot("reptclip-scope-undo-");
   const file = path.join(root, "a.txt");
   await fs.writeFile(file, "one\n", "utf8");
 
   mount(root);
-  clipboardQueue.push(block("a.txt", "one", "ONE"));
+  clipboardQueue.push(writeBlock("a.txt", "one", "ONE"));
 
-  await Promise.all([
-    handler!({ type: "applyDiffs" }),
-    handler!({ type: "undo" }),
-  ]);
+  // Execute no longer takes the lock in the click's own tick (it has to read
+  // the clipboard and its header first), so an Undo fired alongside it could
+  // win the lock and find nothing. Undo after Execute has finished instead.
+  await execute();
+  await handler!({ type: "undo" });
 
   assert.equal(await fs.readFile(file, "utf8"), "one\n");
   const undo = posts.find((post) => post.type === "undoResult");
@@ -320,11 +338,11 @@ test("an apply through a linked workspace still matches the dirty buffer", async
     },
   ];
 
-  clipboardQueue.push(block("a.txt", "two", "TWO"));
-  await handler!({ type: "applyDiffs" });
+  clipboardQueue.push(writeBlock("a.txt", "two", "TWO"));
+  await execute();
 
-  const result = posts.find((post) => post.type === "applyResult");
-  assert.equal(result?.ok, true, JSON.stringify(result));
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, false, JSON.stringify(result));
   assert.equal(await fs.readFile(path.join(real, "a.txt"), "utf8"), "TWO\n");
   fakeVscode.workspace.textDocuments = [];
 });
@@ -337,18 +355,94 @@ test("both clicks read the clipboard before the first edit", async () => {
   // The second diff does not match anything; it only has to get its own
   // clipboard entry while the first click is still queued, not after it wrote.
   clipboardQueue.push(
-    block("a.txt", "one", "ONE"),
-    block("a.txt", "missing", "x"),
+    writeBlock("a.txt", "one", "ONE"),
+    writeBlock("a.txt", "missing", "x"),
   );
 
-  await Promise.all([
-    handler!({ type: "applyDiffs" }),
-    handler!({ type: "applyDiffs" }),
-  ]);
+  await Promise.all([execute(), execute()]);
 
   assert.deepEqual(
     events.slice(0, 2),
     ["clipboard", "clipboard"],
     events.join(" | "),
   );
+});
+
+test("a write block that fails to apply copies the error to the clipboard", async () => {
+  const root = await makeRoot("reptclip-fail-write-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push(writeBlock("a.txt", "missing", "x"));
+
+  await execute();
+
+  assert.equal(await fs.readFile(file, "utf8"), "one\n");
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.match(
+    result.status,
+    /^Error copied to clipboard\. Not applied\. No files were changed\. [\s\S]*no match/i,
+  );
+  assert.equal(clipboardWrites.length, 1, clipboardWrites.join(" | "));
+  assert.match(
+    clipboardWrites[0],
+    /^Not applied\. No files were changed\. [\s\S]*no match/i,
+  );
+});
+
+test("an empty write block copies the error to the clipboard", async () => {
+  const root = await makeRoot("reptclip-fail-empty-");
+
+  mount(root);
+  clipboardQueue.push("block-type: write\n");
+
+  await execute();
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.deepEqual(clipboardWrites, [
+    "Not applied. No files were changed. Clipboard is empty. Please copy a Search/Replace diff first.",
+  ]);
+});
+
+test("an empty read block copies the error to the clipboard", async () => {
+  const root = await makeRoot("reptclip-fail-read-");
+
+  mount(root);
+  clipboardQueue.push("block-type: read\n");
+
+  await execute();
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.equal(
+    result.status,
+    "Error copied to clipboard. Clipboard is empty. Please copy cat/grep commands first.",
+  );
+  // Read failures copy the bare message, without the "Not applied." prefix
+  // that write failures use.
+  assert.deepEqual(clipboardWrites, [
+    "Clipboard is empty. Please copy cat/grep commands first.",
+  ]);
+});
+
+test("a clipboard without a block-type header copies the error to the clipboard", async () => {
+  const root = await makeRoot("reptclip-fail-header-");
+
+  mount(root);
+  clipboardQueue.push("cat a.txt\n");
+
+  await execute();
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.equal(
+    result.status,
+    'Error copied to clipboard. Clipboard must start with "block-type: read" or "block-type: write".',
+  );
+  assert.deepEqual(clipboardWrites, [
+    'Clipboard must start with "block-type: read" or "block-type: write".',
+  ]);
 });

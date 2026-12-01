@@ -13,9 +13,9 @@ import {
   saveLabelsEnabled,
 } from "../projectStorage";
 import type { WebviewToHostMessage } from "../../core/types";
-import { handleApplyDiffs } from "./apply";
+import { handleExecute } from "./execute";
 import { FileIndex } from "./fileIndex";
-import { handleMoreContext, handleRun } from "./generate";
+import { handleRun } from "./generate";
 import { CheckpointHistory, type Post } from "./history";
 import { handleRedo, handleUndo } from "./undoRedo";
 
@@ -135,13 +135,14 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
             return;
           }
 
-          case "moreContext": {
-            await handleMoreContext(message, rootDir, post, this.context);
-            return;
-          }
-
-          case "applyDiffs": {
-            await handleApplyDiffs(rootDir, post, this.context, this.history);
+          case "execute": {
+            await handleExecute(
+              message,
+              rootDir,
+              post,
+              this.context,
+              this.history,
+            );
             return;
           }
 

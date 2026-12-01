@@ -4,50 +4,40 @@
 
 import * as vscode from "vscode";
 import { withLock } from "../../core/util/applyQueue";
-import { readClipboard } from "../clipboard";
+import { copyToClipboard } from "../clipboard";
 import { applyDiffs, fingerprintDiff } from "../../core/diffApplier";
 import {
   loadLastAppliedFingerprint,
   saveLastAppliedFingerprint,
 } from "../projectStorage";
 import { captureBuffers } from "./buffers";
-import type { CheckpointHistory, Post } from "./history";
+import type { CheckpointHistory } from "./history";
 
-export async function handleApplyDiffs(
-  rootDir: string | undefined,
-  post: Post,
+/**
+ * Runs a "write" Execute block: Search/Replace diffs that were the body of
+ * a `block-type: write` clipboard paste. On success, copies the usual
+ * applied-summary text to the clipboard and says so. On failure, copies
+ * "Not applied. No files were changed. {error}" to the clipboard and
+ * returns a fixed, generic status instead of the raw error.
+ *
+ * The whole transaction — the "already applied" check, the buffer
+ * snapshot, the edit, the fingerprint and the checkpoint — runs inside the
+ * lock, exactly as before.
+ */
+export async function runWriteBlock(
+  rootDir: string,
+  body: string,
   context: vscode.ExtensionContext,
   history: CheckpointHistory,
-): Promise<void> {
-  if (!rootDir) {
-    post({
-      type: "applyResult",
-      ok: false,
-      error: "Open a folder first.",
-    });
-    return;
-  }
-
-  // The whole transaction — the "already applied" check, the buffer
-  // snapshot, the edit, the fingerprint and the checkpoint — runs
-  // inside the lock. Otherwise two clicks both pass the fingerprint
-  // check and snapshot the same pre-apply buffers, and the second
-  // write silently drops the first edit.
-  // Start the clipboard read now, before queueing: a click must apply
-  // what was on the clipboard when it was made, not what a later
-  // dialog left behind. Queueing happens in the same tick, so a click
-  // that arrived first still runs first.
-  const clipboardTextPromise = readClipboard();
-  clipboardTextPromise.catch(() => undefined);
+): Promise<{ success: boolean; statusText: string }> {
   try {
     const outcome = await withLock(rootDir, async () => {
-      const clipboardText = await clipboardTextPromise;
-      if (!clipboardText.trim()) {
+      if (!body.trim()) {
         throw new Error(
           "Clipboard is empty. Please copy a Search/Replace diff first.",
         );
       }
-      const fingerprint = fingerprintDiff(clipboardText);
+      const fingerprint = fingerprintDiff(body);
       // The "already applied" guard is persisted per project (only
       // the most recent diff), so it still holds after a restart.
       // When it trips we don't silently skip: the user can confirm to
@@ -64,7 +54,7 @@ export async function handleApplyDiffs(
       }
 
       const captured = captureBuffers();
-      const result = await applyDiffs(rootDir, clipboardText, {
+      const result = await applyDiffs(rootDir, body, {
         bufferOverrides: captured.buffers,
         assertBuffersCurrent: captured.assertCurrent,
         confirmSuspiciousReplace: async (files) => {
@@ -90,29 +80,19 @@ export async function handleApplyDiffs(
       return { kind: "applied" as const, result };
     });
 
-    if (outcome.kind === "already-applied") {
-      post({
-        type: "applyResult",
-        ok: true,
-        modified: 0,
-        created: 0,
-        deleted: 0,
-        fuzzy: 0,
-        alreadyApplied: true,
-      });
-      return;
-    }
-    post({
-      type: "applyResult",
-      ok: true,
-      modified: outcome.result.modified,
-      created: outcome.result.created,
-      deleted: outcome.result.deleted,
-      fuzzy: outcome.result.fuzzy,
-    });
-    history.sendState(rootDir, post);
+    const base =
+      outcome.kind === "already-applied"
+        ? "This diff was already applied."
+        : `Applied: ${outcome.result.modified} modified, ${outcome.result.created} created, ${outcome.result.deleted} deleted${outcome.result.fuzzy ? `, ${outcome.result.fuzzy} fuzzy` : ""}.`;
+
+    await copyToClipboard(base);
+    return { success: true, statusText: `${base} Copied to clipboard.` };
   } catch (err) {
     const message_ = err instanceof Error ? err.message : String(err);
-    post({ type: "applyResult", ok: false, error: message_ });
+    await copyToClipboard(`Not applied. No files were changed. ${message_}`);
+    return {
+      success: false,
+      statusText: `Error copied to clipboard. Not applied. No files were changed. ${message_}`,
+    };
   }
 }
