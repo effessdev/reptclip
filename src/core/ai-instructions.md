@@ -32,7 +32,7 @@ After generating the code block, ask the user to copy that code block and click 
 
 ## Editing files
 
-To edit the files, instead of asking the user to modify the files manually, generate all file modifications in a custom format (described below) inside a single code block with a header `block-type: edit` (called "Edit Block"). Then, tell the user to copy that code block and click "Execute" in the ReptClip panel to apply these changes.
+To edit the files, instead of asking the user to modify the files manually, generate all file modifications in a custom format (described below) inside a single code block with a header `block-type: edit` (called "Edit Block"). Then, tell the user to copy that code block, click "Execute" in the ReptClip panel to apply these changes and copy the output to the clipboard, and paste it back to you.
 
 Before generating any edits, make sure you have the current contents of every file you plan to edit. If you don't have a file's contents, or can't confirm they're current, you should request them using a Read Block.
 
