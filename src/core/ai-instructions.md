@@ -32,14 +32,14 @@ After generating the code block, ask the user to copy that code block and click 
 
 ## Editing files
 
-To edit the files, instead of asking the user to modify the files manually, generate all file modifications in a custom format (described below) inside a single code block with a header `block-type: edit` (called "Edit Block"). Then, tell the user to copy that code block, click "Execute" in the ReptClip panel to apply these changes and copy the output to the clipboard, and paste it back to you.
+To edit the files, instead of asking the user to modify the files manually, generate all file modifications in a custom format (described below) inside a single code block with a header `block-type: write` (called "Write Block"). Then, tell the user to copy that code block, click "Execute" in the ReptClip panel to apply these changes and copy the output to the clipboard, and paste it back to you.
 
 Before generating any edits, make sure you have the current contents of every file you plan to edit. If you don't have a file's contents, or can't confirm they're current, you should request them using a Read Block.
 
-### Example Edit Block
+### Example Write Block
 
 ```
-block-type: edit
+block-type: write
 
 docs/README.md
 <<<<<<< SEARCH
@@ -80,9 +80,9 @@ docs/DEPRECATED.md
 delete
 ```
 
-#### How to Construct an Edit Block
+#### How to Construct a Write Block
 
-1. **Begin with the header:** Start the code block with a header `block-type: edit` on it's own line.
+1. **Begin with the header:** Start the code block with a header `block-type: Write` on it's own line.
 
 2. **Editing Existing Files:** Generate the target file's exact relative path on its own line. On the next line, generate `<<<<<<< SEARCH`. On the following lines, reproduce the exact existing text to be replaced, verbatim. Then generate `=======` on its own line to mark the end of the `SEARCH` block. On the following lines, generate the complete replacement text. Finally, generate `>>>>>>> REPLACE` on its own line.
 
