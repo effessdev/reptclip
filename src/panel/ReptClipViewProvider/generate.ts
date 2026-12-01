@@ -7,6 +7,7 @@ import { copyToClipboard } from "../clipboard";
 import { generateContext } from "../../core/context/generateContext";
 import { writeOutputFile } from "../../core/context/outputWriter";
 import { saveProjectState } from "../projectStorage";
+import { confirmCopy } from "./secrets";
 import type { UiState, WebviewToHostMessage } from "../../core/types";
 import type { Post } from "./history";
 
@@ -61,6 +62,15 @@ export async function handleRun(
     );
 
     if (message.state.clipboard) {
+      if (!(await confirmCopy(result.markdown))) {
+        post({
+          type: "runResult",
+          ok: false,
+          error:
+            "Cancelled: the text looks like it contains a secret. Nothing was copied or written.",
+        });
+        return;
+      }
       await copyToClipboard(result.markdown);
     }
     if (message.state.outputFile.trim()) {
@@ -126,6 +136,13 @@ export async function runReadBlock(
     });
 
     if (state.clipboard) {
+      if (!(await confirmCopy(result.markdown))) {
+        return {
+          success: false,
+          statusText:
+            "Cancelled: the text looks like it contains a secret. Nothing was copied or written.",
+        };
+      }
       await copyToClipboard(result.markdown);
     }
     if (state.outputFile.trim()) {
