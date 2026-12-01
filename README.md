@@ -8,7 +8,7 @@ SPDX-License-Identifier: GPL-3.0-only
 [![VS Code Marketplace](https://img.shields.io/badge/VS%20Code-Marketplace-blue?logo=visualstudiocode)](https://marketplace.visualstudio.com/items?itemName=effessdev.reptclip-for-vscode)
 [![Open VSX](https://img.shields.io/badge/Open%20VSX-Registry-purple)](https://open-vsx.org/extension/effessdev/reptclip-for-vscode)
 
-Paste your project as clean Markdown context into any free Chatbot, and apply the generated diffs in one click!
+Paste your project as clean Markdown context into any free Chatbot, and execute its read requests or apply its generated diffs with one click!
 
 Watch the video demo below to see it in action (fullscreen recommended):
 
@@ -39,17 +39,11 @@ You can toggle any section using these checkboxes:
 
 ### Step 2: Paste the context into your chatbot, type the prompt, and hit Send
 
-The chatbot will generate all the diffs in a single code block, according to the instructions in the "AI instructions" section in the context. This covers line removals, additions, edits, updates, file moves or renames, file creation, and file deletion.
+The chatbot will respond with a single clipboard block. Its first line identifies what ReptClip should do: `block-type: read` for requests to read or search the project, or `block-type: write` for Search/Replace changes. The body contains the commands or changes for that operation. A `read` block is handled by the cat/grep/read-lines pipeline; a `write` block is handled by the Search/Replace pipeline. The write pipeline covers line removals, additions, edits, updates, file moves or renames, file creation, and file deletion.
 
-### Step 3: Apply the generated diffs
+### Step 3: Execute the response
 
-Copy that code block and click **Apply Diffs** to apply the changes. Undo and Redo available!
-
-### Optional step (before step 3): Add more context
-
-If the chatbot wants to read more files (partially or fully) or search the project, it will generate the corresponding commands in a single code block. You can copy that block and click the "More Context" button to copy the output to the clipboard, and paste it back to the chatbot.
-
-You don't have to guess whether you have to click "Apply Diffs" or "More Context". The chatbot will tell you what to do.
+Copy the entire block, including its `block-type` header line, and click **Execute**. ReptClip uses the header to route the body through the appropriate pipeline: read requests return more project context for you to paste back into the chatbot, while write requests apply the changes. Undo and Redo are available for applied changes!
 
 ## How it works (under the hood)
 
@@ -130,25 +124,25 @@ You never have to reach for the button. While the suggestion dropdown is open, E
 
 ### Rough token estimate
 
-After generating context via either the "Context" or "More Context" button, the status area shows a rough estimate of its token count (e.g. `~1.2K token(s)` or `~1.2M token(s)`), computed as characters divided by 4: a quick ballpark for how much of a chatbot's context window the output will use, not an exact count for any particular model's tokenizer.
+After generating context via the "Context" button or executing a read block, the status area shows a rough estimate of its token count (e.g. `~1.2K token(s)` or `~1.2M token(s)`), computed as characters divided by 4: a quick ballpark for how much of a chatbot's context window the output will use, not an exact count for any particular model's tokenizer.
 
 ### Write context to a file
 
 Enter a relative or absolute path in the "Output file" text box to also save the generated Markdown there (parent directories are created as needed; relative paths resolve against the project root). Leave it empty to skip writing a file entirely. Uncheck "Copy to clipboard" if you only need the file and don't want to write the context to the clipboard.
 
-### Applying diffs
+### Executing write blocks
 
-When you click the "Apply diffs" button, the diffs are read from your clipboard and applied to the files. The diffs can rename, move, delete, and edit the files in your project.
+When you click **Execute** with a `block-type: write` block on your clipboard, ReptClip sends the block body through the Search/Replace pipeline and applies the changes to your files. The changes can rename, move, delete, and edit files in your project.
 
 ### Undo and redo applied diffs
 
-Next to the status message, **Undo** and **Redo** buttons step backward and forward through your last 10 applied diffs (each "Apply Diffs" click counts as one checkpoint). Undo restores every file touched by that diff to its exact pre-apply state, including recreating a file the diff deleted, or deleting one it created, and Redo reverses that. Both buttons are greyed out when there's nothing to step to. This history is kept in memory for the current VS Code session, separately from your regular per-file `Ctrl + Z` undo, and from the single remembered "already applied" fingerprint used to warn against re-applying the same diff.
+Next to the status message, **Undo** and **Redo** buttons step backward and forward through your last 10 applied diffs (each **Execute** click that applies a write block counts as one checkpoint). Undo restores every file touched by that diff to its exact pre-apply state, including recreating a file the diff deleted, or deleting one it created, and Redo reverses that. Both buttons are greyed out when there's nothing to step to. This history is kept in memory for the current VS Code session, separately from your regular per-file `Ctrl + Z` undo, and from the single remembered "already applied" fingerprint used to warn against re-applying the same diff.
 
-### Letting chatbot read more context
+### Letting the chatbot read more context
 
-If the chatbot needs to see more of the project mid-conversation, whether that's reading a few more files in full, peeking at specific line ranges, or searching for something, it writes out a short block of commands as part of its reply, following the rules baked into the "AI instructions" section.
+If the chatbot needs to see more of the project mid-conversation, whether that's reading a few more files in full, peeking at specific line ranges, or searching for something, it writes a `block-type: read` block as part of its reply, following the rules baked into the "AI instructions" section.
 
-Copy that block, click **More Context**, and ReptClip does the rest: it reads the commands off your clipboard, validates the whole block up front (so a bad path or an unsupported option is reported without anything half-applied), runs it, and puts the result back on the clipboard and/or writes it to the "Output file", ready to paste back to the chatbot. While a search is running, the status area shows live progress as a percentage. Once finished, it reports how many files were read and how many searches matched, along with a rough token estimate.
+Copy the entire block, including its header, and click **Execute**. ReptClip validates the block up front (so a bad path or unsupported option is reported before anything runs), then routes its body through the cat/grep/read-lines pipeline. The result is put back on the clipboard and/or written to the "Output file", ready to paste back to the chatbot. While a search is running, the status area shows live progress as a percentage. Once finished, it reports how many files were read and how many searches matched, along with a rough token estimate.
 
 ### Side-by-side text areas
 
@@ -156,7 +150,7 @@ The "Files to attach" and "Files to exclude" text areas are displayed side by si
 
 ### Always-visible controls
 
-The "Context", "More Context", and "Apply Diffs" buttons, along with the status area and undo/redo buttons, remain visible at all times. When the available space is limited, the rest of the content becomes scrollable instead. This keeps the most important controls accessible without requiring you to scroll.
+The "Context" and "Execute" buttons, along with the status area and undo/redo buttons, remain visible at all times. When the available space is limited, the rest of the content becomes scrollable instead. This keeps the most important controls accessible without requiring you to scroll.
 
 ### Overflow-free status area
 
@@ -198,7 +192,7 @@ A line that is only `!` is not a rule in either file, matching git (the `ignore`
 
 The setting is declared per folder, but the reads use the workspace configuration without a resource URI (the same way the extension's other settings are read), so in a multi-root window every folder uses the first folder's value.
 
-The override is read-only. It changes what "Context" and "More Context" may read; a diff still cannot write a file the repository ignores.
+The override is read-only. It changes what "Context" and `block-type: read` blocks may read; a diff still cannot write a file the repository ignores.
 
 ### .gitignore (or .reptclipignore) is a noise filter, not a secret filter
 
@@ -224,9 +218,9 @@ Up to 32 files are read, or line-counted, concurrently.
 
 Each file's fence is made one backtick longer than the longest backtick run already inside that file, so a file's own content can never prematurely close the section it's embedded in.
 
-### "More Context" shares the exact same pipeline as "Context"
+### Read blocks use the same guarded pipeline as context generation
 
-Whatever it reads or searches is checked against the same `.gitignore` enforcement, the same size/binary guards, and the same Markdown builder, so there's no second implementation for it to slip through.
+A `block-type: read` block uses the same `.gitignore` enforcement, size/binary guards, and Markdown builder as context generation, so there is no separate implementation for it to slip through. A `block-type: write` block is routed to the Search/Replace pipeline instead.
 
 ### Search patterns are sandboxed
 
@@ -240,9 +234,9 @@ Rather than one uninterruptible call against the full 15-second bound, it's spli
 
 If the deadline is reached, you're asked whether to continue; accepting doubles the remaining time and picks up from that same batch, keeping every earlier batch's results, while declining ends the search with the same error as before.
 
-### The clipboard is read the instant you click
+### Execute reads the clipboard the instant you click
 
-Apply Diffs acts on whatever was on the clipboard at that moment, not on anything a later confirmation dialog might let you change in the meantime.
+Execute acts on the entire block that was on the clipboard at that moment, including its `block-type` header, not on anything a later confirmation dialog might let you change in the meantime.
 
 ### Applying a diff is all-or-nothing
 
@@ -262,7 +256,7 @@ Nothing is matched against a stale copy anymore.
 
 ### If a file changes underneath while the diff is being prepared
 
-If you keep typing, or something else edits it, the apply aborts harmlessly instead of writing over stale content, with a message asking you to run Apply Diffs again.
+If you keep typing, or something else edits it, the apply aborts harmlessly instead of writing over stale content, with a message asking you to run **Execute** again.
 
 This is checked more than once, right up to the moment of the final write.
 
@@ -306,7 +300,7 @@ Split the block instead, or confirm to apply anyway.
 
 ### The last applied diff won't be silently re-applied
 
-Clicking "Apply Diffs" hashes the parsed SEARCH/REPLACE blocks and compares the hash against the last applied diff.
+Clicking **Execute** with a write block hashes the parsed SEARCH/REPLACE blocks and compares the hash against the last applied diff.
 
 That hash is stored persistently per project (only the most recent one is remembered), so the check still holds after restarting VS Code.
 
@@ -326,7 +320,7 @@ The queue and history live in the current VS Code window; a second window on the
 
 If a touched file has changed on disk since the checkpoint was recorded (edited elsewhere, or by another tool), you're warned before it gets overwritten, and declining leaves the checkpoint untouched so you can retry later.
 
-Dirty, unsaved editor buffers are also taken into account, the same way Apply Diffs does.
+Dirty, unsaved editor buffers are also taken into account, the same way **Execute** does.
 
 ### A failed Undo or Redo doesn't cost you the checkpoint
 
@@ -351,9 +345,8 @@ The UI consists of the following sections:
   - **Output file:** Empty by default. If you provide a relative or absolute path, the context will also be written to that file.
 
 - **Buttons:**
-  - **Context:** Clicking this button copies the context to your clipboard.
-  - **More context:** We'll discuss this later 🙂
-  - **Apply Diffs:** Reads the diffs from your clipboard and applies them.
+  - **Context:** Clicking this button copies the project context to your clipboard.
+  - **Execute:** Reads the entire block from your clipboard, including its `block-type: read` or `block-type: write` header, and routes the body through the corresponding pipeline. Read results are copied to the clipboard and/or written to the output file; write blocks apply their changes.
   - **Button with a counterclockwise arrow icon:** Undoes the last diff (supports up to the last 10 diffs).
   - **Button with a clockwise arrow icon:** Redoes the last undone diff.
 
@@ -361,7 +354,7 @@ The UI consists of the following sections:
   - **Copy to clipboard:** Whether to copy the context to the clipboard.
   - **Show labels:** Uncheck this to hide labels in the UI to save space.
 
-The space between the **Apply Diffs** button and the undo button is used to display status messages and errors, including a rough estimate of the generated context's token count (e.g., `~1.2K token(s)` or `~1.2M token(s)`), shown after "Context" or "More Context" finishes.
+The space between the **Execute** button and the undo button is used to display status messages and errors, including a rough estimate of the generated context's token count (e.g., `~1.2K token(s)` or `~1.2M token(s)`), shown after "Context" or a read-block execution finishes.
 
 It works wherever you place it. For example, in the bottom panel:
 
