@@ -364,3 +364,63 @@ test("both clicks read the clipboard before the first edit", async () => {
     events.join(" | "),
   );
 });
+
+test("a write block that fails to apply copies the error to the clipboard", async () => {
+  const root = await makeRoot("reptclip-fail-write-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push(writeBlock("a.txt", "missing", "x"));
+
+  await execute();
+
+  assert.equal(await fs.readFile(file, "utf8"), "one\n");
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.equal(
+    result.status,
+    "Not applied. No files were changed. Error copied to clipboard.",
+  );
+  assert.equal(clipboardWrites.length, 1, clipboardWrites.join(" | "));
+  assert.match(
+    clipboardWrites[0],
+    /^Not applied\. No files were changed\. [\s\S]*no match/i,
+  );
+});
+
+test("an empty write block copies the error to the clipboard", async () => {
+  const root = await makeRoot("reptclip-fail-empty-");
+
+  mount(root);
+  clipboardQueue.push("block-type: write\n");
+
+  await execute();
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.deepEqual(clipboardWrites, [
+    "Not applied. No files were changed. Clipboard is empty. Please copy a Search/Replace diff first.",
+  ]);
+});
+
+test("an empty read block copies the error to the clipboard", async () => {
+  const root = await makeRoot("reptclip-fail-read-");
+
+  mount(root);
+  clipboardQueue.push("block-type: read\n");
+
+  await execute();
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.equal(
+    result.status,
+    "An error occurred. The error message was copied to clipboard.",
+  );
+  // Read failures copy the bare message, without the "Not applied." prefix
+  // that write failures use.
+  assert.deepEqual(clipboardWrites, [
+    "Clipboard is empty. Please copy cat/grep commands first.",
+  ]);
+});
