@@ -39,15 +39,11 @@ You can toggle any section using these checkboxes:
 
 ### Step 2: Paste the context into your chatbot, type the prompt, and hit Send
 
-The chatbot will respond with a single clipboard block. Its first line identifies what ReptClip should do: `block-type: read` for requests to read or search the project, or `block-type: write` for Search/Replace changes. The body contains the commands or changes for that operation. A `read` block is handled by the cat/grep/read-lines pipeline; a `write` block is handled by the Search/Replace pipeline. The write pipeline covers line removals, additions, edits, updates, file moves or renames, file creation, and file deletion.
+The chatbot will give you a single code block. Its first line identifies what ReptClip should do: `block-type: read` for requests to read or search the project, or `block-type: write` for Search/Replace changes. The body contains the commands or changes for that operation. A `read` block is handled by the cat/grep/read-lines pipeline; a `write` block is handled by the Search/Replace pipeline. The write pipeline covers line removals, additions, edits, updates, file moves or renames, file creation, and file deletion.
 
 ### Step 3: Execute the response
 
-Copy the entire block, including its `block-type` header line, and click **Execute**. ReptClip uses the header to route the body through the appropriate pipeline: read requests return more project context for you to paste back into the chatbot, while write requests apply the changes. Undo and Redo are available for applied changes!
-
-## How it works (under the hood)
-
-Refer [ARCHITECTURE.md](./ARCHITECTURE.md) to see how ReptClip prepare context, read and search files, and apply diffs internally.
+Copy the entire block, and click **Execute**. If the code block is a read block, ReptClip executes the commands and copies their output to your clipboard, so you can paste it back to the chatbot. If its a write block, ReptClip applies those changes to your project, and copies the output to the clipboard. Paste it back to the chatbot to continue to your next task. Undo and Redo are available for applied changes!
 
 ## Features
 
@@ -88,7 +84,7 @@ src/main.py (387)
 
 [Content of ai-instructions.md]
 [Skipped here due to large length]
-[It will appear in the actual context]
+[It will be included in the actual context]
 
 # Files
 
@@ -355,18 +351,6 @@ The UI consists of the following sections:
   - **Show labels:** Uncheck this to hide labels in the UI to save space.
 
 The space between the **Execute** button and the undo button is used to display status messages and errors, including a rough estimate of the generated context's token count (e.g., `~1.2K token(s)` or `~1.2M token(s)`), shown after "Context" or a read-block execution finishes.
-
-It works wherever you place it. For example, in the bottom panel:
-
-<img width="1360" alt="image" src="https://github.com/user-attachments/assets/67ec75a1-a828-4532-b4eb-7bfc36948b4d" />
-
-In the sidebar:
-
-<img width="1364" alt="image" src="https://github.com/user-attachments/assets/2fbe6701-1c5d-41cc-9b9f-ca69a82e24b4" />
-
-Or even below the Explorer so your files, terminal, and ReptClip are visible at the same time! Like this:
-
-<img width="1366" alt="image" src="https://github.com/user-attachments/assets/3ecb0904-3c42-4fba-938e-7ad1dfd08aa3" />
 
 ## Settings
 
