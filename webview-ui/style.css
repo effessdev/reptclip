@@ -180,11 +180,11 @@ input[type="text"]:focus {
   }
 }
 
-/* Sidebar / narrow-panel layout. The actions row (Context, More Context,
-   Apply Diffs, status, undo/redo) is a single nowrap flex row that only
-   fits in a wide bottom panel. Below this width — the range a sidebar view
-   normally sits in — reflow it into stacked rows instead of letting it
-   overflow or clip. `order` lets this happen without touching the DOM. */
+/* Sidebar / narrow-panel layout. The actions row (Context, Execute, status,
+   undo/redo) is a single nowrap flex row that only fits in a wide bottom
+   panel. Below this width — the range a sidebar view normally sits in —
+   reflow it into stacked rows instead of letting it overflow or clip.
+   `order` lets this happen without touching the DOM. */
 @media (max-width: 480px) {
   body {
     padding: 8px 10px;
@@ -204,10 +204,9 @@ input[type="text"]:focus {
     flex: 1 1 100%;
   }
 
-  button#moreContextBtn,
-  button#applyBtn {
+  button#executeBtn {
     order: 2;
-    flex: 1 1 calc(50% - 5px);
+    flex: 1 1 100%;
     white-space: normal;
     padding: 6px 8px;
     text-align: center;
@@ -222,16 +221,6 @@ input[type="text"]:focus {
     order: 4;
     flex: 0 1 auto;
     margin-left: auto;
-  }
-}
-
-/* Very narrow sidebars (near VS Code's minimum sidebar width): even a
-   half-width "More Context" / "Apply Diffs" pair is too cramped, so stack
-   those full-width too. */
-@media (max-width: 220px) {
-  button#moreContextBtn,
-  button#applyBtn {
-    flex: 1 1 100%;
   }
 }
 
@@ -346,8 +335,7 @@ body.hide-labels .hideable-label {
 }
 
 button#runBtn,
-button#applyBtn,
-button#moreContextBtn,
+button#executeBtn,
 button#undoBtn,
 button#redoBtn {
   background: var(--vscode-button-background);
@@ -389,33 +377,29 @@ button#redoBtn svg {
 }
 
 button#runBtn:hover,
-button#applyBtn:hover,
-button#moreContextBtn:hover,
+button#executeBtn:hover,
 button#undoBtn:hover,
 button#redoBtn:hover {
   background: var(--vscode-button-hoverBackground);
 }
 
-/* Secondary look so "Apply Diffs" reads as a companion action
+/* Secondary look so "Execute" reads as a companion action
    to the primary "Context" button. */
-button#applyBtn,
-button#moreContextBtn,
+button#executeBtn,
 button#undoBtn,
 button#redoBtn {
   background: var(--vscode-button-secondaryBackground, #3a3d41);
   color: var(--vscode-button-secondaryForeground, #ffffff);
 }
 
-button#applyBtn:hover,
-button#moreContextBtn:hover,
+button#executeBtn:hover,
 button#undoBtn:hover,
 button#redoBtn:hover {
   background: var(--vscode-button-secondaryHoverBackground, #45494e);
 }
 
 button#runBtn:disabled,
-button#applyBtn:disabled,
-button#moreContextBtn:disabled,
+button#executeBtn:disabled,
 button#undoBtn:disabled,
 button#redoBtn:disabled {
   opacity: 0.5;

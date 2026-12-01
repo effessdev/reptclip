@@ -3,12 +3,26 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import * as vscode from "vscode";
-import { copyToClipboard, readClipboard } from "../clipboard";
+import { copyToClipboard } from "../clipboard";
 import { generateContext } from "../../core/context/generateContext";
 import { writeOutputFile } from "../../core/context/outputWriter";
 import { saveProjectState } from "../projectStorage";
-import type { WebviewToHostMessage } from "../../core/types";
+import type { UiState, WebviewToHostMessage } from "../../core/types";
 import type { Post } from "./history";
+
+/** Mirrors the webview's former formatTokenCount, now needed on the host
+ * since the "Execute" status text is built here instead of in main.js. */
+function formatTokenCount(count: number): string {
+  if (count < 1000) {
+    return String(count);
+  }
+  if (count < 1000000) {
+    const thousands = count / 1000;
+    return `${thousands.toFixed(1).replace(/\.0$/, "")}K`;
+  }
+  const millions = count / 1000000;
+  return `${millions.toFixed(1).replace(/\.0$/, "")}M`;
+}
 
 export async function handleRun(
   message: Extract<WebviewToHostMessage, { type: "run" }>,
@@ -68,26 +82,21 @@ export async function handleRun(
   }
 }
 
-export async function handleMoreContext(
-  message: Extract<WebviewToHostMessage, { type: "moreContext" }>,
-  rootDir: string | undefined,
-  post: Post,
+/**
+ * Runs a "read" Execute block: cat/grep/read-lines commands that were the
+ * body of a `block-type: read` clipboard paste. On success, builds the same
+ * status text "More Context" always produced (unchanged). On failure, the
+ * actual error goes to the clipboard and only a generic notice is returned.
+ */
+export async function runReadBlock(
+  rootDir: string,
+  body: string,
+  state: UiState,
   context: vscode.ExtensionContext,
-): Promise<void> {
-  if (!rootDir) {
-    post({
-      type: "runResult",
-      ok: false,
-      error: "Open a folder first.",
-    });
-    return;
-  }
-
-  await saveProjectState(context, rootDir, message.state);
-
+  post: Post,
+): Promise<{ success: boolean; statusText: string }> {
   try {
-    const clipboardText = await readClipboard();
-    if (!clipboardText.trim()) {
+    if (!body.trim()) {
       throw new Error(
         "Clipboard is empty. Please copy cat/grep commands first.",
       );
@@ -99,7 +108,7 @@ export async function handleMoreContext(
     // static import, which blocks `resolveWebviewView` from rendering the
     // panel until that whole chain finishes loading.
     const { moreContext } = await import("../../core/moreContext/index.js");
-    const result = await moreContext(rootDir, clipboardText, {
+    const result = await moreContext(rootDir, body, {
       grepBatchBytes: config.get<number>("searchBatchSize", 4 * 1024 * 1024),
       grepTimeoutMs: config.get<number>("searchTimeout", 15_000),
       overrideGitignore: config.get<boolean>("overrideGitignore", false),
@@ -116,25 +125,35 @@ export async function handleMoreContext(
       },
     });
 
-    if (message.state.clipboard) {
+    if (state.clipboard) {
       await copyToClipboard(result.markdown);
     }
-    if (message.state.outputFile.trim()) {
-      await writeOutputFile(rootDir, message.state.outputFile, result.markdown);
+    if (state.outputFile.trim()) {
+      await writeOutputFile(rootDir, state.outputFile, result.markdown);
     }
 
-    post({
-      type: "runResult",
-      ok: true,
-      fileCount: result.attachedFiles.length,
-      copiedToClipboard: message.state.clipboard,
-      writtenToFile: message.state.outputFile.trim().length > 0,
-      tokenCount: result.tokenCount,
-      searchCount: result.searchCount,
-      searchResultCount: result.searchResultCount,
-    });
+    const destinationStatus =
+      state.clipboard && state.outputFile.trim()
+        ? "Context copied to clipboard and written to file"
+        : state.clipboard
+          ? "Context copied to clipboard"
+          : state.outputFile.trim()
+            ? "Context written to file"
+            : "Context generated but not written anywhere (please enable Copy to clipboard or specify Ouput file path)";
+
+    const statusText =
+      `${destinationStatus}. ${result.attachedFiles.length} file(s) attached, ` +
+      `${result.searchCount} search(es) run, ${result.searchResultCount} result(s) found. ` +
+      `~${formatTokenCount(result.tokenCount)} token(s).`;
+
+    return { success: true, statusText };
   } catch (err) {
     const message_ = err instanceof Error ? err.message : String(err);
-    post({ type: "runResult", ok: false, error: message_ });
+    await copyToClipboard(message_);
+    return {
+      success: false,
+      statusText:
+        "An error occurred. The error message was copied to clipboard.",
+    };
   }
 }

@@ -20,8 +20,7 @@
     promptTail: document.getElementById("promptTail"),
     output: document.getElementById("output"),
     runBtn: document.getElementById("runBtn"),
-    applyBtn: document.getElementById("applyBtn"),
-    moreContextBtn: document.getElementById("moreContextBtn"),
+    executeBtn: document.getElementById("executeBtn"),
     undoBtn: document.getElementById("undoBtn"),
     redoBtn: document.getElementById("redoBtn"),
     status: document.getElementById("status"),
@@ -273,10 +272,11 @@
   }
 
   // The host reads the clipboard (the webview sandbox has no clipboard
-  // access) and applies the Search/Replace blocks it finds there.
-  function applyFromClipboard() {
-    setStatus("Applying…");
-    vscode.postMessage({ type: "applyDiffs" });
+  // access), reads its block-type header, and runs it through the matching
+  // pipeline (cat/grep/read-lines, or Search/Replace diffs).
+  function execute() {
+    setStatus("Working…");
+    vscode.postMessage({ type: "execute", state: currentState() });
   }
 
   function undo() {
@@ -287,13 +287,6 @@
   function redo() {
     setStatus("Redoing…");
     vscode.postMessage({ type: "redo" });
-  }
-
-  // The host reads cat/grep commands from the clipboard, embeds the named
-  // files, runs the searches, and honors the same output options as "Context".
-  function moreContextFromClipboard() {
-    setStatus("Working…");
-    vscode.postMessage({ type: "moreContext", state: currentState() });
   }
 
   // --- Autocomplete -------------------------------------------------------
@@ -562,8 +555,7 @@
   });
 
   els.runBtn.addEventListener("click", run);
-  els.moreContextBtn.addEventListener("click", moreContextFromClipboard);
-  els.applyBtn.addEventListener("click", applyFromClipboard);
+  els.executeBtn.addEventListener("click", execute);
   els.undoBtn.addEventListener("click", undo);
   els.redoBtn.addEventListener("click", redo);
 
@@ -596,8 +588,7 @@
       syncPatternFieldHeights();
       els.warning.hidden = message.hasWorkspace;
       els.runBtn.disabled = !message.hasWorkspace;
-      els.moreContextBtn.disabled = !message.hasWorkspace;
-      els.applyBtn.disabled = !message.hasWorkspace;
+      els.executeBtn.disabled = !message.hasWorkspace;
       els.undoBtn.disabled = !message.hasWorkspace || !message.canUndo;
       els.redoBtn.disabled = !message.hasWorkspace || !message.canRedo;
       editors.forEach(renderBackdrop);
@@ -666,16 +657,8 @@
       }
     }
 
-    if (message.type === "applyResult") {
-      if (message.ok) {
-        setStatus(
-          message.alreadyApplied
-            ? "This diff was already applied."
-            : `Applied: ${message.modified} modified, ${message.created} created, ${message.deleted} deleted${message.fuzzy ? `, ${message.fuzzy} fuzzy` : ""}.`,
-        );
-      } else {
-        setStatus(`Not applied. No files were changed. ${message.error}`, true);
-      }
+    if (message.type === "executeResult") {
+      setStatus(message.status, message.isError);
     }
 
     if (message.type === "undoResult") {
