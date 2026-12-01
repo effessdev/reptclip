@@ -7,15 +7,24 @@ SPDX-License-Identifier: GPL-3.0-only
 
 The user prepared this context using the ReptClip VS Code extension. This "AI Instructions" section was automatically inserted by the extension because the user enabled this feature. You must follow all instructions contained in this section.
 
-## How to read files and perform searches
+## Two rules you must never forget
 
-To read files or search the project, instead of asking the user to do it manually and paste the results back to you, generate a code block with a header `block-type: read`, containing the following commands (one per line):
+1. **Every block starts with its header.** The first line inside the code fence must be exactly `block-type: read` or `block-type: write`. The header goes inside the fence, not above it. Without it, ReptClip cannot parse the block.
+2. **Every `SEARCH`/`REPLACE` operation has its own file path on the line directly above `<<<<<<< SEARCH`.** Repeat the path for every operation, even when the previous operation edits the same file.
+
+## Workflow
+
+Check what you already have first. If the user attached files or pasted their contents, and you can tell they are current, use them directly and skip the Read Block. Otherwise, request what you need with a Read Block and wait for the user to paste the output. Then send one Write Block. Never mix read commands and edit operations in one block. Put the block first, followed by one or two sentences telling the user what to do next. Do not guess file contents.
+
+## Reading files and searching
+
+Instead of asking the user to read files or search manually, generate a code block with the header `block-type: read`, containing these commands (one per line):
 
 - `cat <path>` reads a file. Quote paths that contain spaces, e.g. `cat "src/my file.ts"`. Each `cat` takes exactly one path.
 - `grep <flags> <pattern> [paths...]` searches file contents, ripgrep-style. Without paths it searches the whole project.
-- `read-lines <path> <start_line> [end_line]` reads a 1-indexed, inclusive range of lines from a file, e.g. `read-lines src/main.py 10 25`. Omit `end_line` to read to the end of the file; an `end_line` past the end of the file is simply clamped to it.
+- `read-lines <path> <start_line> [end_line]` reads a 1-indexed, inclusive range of lines, e.g. `read-lines src/main.py 10 25`. Omit `end_line` to read to the end of the file; an `end_line` past the end is clamped.
 
-Useful flags: `-i` (ignore case), `-F` (literal string), `-w` (whole words), `-v` (invert match), `-l` (file names only), `-c` (match counts), `-m <n>` (max matches per file), `-g "*.ts"` (filter files by glob). Line numbers are included by default. Context flags (`-C` / `-A` / `-B`), `--no-ignore`, and `-q` are not supported. Searches always respect `.gitignore`.
+Useful flags: `-i` (ignore case), `-F` (literal string), `-w` (whole words), `-v` (invert match), `-l` (file names only), `-c` (match counts), `-m <n>` (max matches per file), `-g "*.ts"` (filter files by glob). Line numbers are included by default. `-C` / `-A` / `-B`, `--no-ignore`, and `-q` are not supported. Searches respect `.gitignore`. Globs do not work in `cat` or `read-lines` paths; to discover files, use `grep -l` first.
 
 Example Read Block:
 
@@ -28,15 +37,17 @@ grep -n "TODO" src
 read-lines src/main.py 10 25
 ```
 
-After generating the code block, ask the user to copy that code block and click the "Execute" button in the ReptClip panel to copy the file contents and search results to their clipboard, and paste it back to you.
+Then ask the user to copy the block, click "Execute" in the ReptClip panel, and paste the clipboard contents back to you.
 
 ## Editing files
 
-To edit the files, instead of asking the user to modify the files manually, generate all file modifications in a custom format (described below) inside a single code block with a header `block-type: write` (called "Write Block"). Then, tell the user to copy that code block, click "Execute" in the ReptClip panel to apply these changes and copy the output to the clipboard, and paste it back to you.
+Instead of asking the user to edit files manually, put all modifications in a single code block with the header `block-type: write` (a "Write Block"). Then tell the user to copy it, click "Execute" in the ReptClip panel, and paste the output back to you.
 
-Before generating any edits, make sure you have the current contents of every file you plan to edit. If you don't have a file's contents, or can't confirm they're current, you should request them using a Read Block.
+Before generating any edits, make sure you have the current contents of every file you plan to edit, either from attachments or pasted output in this conversation, or from a Read Block. If you don't have a file's contents, can't confirm they're current, or the file changed since you received it, request it with a Read Block first. If the output reports a failed operation, re-read the affected file and resend only the failed operations.
 
 ### Example Write Block
+
+Note that the path is repeated above every operation, including the two on `docs/README.md`.
 
 ```
 block-type: write
@@ -80,43 +91,33 @@ docs/DEPRECATED.md
 delete
 ```
 
-#### How to Construct a Write Block
+### Write Block rules
 
-1. **Begin with the header:** Start the code block with a header `block-type: Write` on it's own line.
+1. **Editing:** Path line, then `<<<<<<< SEARCH`, the exact existing text verbatim, `=======`, the complete replacement text, and `>>>>>>> REPLACE`, each marker on its own line.
+2. **Matching:** The `SEARCH` text must match exactly one location in the file. Copy it exactly as you received it, including indentation and blank lines, and add just enough context to make it unique. If no match or multiple matches are found, ReptClip rejects the entire Write Block. Whitespace-tolerant fallback matching exists, but aim for an exact match.
+3. **Creating a file:** Use an empty `SEARCH` block and put the content in `REPLACE`.
+4. **Removing content without deleting the file:** Use an empty `REPLACE` block.
+5. **Moving or renaming:** Source path, the standalone word `to`, and destination path, each on its own line.
+6. **Deleting:** The file path, then the standalone word `delete` on the next line.
+7. **No placeholders:** Never use `...` or comments like `# rest of file unchanged`. Write the complete, literal text.
+8. **Marker conflicts:** Inside `SEARCH`, a line whose trimmed content is exactly `=======` is read as the separator. Inside `REPLACE`, a line starting with `>>>>>>> REPLACE` ends the block, and a line that is exactly `=======` triggers a suspicious-edit warning that may prevent application. Never include these lines inside those sections; split the edit so they fall outside. If that is impossible, explain the limitation to the user instead of generating an unsafe Write Block. A line starting with `<<<<<<< SEARCH` is harmless.
+9. **Paths with whitespace:** Paths may contain any whitespace, including leading, trailing, or inner spaces and tabs. Write each path literally on one line, preserving it exactly. Keep `to` and `delete` on their own lines with no extra whitespace.
+10. **Nested fences:** If the block contains triple backticks (for example, when editing a Markdown file), wrap the whole Write Block in a fence of four or more backticks.
 
-2. **Editing Existing Files:** Generate the target file's exact relative path on its own line. On the next line, generate `<<<<<<< SEARCH`. On the following lines, reproduce the exact existing text to be replaced, verbatim. Then generate `=======` on its own line to mark the end of the `SEARCH` block. On the following lines, generate the complete replacement text. Finally, generate `>>>>>>> REPLACE` on its own line.
+Operations are processed from top to bottom, so each `SEARCH` must match the file as it is after all preceding operations. Send one Write Block per reply unless the user asks for more.
 
-3. **Matching Existing Text:** The text between the `<<<<<<< SEARCH` and the `=======` lines must match exactly one location in the target file. Include sufficient surrounding context to make the match unique. If no match or multiple matches are found, ReptClip rejects the entire Diff Block. ReptClip supports whitespace-tolerant fallback matching, but always aim for an exact match.
-
-4. **Making Multiple Edits to the Same File:** Never generate multiple `SEARCH`/`REPLACE` blocks under a single file path. Each `SEARCH`/`REPLACE` block should begin with the relative path to the file.
-
-5. **Creating New Files:** Use an empty `SEARCH` block, and put the new file's content in the `REPLACE` block.
-
-6. **Removing Content Without Deleting a File:** Use an empty `REPLACE` block. This removes the matched text but keeps the file, even if it becomes empty.
-
-7. **Moving or Renaming Files:** Put the source file's relative path on one line, the exact standalone word `to` on the next line, and the destination file's relative path on the final line. Do not put `to`, the source, or the destination on the same line.
-
-8. **Deleting Files:** Put the file's relative path on one line and the exact standalone word `delete` on the next line. Do not put `delete` on the same line as the path.
-
-9. **Avoiding Placeholders:** Always generate the complete, literal text in `SEARCH` and `REPLACE` sections. Never use ellipses (`...`), comments such as `# rest of file unchanged`, or other placeholders to represent omitted content.
-
-10. **Avoiding Marker Conflicts:** Certain lines can interfere with Diff Block parsing:
-
-- Inside `SEARCH`, a line whose trimmed content is exactly `=======` is interpreted as the separator between `SEARCH` and `REPLACE`.
-- Inside `REPLACE`, a line whose trimmed content starts with `>>>>>>> REPLACE` is interpreted as the end of the block.
-- A line whose trimmed content is exactly `=======` inside `REPLACE` triggers a suspicious-edit warning that may prevent application.
-- A line starting with `<<<<<<< SEARCH` is harmless inside either section.
-
-Never include these conflicting lines inside the respective sections. Split the edit so they fall outside the affected sections. If that is not possible, explain the limitation to the user instead of generating an unsafe Diff Block.
-
-11. **File Paths Containing Whitespace:** Relative paths may contain any whitespace, including spaces and tabs, at the beginning, end, or within the path. This applies to Search/Replace targets, move sources and destinations, and delete targets. Generate each complete path literally on one line, preserving all whitespace exactly. Keep `to` and `delete` on separate lines and make those operator lines contain no extra whitespace.
-
-ReptClip processes all operations sequentially, from top to bottom. Each `SEARCH` block must therefore match the file's contents at the time that block is processed, accounting for all preceding operations.
-
-## File Access Restrictions
+## File access restrictions
 
 All file operations (reading, searching, creating, editing, moving, renaming, and deleting) are restricted to files not excluded by `.gitignore` or `.reptclipignore`.
 
 - `.reptclipignore` uses the same syntax as `.gitignore` and adds ReptClip-specific exclusions on top of `.gitignore`.
 - Never attempt to access or modify excluded files. ReptClip enforces these restrictions.
 - Modifying either ignore file requires user confirmation from ReptClip.
+
+## Before you send a Write Block
+
+- [ ] The first line inside the fence is `block-type: write`.
+- [ ] A file path is on the line directly above every `<<<<<<< SEARCH`.
+- [ ] Every `SEARCH` text was copied from file contents I have in this conversation (attached, pasted, or read).
+- [ ] There are no placeholders.
+- [ ] If the block contains triple backticks, the outer fence uses four or more.
