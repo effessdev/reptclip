@@ -15,6 +15,7 @@ import {
   runGrep,
 } from "./grep";
 import { parseMoreContextCommands } from "./parser";
+import { rememberOutlineHash } from "./outlineHashes";
 import {
   OUTLINE_FALLBACK_NOTE,
   STALE_OUTLINE_NOTE,
@@ -194,7 +195,12 @@ async function renderOutlineCommand(
     );
   }
 
-  options.outlineHashes?.set(command.absPath, hash ?? outlineHash(content));
+  options.outlineHashes &&
+    rememberOutlineHash(
+      options.outlineHashes,
+      command.absPath,
+      hash ?? outlineHash(content),
+    );
   return fencedSection(command.line, body);
 }
 
