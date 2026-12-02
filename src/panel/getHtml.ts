@@ -44,10 +44,6 @@ export function getHtml(
         <input type="checkbox" id="files" />
         <span>Files</span>
       </label>
-      <label class="checkbox">
-        <input type="checkbox" id="promptTail" />
-        <span>Prompt section</span>
-      </label>
     </section>
 
     <div id="pattern-pair" class="pattern-pair">
@@ -80,28 +76,12 @@ export function getHtml(
       </section>
     </div>
 
-    <section class="section">
-      <label for="output" class="hideable-label">Output file</label>
-      <input type="text" id="output" spellcheck="false" placeholder="out.md" />
-    </section>
-
-    <section class="section checkboxes">
-      <label class="hideable-label">Other settings</label>
-      <label class="checkbox">
-        <input type="checkbox" id="clipboard" />
-        <span>Copy to clipboard</span>
-      </label>
-      <label class="checkbox">
-        <input type="checkbox" id="labels" />
-        <span>Show labels</span>
-      </label>
-    </section>
   </div>
 
   <div class="actions">
-    <button id="runBtn" type="button">Context</button>
-    <button id="executeBtn" type="button" title='Run a "block-type: read" (cat/grep) or "block-type: write" (Search/Replace) block from the clipboard'>Execute</button>
-    <span id="status" class="status" aria-live="polite">Click "Context" or press Enter inside an input to copy</span>
+    <button id="runBtn" type="button">Initial Context</button>
+    <button id="executeBtn" type="button" title='Run a "block-type: read" (cat/outline/grep/read-lines) or "block-type: write" (Search/Replace) block from the clipboard'>Execute Block</button>
+    <span id="status" class="status" aria-live="polite">Click "Initial Context" to copy it to your clipboard. Paste it into any chatbot, type your prompt, and hit Send.</span>
     <span class="undo-redo-group">
       <button id="undoBtn" type="button" title="Undo the last applied diff" aria-label="Undo" disabled>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

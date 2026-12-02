@@ -9,6 +9,7 @@ export type EmbeddingGuard = ReturnType<typeof createEmbeddingGuard>;
 
 export type MoreContextCommand =
   | { kind: "cat"; relPath: string; line: string }
+  | { kind: "outline"; relPath: string; line: string }
   | { kind: "grep"; request: GrepRequest; line: string }
   | {
       kind: "readLines";
@@ -17,6 +18,40 @@ export type MoreContextCommand =
       endLine?: number;
       line: string;
     };
+
+/**
+ * One entry of a file's symbol map. `name` is qualified when the symbol is
+ * nested (`GrepBatch.run`), `line` is 1-based and points at the declaration.
+ */
+export interface OutlineSymbol {
+  /** Short kind label, e.g. "function", "class", "method" (lowercase). */
+  kind: string;
+  name: string;
+  line: number;
+}
+
+/**
+ * What a provider returns for one file. `hash` identifies the text the symbols
+ * were taken from: the panel asks a language server about the editor's buffer,
+ * which can hold unsaved edits, so the map may describe something other than
+ * the bytes on disk. Leaving `hash` out means "the symbols describe the file as
+ * read from disk", which is what a caller reading the same bytes can promise.
+ */
+export interface OutlineResult {
+  symbols: OutlineSymbol[];
+  hash?: string;
+}
+
+/**
+ * Turns one absolute file path into its symbol list, or `undefined` when the
+ * file has no map to offer (no language server, unsupported language, empty
+ * document). The panel supplies an LSP-backed implementation; core stays
+ * `vscode`-free. The provider bounds its own latency — core waits for whatever
+ * the promise does.
+ */
+export type OutlineProvider = (
+  absPath: string,
+) => Promise<OutlineResult | undefined>;
 
 /** The grep flags we support, mapped 1:1 onto grepts' SearchOptions. */
 export interface GrepRequest {
@@ -39,6 +74,7 @@ export interface GrepRequest {
 
 export type ValidatedCommand =
   | { kind: "cat"; relPath: string; absPath: string; line: string }
+  | { kind: "outline"; relPath: string; absPath: string; line: string }
   | { kind: "grep"; request: GrepRequest; absPaths: string[]; line: string }
   | {
       kind: "readLines";
@@ -50,7 +86,7 @@ export type ValidatedCommand =
     };
 
 export interface MoreContextResult extends GenerateResult {
-  /** Number of commands executed (cat + grep + read-lines), for status reporting. */
+  /** Number of commands executed (cat + outline + grep + read-lines), for status reporting. */
   commandCount: number;
   /** Number of grep searches executed, for status reporting. */
   searchCount: number;
@@ -63,6 +99,19 @@ export interface MoreContextOptions {
   grepTimeoutMs?: number;
   /** Target combined file size per grep batch, in bytes. */
   grepBatchBytes?: number;
+  /**
+   * Symbol source for `outline`. Omitting it is not an error: every `outline`
+   * falls back to the file's full text, which is what the panel shows for a
+   * language with no server running.
+   */
+  outlineProvider?: OutlineProvider;
+  /**
+   * Hashes of the outlines already handed out, keyed by absolute path. When
+   * `read-lines` later reads a file whose content no longer matches, its
+   * section carries a note that the line numbers may be stale. Callers that
+   * keep the map across Execute clicks get the warning; a per-call map cannot.
+   */
+  outlineHashes?: Map<string, string>;
   /**
    * Let `.reptclipignore` reclaim git-ignored files for this run. Reads only:
    * the apply path never passes it.

@@ -12,13 +12,9 @@
     patternPair: document.getElementById("pattern-pair"),
     attachSection: document.getElementById("attach-section"),
     excludeSection: document.getElementById("exclude-section"),
-    clipboard: document.getElementById("clipboard"),
-    labels: document.getElementById("labels"),
     structure: document.getElementById("structure"),
     diffFormat: document.getElementById("diffFormat"),
     files: document.getElementById("files"),
-    promptTail: document.getElementById("promptTail"),
-    output: document.getElementById("output"),
     runBtn: document.getElementById("runBtn"),
     executeBtn: document.getElementById("executeBtn"),
     undoBtn: document.getElementById("undoBtn"),
@@ -32,6 +28,9 @@
 
   // The attach/exclude boxes drive autocomplete; the output box does not.
   const patternFields = [els.attach, els.exclude];
+
+  // Set from the "init" message; reptclip.showExcludeField defaults to false.
+  let showExcludeField = false;
 
   // --- Token highlighting -------------------------------------------------
   // Textareas can't color individual tokens, so a read-only "backdrop" div
@@ -151,12 +150,9 @@
     return {
       attach: els.attach.value,
       exclude: els.exclude.value,
-      clipboard: els.clipboard.checked,
       projectStructure: els.structure.checked,
       diffFormat: els.diffFormat.checked,
       files: els.files.checked,
-      promptTail: els.promptTail.checked,
-      outputFile: els.output.value,
     };
   }
 
@@ -259,7 +255,8 @@
     const shouldShow = els.files.checked;
     els.patternPair.hidden = !shouldShow;
     els.attachSection.hidden = !shouldShow;
-    els.excludeSection.hidden = !shouldShow;
+    els.excludeSection.hidden = !shouldShow || !showExcludeField;
+    document.body.classList.toggle("hide-exclude-field", !showExcludeField);
   }
 
   function clamp(value, min, max) {
@@ -273,7 +270,7 @@
 
   // The host reads the clipboard (the webview sandbox has no clipboard
   // access), reads its block-type header, and runs it through the matching
-  // pipeline (cat/grep/read-lines, or Search/Replace diffs).
+  // pipeline (cat/outline/grep/read-lines, or Search/Replace diffs).
   function execute() {
     setStatus("Working…");
     vscode.postMessage({ type: "execute", state: currentState() });
@@ -535,19 +532,8 @@
 
   window.addEventListener("resize", syncPatternFieldHeights);
 
-  els.output.addEventListener("input", persistDebounced);
-  [
-    els.clipboard,
-    els.structure,
-    els.diffFormat,
-    els.files,
-    els.promptTail,
-  ].forEach((el) => {
+  [els.structure, els.diffFormat, els.files].forEach((el) => {
     el.addEventListener("change", persist);
-  });
-  els.labels.addEventListener("change", () => {
-    document.body.classList.toggle("hide-labels", !els.labels.checked);
-    vscode.postMessage({ type: "labelsChanged", labels: els.labels.checked });
   });
   els.files.addEventListener("change", () => {
     updateFileControlsVisibility();
@@ -575,15 +561,11 @@
       const s = message.state;
       els.attach.value = s.attach ?? "";
       els.exclude.value = s.exclude ?? "";
-      els.clipboard.checked = !!s.clipboard;
       els.structure.checked = !!s.projectStructure;
       els.diffFormat.checked = !!s.diffFormat;
       els.files.checked = s.files !== undefined ? !!s.files : true;
-      els.promptTail.checked = !!s.promptTail;
-      els.output.value = s.outputFile ?? "";
-      els.labels.checked =
-        message.labels !== undefined ? !!message.labels : true;
-      document.body.classList.toggle("hide-labels", !els.labels.checked);
+      document.body.classList.toggle("hide-labels", !message.showLabels);
+      showExcludeField = !!message.showExcludeField;
       updateFileControlsVisibility();
       syncPatternFieldHeights();
       els.warning.hidden = message.hasWorkspace;

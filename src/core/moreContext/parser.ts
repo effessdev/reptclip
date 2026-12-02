@@ -41,13 +41,13 @@ function parseCommand(line: string): MoreContextCommand {
     throw new Error("empty command");
   }
   const [command, ...args] = tokens;
-  if (command === "cat") {
+  if (command === "cat" || command === "outline") {
     if (args.length !== 1) {
       throw new Error(
-        "cat takes exactly one file path (quote paths containing spaces)",
+        `${command} takes exactly one file path (quote paths containing spaces)`,
       );
     }
-    return { kind: "cat", relPath: args[0], line };
+    return { kind: command, relPath: args[0], line };
   }
   if (command === "grep") {
     return { kind: "grep", request: parseGrepArgs(args), line };
@@ -56,7 +56,7 @@ function parseCommand(line: string): MoreContextCommand {
     return { kind: "readLines", ...parseReadLinesArgs(args), line };
   }
   throw new Error(
-    `unknown command "${command}"; expected cat, grep, or read-lines`,
+    `unknown command "${command}"; expected cat, outline, grep, or read-lines`,
   );
 }
 

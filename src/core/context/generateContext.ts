@@ -49,6 +49,7 @@ export async function generateContext(
   aiInstructions?: string,
   scanner: ScannerOptions = {},
   onProgress?: (text: string) => void,
+  includePromptSection: boolean = true,
 ): Promise<GenerateResult> {
   onProgress?.("Scanning project files…");
   const allFiles = await collectNonIgnoredFiles(rootDir, scanner);
@@ -88,7 +89,7 @@ export async function generateContext(
       includeStructure: state.projectStructure,
       includeDiffFormat: state.diffFormat,
       includeFiles: state.files,
-      includePromptTail: state.promptTail,
+      includePromptTail: includePromptSection,
       aiInstructions,
       lineCounts,
       computeLineCounts,

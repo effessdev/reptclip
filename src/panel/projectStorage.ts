@@ -6,7 +6,6 @@ import { UiState, defaultUiState } from "../core/types";
 
 const STORAGE_KEY = "reptclip.projectStates";
 const LAST_APPLIED_KEY = "reptclip.lastAppliedDiffs";
-const LABELS_KEY = "reptclip.labelsEnabled";
 
 type ProjectStateMap = Record<string, UiState>;
 type FingerprintMap = Record<string, string>;
@@ -24,7 +23,16 @@ export function loadProjectState(
   const all = context.globalState.get<ProjectStateMap>(STORAGE_KEY, {});
   const existing = all[normalize(rootDir)];
   const defaults = getConfiguredDefaultUiState();
-  return existing ? { ...defaults, ...existing } : defaults;
+  if (!existing) {
+    return defaults;
+  }
+  return {
+    attach: existing.attach ?? defaults.attach,
+    exclude: existing.exclude ?? defaults.exclude,
+    projectStructure: existing.projectStructure ?? defaults.projectStructure,
+    diffFormat: existing.diffFormat ?? defaults.diffFormat,
+    files: existing.files ?? defaults.files,
+  };
 }
 
 /**
@@ -52,15 +60,12 @@ export function getConfiguredDefaultUiState(): UiState {
     ...defaults,
     attach: config.get<string>("defaultAttach", defaults.attach),
     exclude: config.get<string>("defaultExclude", defaults.exclude),
-    clipboard: config.get<boolean>("defaultClipboard", defaults.clipboard),
     projectStructure: config.get<boolean>(
       "defaultProjectStructure",
       defaults.projectStructure,
     ),
     diffFormat: config.get<boolean>("defaultDiffFormat", defaults.diffFormat),
     files: config.get<boolean>("defaultFiles", defaults.files),
-    promptTail: config.get<boolean>("defaultPromptTail", defaults.promptTail),
-    outputFile: config.get<string>("defaultOutputFile", defaults.outputFile),
   };
 }
 
@@ -101,20 +106,4 @@ export async function saveLastAppliedFingerprint(
   const all = context.globalState.get<FingerprintMap>(LAST_APPLIED_KEY, {});
   all[normalize(rootDir)] = fingerprint;
   await context.globalState.update(LAST_APPLIED_KEY, all);
-}
-
-/**
- * Whether checkbox/field labels are shown in the panel UI. This is a global
- * (not per-project) preference: it applies to every project the same way,
- * unlike the rest of UiState.
- */
-export function loadLabelsEnabled(context: vscode.ExtensionContext): boolean {
-  return context.globalState.get<boolean>(LABELS_KEY, true);
-}
-
-export async function saveLabelsEnabled(
-  context: vscode.ExtensionContext,
-  labels: boolean,
-): Promise<void> {
-  await context.globalState.update(LABELS_KEY, labels);
 }
