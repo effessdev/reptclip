@@ -17,11 +17,15 @@ import { createRequire } from "node:module";
 import * as path from "node:path";
 
 /**
- * Tests the suite is expected to run. main runs 297 (302 with the outline
- * branch); the floor sits ~2% below so a lost test file is caught without
- * pinning the exact count. Raise it when the suite grows.
+ * Tests the suite is expected to run, and the number of files it expects to
+ * find. main runs 297 tests in 30 files. A total floor alone cannot see a lost
+ * small file: half the files hold seven tests or fewer, and the slack that
+ * keeps normal growth green also hides their absence. The file count closes
+ * that hole; it does not change as tests are added to existing files.
+ * Deliberate removals have to lower these constants in review.
  */
 const MIN_TESTS = 290;
+const MIN_TEST_FILES = 30;
 
 /**
  * A few tests are platform-gated (NTFS alternate data streams skip on Linux,
@@ -64,7 +68,16 @@ function findTests(dir, found = []) {
 }
 
 let offenders = 0;
-for (const file of findTests(process.cwd())) {
+const testFiles = findTests(process.cwd());
+if (testFiles.length < MIN_TEST_FILES) {
+  console.error(
+    `only ${testFiles.length} test files found, the suite expects at least ` +
+      `${MIN_TEST_FILES}. A lost file takes its tests with it; restore it or ` +
+      "lower MIN_TEST_FILES in this file.",
+  );
+  process.exit(1);
+}
+for (const file of testFiles) {
   const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
   lines.forEach((line, index) => {
     if (FORBIDDEN_IN_TESTS.test(line)) {
