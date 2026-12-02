@@ -31,6 +31,7 @@ export function getHtml(
     <div id="warning" class="warning" hidden>Open a folder to use ReptClip.</div>
 
     <section class="section checkboxes">
+      <label class="hideable-label">Sections to include in the context</label>
       <label class="checkbox">
         <input type="checkbox" id="structure" />
         <span>Project structure</span>
@@ -46,10 +47,6 @@ export function getHtml(
       <label class="checkbox">
         <input type="checkbox" id="promptTail" />
         <span>Prompt section</span>
-      </label>
-      <label class="checkbox">
-        <input type="checkbox" id="labels" />
-        <span>Show labels</span>
       </label>
     </section>
 

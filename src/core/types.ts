@@ -42,7 +42,7 @@ export type HostToWebviewMessage =
       hasWorkspace: boolean;
       canUndo: boolean;
       canRedo: boolean;
-      labels: boolean;
+      showLabels: boolean;
       showExcludeField: boolean;
     }
   | {
@@ -88,7 +88,6 @@ export type HostToWebviewMessage =
 /** Messages sent from the webview to the extension host. */
 export type WebviewToHostMessage =
   | { type: "stateChanged"; state: UiState }
-  | { type: "labelsChanged"; labels: boolean }
   | { type: "run"; state: UiState }
   | { type: "execute"; state: UiState }
   | { type: "undo" }
