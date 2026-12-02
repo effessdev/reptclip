@@ -8,15 +8,6 @@ import { resolve } from "node:path";
 
 const source = readFileSync(resolve(__dirname, "getHtml.ts"), "utf8");
 
-test("output file field uses the same stacked-label layout as the other form fields", () => {
-  assert.match(
-    source,
-    /<label\s+for="output"\s+class="hideable-label">\s*Output file\s*<\/label>/s,
-  );
-  assert.match(source, /<input\s+type="text"\s+id="output"/);
-  assert.doesNotMatch(source, /<label[^>]*class="output-file"/);
-});
-
 test("provider reports status in the webview instead of VS Code notifications", () => {
   const provider = readFileSync(
     resolve(__dirname, "ReptClipViewProvider/index.ts"),
@@ -31,7 +22,7 @@ test("provider reports status in the webview instead of VS Code notifications", 
 test("status starts with the copy instructions", () => {
   assert.match(
     source,
-    /<span id="status"[^>]*>Click "Context" or press Enter inside an input to copy<\/span>/,
+    /<span id="status"[^>]*>Click "Initial Context" to copy it to your clipboard. Paste it into any chatbot, type your prompt, and hit Send.<\/span>/,
   );
 });
 

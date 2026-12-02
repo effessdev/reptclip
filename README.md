@@ -29,17 +29,17 @@ By default, the context consists of the following sections in this order, all in
 1. **Project structure**: A list of the relative paths to all un-ignored files along with a raw line count.
 2. **AI instructions**: For the chatbot.
 3. **Files**: The files you attached.
-4. **Prompt**: An empty `# Prompt\n\n` section to put your prompt.
+4. **Prompt**: An empty `# Prompt\n\n` section to put your prompt. Enabled by default; turn it off with the `reptclip.includePromptSection` setting.
 
 Use "Files to attach" text box to attach files to the context. You can use relative paths or glob patterns (e.g., `**/*.py` to add all Python files). You will get **live suggestion dropdowns** and **syntax highlighting** as you type. Press "Enter" or click the "Context" button to copy the context **straight to your clipboard**. [See example context](#example-context)
 
-You can toggle any section using these checkboxes:
+You can toggle the **Project structure**, **AI instructions**, and **Files** sections using these checkboxes:
 
 <img width="494" alt="image" src="https://github.com/user-attachments/assets/68c46ca1-32b1-4d18-b642-e6521896a292" />
 
 ### Step 2: Paste the context into your chatbot, type the prompt, and hit Send
 
-The chatbot will give you a single code block. Its first line identifies what ReptClip should do: `block-type: read` for requests to read or search the project, or `block-type: write` for Search/Replace changes. The body contains the commands or changes for that operation. A `read` block is handled by the cat/grep/read-lines pipeline; a `write` block is handled by the Search/Replace pipeline. The write pipeline covers line removals, additions, edits, updates, file moves or renames, file creation, and file deletion.
+The chatbot will give you a single code block. Its first line identifies what ReptClip should do: `block-type: read` for requests to read or search the project, or `block-type: write` for Search/Replace changes. The body contains the commands or changes for that operation. A `read` block is handled by the cat/outline/grep/read-lines pipeline; a `write` block is handled by the Search/Replace pipeline. The write pipeline covers line removals, additions, edits, updates, file moves or renames, file creation, and file deletion.
 
 ### Step 3: Execute the response
 
@@ -57,12 +57,12 @@ Every box, checkbox, and output path is remembered per project, so returning to 
 
 ### Context customization
 
-The generated context has the following sections, each can be toggled ON or OFF with its own checkbox:
+The generated context has the following sections. The first three can be toggled ON or OFF with their own checkboxes in the panel:
 
 - **Project structure:** lists the relative paths to all files in the project that have not been ignored using `.gitignore`, with their line count.
 - **AI instructions:** contains the instructions regarding how to generate the output.
 - **Files:** the files you attached (specified in "Files to attach" text box).
-- **Prompt section:** an empty `# Prompt\n\n` section to type in your prompt.
+- **Prompt section:** an empty `# Prompt\n\n` section to type in your prompt. It has no checkbox; toggle it with the `reptclip.includePromptSection` setting.
 
 <a id="example-context"></a>
 
@@ -136,9 +136,9 @@ Next to the status message, **Undo** and **Redo** buttons step backward and forw
 
 ### Letting the chatbot read more context
 
-If the chatbot needs to see more of the project mid-conversation, whether that's reading a few more files in full, peeking at specific line ranges, or searching for something, it writes a `block-type: read` block as part of its reply, following the rules baked into the "AI instructions" section.
+If the chatbot needs to see more of the project mid-conversation, whether that's reading a few more files in full, asking for a file's outline before reading parts of it, peeking at specific line ranges, or searching for something, it writes a `block-type: read` block as part of its reply, following the rules baked into the "AI instructions" section.
 
-Copy the entire block, including its header, and click **Execute**. ReptClip validates the block up front (so a bad path or unsupported option is reported before anything runs), then routes its body through the cat/grep/read-lines pipeline. The result is put back on the clipboard and/or written to the "Output file", ready to paste back to the chatbot. While a search is running, the status area shows live progress as a percentage. Once finished, it reports how many files were read and how many searches matched, along with a rough token estimate.
+Copy the entire block, including its header, and click **Execute**. ReptClip validates the block up front (so a bad path or unsupported option is reported before anything runs), then routes its body through the cat/outline/grep/read-lines pipeline. The result is put back on the clipboard and/or written to the "Output file", ready to paste back to the chatbot. While a search is running, the status area shows live progress as a percentage. Once finished, it reports how many files were read and how many searches matched, along with a rough token estimate.
 
 ### Side-by-side text areas
 
@@ -217,6 +217,10 @@ Each file's fence is made one backtick longer than the longest backtick run alre
 ### Read blocks use the same guarded pipeline as context generation
 
 A `block-type: read` block uses the same `.gitignore` enforcement, size/binary guards, and Markdown builder as context generation, so there is no separate implementation for it to slip through. A `block-type: write` block is routed to the Search/Replace pipeline instead.
+
+### Outlines come from the editor's own language server
+
+`outline <path>` asks VS Code for the file's symbol list (the same one the Outline view and breadcrumbs use) and prints it as one line per symbol: kind, qualified name, declaration line. Nothing is re-implemented per language, so every language with a working language server — TypeScript, Pylance, rust-analyzer, clangd — is covered the moment that server answers. If there is no server, the server is still starting, or it does not answer within about a second, the command returns the file's full text instead and says so at the top of the section: a block never fails just because an outline is unavailable. If the file changed between the outline and a later `read-lines`, that section carries a note, above the code, saying the line numbers may have moved.
 
 ### Search patterns are sandboxed
 
@@ -366,7 +370,7 @@ Open VS Code's Settings (`Ctrl+,` / `Cmd+,`) and search for **"ReptClip"** to co
 | `reptclip.defaultProjectStructure` | `true`    | Whether the **Project structure** section is checked by default.                         |
 | `reptclip.defaultDiffFormat`       | `true`    | Whether the **AI instructions** section is checked by default.                           |
 | `reptclip.defaultFiles`            | `true`    | Whether the **Files** section is checked by default.                                     |
-| `reptclip.defaultPromptTail`       | `true`    | Whether the **Prompt** section is checked by default.                                    |
+| `reptclip.includePromptSection`    | `true`    | Include the empty **Prompt** section at the end of the generated context.                |
 | `reptclip.defaultOutputFile`       | `""`      | Default value for the **Output file** field.                                             |
 | `reptclip.showLineCounts`          | `true`    | Show each file's raw line count in the **Project structure** section.                    |
 | `reptclip.aiInstructions`          | `""`      | Markdown that replaces the built-in **AI instructions** section; empty uses the default. |

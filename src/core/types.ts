@@ -9,24 +9,18 @@ export interface UiState {
   /** Current file attachment patterns. */
   attach: string;
   exclude: string;
-  clipboard: boolean;
   projectStructure: boolean;
   diffFormat: boolean;
   files: boolean;
-  promptTail: boolean;
-  outputFile: string;
 }
 
 export function defaultUiState(): UiState {
   return {
     attach: "",
     exclude: "",
-    clipboard: true,
     projectStructure: true,
     diffFormat: true,
     files: true,
-    promptTail: true,
-    outputFile: "",
   };
 }
 
@@ -46,7 +40,8 @@ export type HostToWebviewMessage =
       hasWorkspace: boolean;
       canUndo: boolean;
       canRedo: boolean;
-      labels: boolean;
+      showLabels: boolean;
+      showExcludeField: boolean;
     }
   | {
       type: "runResult";
@@ -91,7 +86,6 @@ export type HostToWebviewMessage =
 /** Messages sent from the webview to the extension host. */
 export type WebviewToHostMessage =
   | { type: "stateChanged"; state: UiState }
-  | { type: "labelsChanged"; labels: boolean }
   | { type: "run"; state: UiState }
   | { type: "execute"; state: UiState }
   | { type: "undo" }

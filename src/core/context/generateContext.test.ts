@@ -67,7 +67,6 @@ test("generateContext lists every file, counts its lines and embeds the content"
       files: true,
       projectStructure: true,
       diffFormat: false,
-      promptTail: false,
     },
     true,
   );
@@ -105,7 +104,6 @@ test("generateContext does not depend on the order files are read in", async () 
     files: true,
     projectStructure: false,
     diffFormat: false,
-    promptTail: false,
   };
 
   const first = await generateContext(root, state, false);
