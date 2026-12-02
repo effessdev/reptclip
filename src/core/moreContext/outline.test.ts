@@ -564,3 +564,42 @@ test("a success clears the consecutive-timeout count", async () => {
     1,
   );
 });
+
+test("a slow but usable outline is not a timeout", async () => {
+  const root = await makeRoot("reptclip-outline-slow-usable-");
+  const commands: string[] = [];
+  for (let i = 0; i < 3; i += 1) {
+    await fs.writeFile(path.join(root, `f${i}.ts`), "export const x = 1;\n", "utf8");
+    commands.push(`outline f${i}.ts`);
+  }
+
+  // The provider call runs before the race timer starts, so a healthy server
+  // that spends longer than the cap synchronously still returns a map. Elapsed
+  // time must not count that as a timeout: with budget 1 one slow answer would
+  // otherwise hide the maps of every file after it.
+  let calls = 0;
+  const result = await moreContext(root, commands.join("\n"), {
+    outlineTimeoutMs: 5,
+    outlineTimeoutBudget: 1,
+    outlineProvider: () => {
+      calls += 1;
+      const until = Date.now() + 25;
+      while (Date.now() < until) {
+        // synchronous work, like a language server waking up
+      }
+      return Promise.resolve({
+        symbols: [{ kind: "variable", name: "x", line: 1 }],
+      });
+    },
+  });
+
+  assert.equal(calls, 3);
+  assert.equal(
+    (result.markdown.match(/No symbol outline is available/g) ?? []).length,
+    0,
+  );
+  assert.equal(
+    (result.markdown.match(/^variable x :1$/gm) ?? []).length,
+    3,
+  );
+});

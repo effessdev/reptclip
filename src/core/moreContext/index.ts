@@ -213,9 +213,13 @@ async function renderOutlineCommand(
     }
     // A caller-side timeout can be slower than the provider's own cap (the
     // panel answers `undefined` at its limit), so elapsed time is the signal
-    // that the server, not the file, is the problem.
+    // that the server, not the file, is the problem. A rendered map is a
+    // success regardless of elapsed time: the provider call runs before the
+    // race starts, so synchronous work would otherwise punish a healthy server.
     const slow = Date.now() - started >= timeoutMs;
-    if (timedOut || slow) {
+    if (body) {
+      breaker.timeouts = 0;
+    } else if (timedOut || slow) {
       breaker.timeouts += 1;
       if (breaker.timeouts >= (options.outlineTimeoutBudget ?? MAX_OUTLINE_TIMEOUTS)) {
         breaker.open = true;
