@@ -8,6 +8,7 @@ import { generateContext } from "../../core/context/generateContext";
 import { writeOutputFile } from "../../core/context/outputWriter";
 import { saveProjectState } from "../projectStorage";
 import { createOutlineProvider } from "./outline";
+import { pruneOutlineHashes } from "./outlineHashes";
 import type { UiState, WebviewToHostMessage } from "../../core/types";
 import type { Post } from "./history";
 
@@ -150,6 +151,10 @@ export async function runReadBlock(
         return choice === "Continue";
       },
     });
+
+    // A long session can outline hundreds of files; the map only needs the
+    // maps a reader might still ask about, so the oldest fingerprints go.
+    pruneOutlineHashes(outlineHashes);
 
     const copyToClipboardEnabled = config.get<boolean>("copyToClipboard", true);
     const outputFileSetting = config.get<string>("outputFile", "");
