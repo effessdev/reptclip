@@ -203,9 +203,8 @@ const writeBlock = (file: string, search: string, replace: string) =>
 /** One click on the Execute button. */
 const execute = () => handler!({ type: "execute", state });
 
-/** One click on Execute with the clipboard destination on, as a read block needs. */
-const executeRead = () =>
-  handler!({ type: "execute", state: { ...state, clipboard: true, outputFile: "" } });
+/** One click on Execute; the fake config mock always falls back to copyToClipboard's default (true) and outputFile's default (""), matching a read block's needs. */
+const executeRead = () => handler!({ type: "execute", state });
 
 function mount(rootDir: string): void {
   clipboardQueue.length = 0;
@@ -610,10 +609,11 @@ test("Context copies after confirmation", async () => {
   );
 
   mount(root);
+  configOverrides.set("outputFile", "out.md");
   modalAnswers.push("Copy anyway");
   await handler!({
     type: "run",
-    state: { ...runState(), outputFile: "out.md" },
+    state: runState(),
   });
 
   assert.equal(clipboardWrites.length, 1, JSON.stringify(clipboardWrites));
@@ -650,10 +650,11 @@ test("cancelling a read block leaves the output file unwritten", async () => {
   );
 
   mount(root);
+  configOverrides.set("outputFile", "out.md");
   clipboardQueue.push("block-type: read\ncat a.txt\n");
   await handler!({
     type: "execute",
-    state: { ...readState(), outputFile: "out.md" },
+    state: readState(),
   });
 
   assert.equal(clipboardWrites.length, 0);
@@ -675,11 +676,12 @@ test("confirming a read block writes the output file too", async () => {
   );
 
   mount(root);
+  configOverrides.set("outputFile", "out.md");
   modalAnswers.push("Copy anyway");
   clipboardQueue.push("block-type: read\ncat a.txt\n");
   await handler!({
     type: "execute",
-    state: { ...readState(), outputFile: "out.md" },
+    state: readState(),
   });
 
   assert.match(await fs.readFile(path.join(root, "out.md"), "utf8"), /AKIA/);
@@ -694,9 +696,10 @@ test("cancelling Context leaves the output file unwritten", async () => {
   );
 
   mount(root);
+  configOverrides.set("outputFile", "out.md");
   await handler!({
     type: "run",
-    state: { ...runState(), outputFile: "out.md" },
+    state: runState(),
   });
 
   assert.equal(clipboardWrites.length, 0);
@@ -715,9 +718,7 @@ test("an outline block copies the symbol map instead of the file", async () => {
   await fs.writeFile(file, "const x = 1;\n".repeat(400), "utf8");
 
   mount(root);
-  outlineSymbols = [
-    { name: "x", kind: 12, range: { start: { line: 0 } } },
-  ];
+  outlineSymbols = [{ name: "x", kind: 12, range: { start: { line: 0 } } }];
   clipboardQueue.push("block-type: read\noutline a.ts\n");
 
   await executeRead();
@@ -729,7 +730,10 @@ test("an outline block copies the symbol map instead of the file", async () => {
     /## outline a\.ts\n\n```\nvariable x :1\n```/,
   );
   assert.doesNotMatch(clipboardWrites.at(-1) ?? "", /const x = 1;/);
-  assert.match(result.status, /^Context copied to clipboard\. 1 file\(s\) attached/);
+  assert.match(
+    result.status,
+    /^Context copied to clipboard\. 1 file\(s\) attached/,
+  );
 });
 
 test("an outline block without a language server copies the whole file", async () => {

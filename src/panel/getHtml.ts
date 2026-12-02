@@ -80,22 +80,6 @@ export function getHtml(
       </section>
     </div>
 
-    <section class="section">
-      <label for="output" class="hideable-label">Output file</label>
-      <input type="text" id="output" spellcheck="false" placeholder="out.md" />
-    </section>
-
-    <section class="section checkboxes">
-      <label class="hideable-label">Other settings</label>
-      <label class="checkbox">
-        <input type="checkbox" id="clipboard" />
-        <span>Copy to clipboard</span>
-      </label>
-      <label class="checkbox">
-        <input type="checkbox" id="labels" />
-        <span>Show labels</span>
-      </label>
-    </section>
   </div>
 
   <div class="actions">
