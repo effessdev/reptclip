@@ -133,7 +133,8 @@ body {
   font-weight: 600;
   font-size: 0.85em;
   opacity: 0.85;
-  margin-bottom: 4px;
+  margin: 0 0 4px 0;
+  padding: 0;
 }
 
 .pattern-column > label {
@@ -186,6 +187,50 @@ body.hide-exclude-field .pattern-column--attach {
 
   .pattern-divider {
     display: none;
+  }
+}
+
+/* Base layout for the checkboxes + attach/exclude row, applied at every
+   panel width including the sidebar: stacked in a column with the
+   pattern-pair (attach/exclude) on top and the checkboxes below it. */
+.top-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.top-row .section.checkboxes {
+  order: 2;
+  margin-bottom: 0;
+}
+
+.top-row #pattern-pair {
+  order: 1;
+  margin-bottom: 0;
+}
+
+/* Wide panels only: switch to a row, pattern-pair on the left and
+   checkboxes moved to the right. */
+@media (min-width: 701px) {
+  .top-row {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  /* Fixed width tuned so "AI instructions" and "Project structure" wrap
+     onto line 1 together and "Files" wraps down to line 2 on its own.
+     Checkboxes keep their default inline-flex flow (see `.checkboxes` /
+     `.checkboxes .checkbox` above) so they reflow left-to-right and wrap
+     like text instead of stacking one per line. */
+  .top-row .section.checkboxes {
+    flex: 0 0 200px;
+  }
+
+  .top-row #pattern-pair {
+    flex: 1 1 auto;
+    min-width: 0;
   }
 }
 
@@ -297,24 +342,33 @@ body.hide-exclude-field .pattern-column--attach {
 }
 
 /* Section 3: checkboxes flow like normal text instead of stacking as a
-   list, to save vertical space in a narrow bottom panel. */
+   list, to save vertical space in a narrow bottom panel. Spacing here is
+   fully explicit (not inherited line-height) so every checkbox label
+   lines up with the same margins/padding regardless of wrapping. */
 .checkboxes {
-  line-height: 1.9;
+  line-height: 1.5;
 }
 
 .checkboxes .checkbox {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin-right: 16px;
+  gap: 3px;
+  margin: 0 8px 2px 0;
+  padding: 0;
   font-weight: normal;
   white-space: nowrap;
   vertical-align: middle;
   user-select: none;
 }
 
+.checkboxes .checkbox span {
+  margin: 0;
+  padding: 0;
+}
+
 .checkboxes input[type="checkbox"] {
   margin: 0;
+  padding: 0;
 }
 
 .checkboxes input[type="checkbox"]:focus {

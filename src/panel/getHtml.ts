@@ -30,6 +30,7 @@ export function getHtml(
   <div class="content">
     <div id="warning" class="warning" hidden>Open a folder to use ReptClip.</div>
 
+    <div id="top-row" class="top-row">
     <section class="section checkboxes">
       <label class="hideable-label">Sections to include in the context</label>
       <label class="checkbox">
@@ -74,6 +75,7 @@ export function getHtml(
           ></textarea>
         </div>
       </section>
+    </div>
     </div>
 
   </div>
