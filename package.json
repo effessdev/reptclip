@@ -113,6 +113,11 @@
           "default": true,
           "markdownDescription": "Show each file's raw line count in parentheses next to it in the **Project structure** section, e.g. `main.py (120)`. Binary or unreadable files are listed without one."
         },
+        "reptclip.warnOnSecrets": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Ask before copying generated context or a `block-type: read` result when it contains something that looks like a secret (a private key, a cloud token, a password-like assignment). The prompt names the file and the kind of secret, never the value. Turn this off to copy without the prompt."
+        },
         "reptclip.aiInstructions": {
           "type": "string",
           "default": "",

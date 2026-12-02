@@ -269,6 +269,16 @@ This is enforced by the exact same guard that governs reading, so whatever is of
 
 This has no override: if a path is ignored, writing it is refused outright.
 
+### Text that looks like a secret asks before it is copied
+
+Context and `block-type: read` results are built from your project, and the clipboard is how they reach a chat. Before that copy, ReptClip scans the text it is about to send for common credential shapes: private-key blocks, AWS/GitHub/Slack/Stripe/Google/OpenAI-style tokens, JWTs and bearer tokens, connection URLs with a password, and `KEY=…` / `password: "…"` assignments whose value looks real.
+
+If something matches, a dialog names the file and the kind of secret (never the value) and asks before copying. **Cancel** leaves the clipboard and the output file untouched. Placeholders such as `your-key`, `${TOKEN}` and `changeme` are ignored, and `reptclip.warnOnSecrets` turns the prompt off entirely.
+
+The scan does not trust the fences to decide whether to look: every line is checked except a real section heading and the fence lines themselves, so an unbalanced fence in a custom AI instructions example cannot hide the file bodies after it. A `## comment` line inside a file body is content, not a heading, and is checked like any other line. Fences only decide which section a match is reported under; if that state is wrong, the match is still reported, under the previous section.
+
+The scan is a heuristic, not a guarantee: it knows the shapes listed above, and a credential in an unusual format can still pass. It also errs toward silence: an unquoted YAML value (`password: abcd1234efgh5678`) and a bearer token without a digit are not flagged, and only values with a digit are treated as secrets.
+
 ### .git is always refused
 
 At any depth, regardless of `.gitignore` content, `.git` is always refused. Git executes content from there (hooks, aliases, `core.fsmonitor`), so a diff must never be able to write to it.
@@ -371,6 +381,7 @@ Open VS Code's Settings (`Ctrl+,` / `Cmd+,`) and search for **"ReptClip"** to co
 | `reptclip.includePromptSection`    | `true`    | Include the empty **Prompt** section at the end of the generated context.                |
 | `reptclip.defaultOutputFile`       | `""`      | Default value for the **Output file** field.                                             |
 | `reptclip.showLineCounts`          | `true`    | Show each file's raw line count in the **Project structure** section.                    |
+| `reptclip.warnOnSecrets`           | `true`    | Ask before copying text that looks like it contains a credential.                         |
 | `reptclip.aiInstructions`          | `""`      | Markdown that replaces the built-in **AI instructions** section; empty uses the default. |
 | `reptclip.searchBatchSize`         | `4194304` | Target combined file size in bytes for each `grep` search batch.                         |
 | `reptclip.searchTimeout`           | `15000`   | Overall wall-clock timeout in milliseconds for one `grep` search.                        |
