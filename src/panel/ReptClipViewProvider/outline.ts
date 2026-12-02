@@ -92,6 +92,7 @@ export function createOutlineProvider(
   return async (absPath) => {
     const uri = vscode.Uri.file(absPath);
     let document: vscode.TextDocument | undefined;
+    let versionBefore: number | undefined;
     let found:
       | (vscode.DocumentSymbol | vscode.SymbolInformation)[]
       | undefined;
@@ -101,6 +102,7 @@ export function createOutlineProvider(
         // extension; calling the command on a never-opened file races the
         // server's start-up and usually answers with nothing.
         document = await vscode.workspace.openTextDocument(uri);
+        versionBefore = document.version;
         return vscode.commands.executeCommand<
           (vscode.DocumentSymbol | vscode.SymbolInformation)[]
         >("vscode.executeDocumentSymbolProvider", uri);
@@ -111,23 +113,29 @@ export function createOutlineProvider(
     if (!found || found.length === 0 || !document) {
       return undefined;
     }
+    // The symbols describe the document as it was when the request left. If
+    // the buffer changed while the server was answering, the answer is already
+    // obsolete; hashing the newer text would pair old line numbers with a new
+    // fingerprint and the stale note would never fire. Fall back instead.
+    if (versionBefore === undefined || document.version !== versionBefore) {
+      return undefined;
+    }
     const symbols: OutlineSymbol[] = [];
     let hash: string;
     try {
-      // Flat results name their container but not its kind; collect the kinds
-      // first so locals can be told apart from class members.
-      const flatKinds = new Map<string, string>();
+      // Flat symbols name their container instead of nesting under it, so the
+      // container's kind has to come from the roots themselves.
+      const containerKinds = new Map<string, string>();
       for (const symbol of found) {
         if (
           symbol &&
           typeof symbol === "object" &&
-          "location" in symbol &&
           typeof symbol.name === "string"
         ) {
-          flatKinds.set(symbol.name.trim(), kindLabel(symbol.kind));
+          containerKinds.set(symbol.name.trim(), kindLabel(symbol.kind));
         }
       }
-      collect(found, "", symbols, 0, "", flatKinds);
+      collect(found, "", symbols, 0, "", containerKinds);
       // The map describes this text, not necessarily the bytes on disk: the
       // document may hold unsaved edits. The core compares this hash against
       // what `read-lines` later reads, so an unsaved buffer makes the map
@@ -141,10 +149,16 @@ export function createOutlineProvider(
 }
 
 /**
- * The command returns a hierarchy (`DocumentSymbol`) from servers that support
- * it and a flat list (`SymbolInformation`) from those that do not; both are
- * documented shapes, so both are normalised into one qualified list. Children
- * of a function or method are dropped: they are locals, not map entries.
+ * The editor does not hand back either documented shape cleanly:
+ * `executeDocumentSymbolProvider` returns `MergedInfo`, an object that carries
+ * `location` *and* `range`/`children` at the same time (see
+ * `extHostApiCommands.ts`, unchanged since 2018). So nothing here branches on a
+ * mode: a symbol is placed by the fields it actually has, and the union it was
+ * typed as is irrelevant.
+ *
+ * Children of a function or method are dropped: they are locals, not map
+ * entries. A flat symbol names its container instead of nesting under it, so
+ * the container's kind comes from the flattened roots.
  */
 function collect(
   symbols: (vscode.DocumentSymbol | vscode.SymbolInformation)[],
@@ -152,7 +166,7 @@ function collect(
   out: OutlineSymbol[],
   depth: number,
   parentKind: string,
-  flatKinds: Map<string, string>,
+  containerKinds: Map<string, string>,
 ): void {
   if (depth >= MAX_OUTLINE_DEPTH) {
     return;
@@ -166,36 +180,39 @@ function collect(
       continue;
     }
     const kind = kindLabel(symbol.kind);
-    if ("location" in symbol) {
-      // Flat results carry only the container's name, so its kind comes from
-      // the flattened list itself. A known non-member container means a local;
-      // an unknown one is kept, since a server may name a parent it did not
-      // list.
-      const container = symbol.containerName;
-      const containerKind = container ? flatKinds.get(container) : undefined;
-      if (containerKind !== undefined && !MEMBER_CONTAINER_KINDS.has(containerKind)) {
-        continue;
-      }
-      out.push({
-        kind,
-        name: container ? `${container}.${name}` : name,
-        // A malformed provider may omit the range; the first line is a
-        // harmless answer and keeps the entry visible.
-        line: (symbol.location?.range?.start?.line ?? 0) + 1,
-      });
+    // `MergedInfo` has the fields of both interfaces at once; the union the
+    // parameter is typed as does not describe it.
+    const merged = symbol as vscode.DocumentSymbol &
+      Partial<vscode.SymbolInformation>;
+    const container =
+      typeof merged.containerName === "string" ? merged.containerName.trim() : "";
+    const containerKind = container ? containerKinds.get(container) : undefined;
+    // A known non-member container owns locals: `runGrep.startTime`,
+    // `formatted.result`, a callback inside a call.
+    if (containerKind !== undefined && !MEMBER_CONTAINER_KINDS.has(containerKind)) {
       continue;
     }
     if (parentKind !== "" && !MEMBER_CONTAINER_KINDS.has(parentKind)) {
       continue;
     }
-    const qualified = parent ? `${parent}.${name}` : name;
+
+    const qualified = parent
+      ? `${parent}.${name}`
+      : container
+        ? `${container}.${name}`
+        : name;
+    const range = merged.range ?? merged.location?.range;
     out.push({
       kind,
       name: qualified,
-      line: (symbol.range?.start?.line ?? 0) + 1,
+      // A malformed provider may omit both ranges; the first line is a
+      // harmless answer and keeps the entry visible.
+      line: (range?.start?.line ?? 0) + 1,
     });
-    if (symbol.children && symbol.children.length > 0) {
-      collect(symbol.children, qualified, out, depth + 1, kind, flatKinds);
+
+    const children = Array.isArray(merged.children) ? merged.children : [];
+    if (children.length > 0) {
+      collect(children, qualified, out, depth + 1, kind, containerKinds);
     }
   }
 }

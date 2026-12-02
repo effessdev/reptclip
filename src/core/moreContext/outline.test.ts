@@ -247,6 +247,43 @@ test("an outline records a hash only when it rendered a map", async () => {
   assert.equal(hashes.size, 1);
 });
 
+test("a failed batch leaves no outline hash behind", async () => {
+  const root = await makeRoot("reptclip-outline-failed-batch-");
+  await fs.writeFile(path.join(root, "a.ts"), "one\ntwo\n", "utf8");
+  const hashes = new Map<string, string>();
+
+  // The outline renders first, then the grep hits its deadline and the whole
+  // block fails: the map never reached the reader, so its fingerprint must not
+  // survive to silence a later stale note.
+  await assert.rejects(() =>
+    moreContext(root, "outline a.ts\ngrep needle .", {
+      grepTimeoutMs: 0,
+      outlineHashes: hashes,
+      outlineProvider: async () => ({
+        symbols: [{ kind: "function", name: "two", line: 2 }],
+      }),
+    }),
+  );
+
+  assert.equal(hashes.size, 0);
+});
+
+test("an outline and a read-lines in one batch share the staged map", async () => {
+  const root = await makeRoot("reptclip-outline-staged-");
+  await fs.writeFile(path.join(root, "a.ts"), "one\ntwo\n", "utf8");
+  const hashes = new Map<string, string>();
+
+  const result = await moreContext(root, "outline a.ts\nread-lines a.ts 1 2", {
+    outlineHashes: hashes,
+    outlineProvider: async () => ({
+      symbols: [{ kind: "function", name: "two", line: 2 }],
+    }),
+  });
+
+  assert.ok(!result.markdown.includes(STALE_NOTE));
+  assert.equal(hashes.size, 1);
+});
+
 test("a read-lines after the file changed carries a stale note", async () => {
   const root = await makeRoot("reptclip-outline-stale-");
   const file = path.join(root, "a.ts");
