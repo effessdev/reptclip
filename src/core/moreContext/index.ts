@@ -17,11 +17,15 @@ import {
 import { parseMoreContextCommands } from "./parser";
 import { rememberOutlineHash } from "./outlineHashes";
 import {
+  DEFAULT_OUTLINE_TIMEOUT_MS,
+  MAX_OUTLINE_TIMEOUTS,
   OUTLINE_FALLBACK_NOTE,
+  OUTLINE_TIMEOUT,
   STALE_OUTLINE_NOTE,
   formatOutline,
   outOfRangeNote,
   outlineHash,
+  withOutlineTimeout,
 } from "./outline";
 import type {
   MoreContextOptions,
@@ -153,6 +157,17 @@ async function renderFileCommand(
 }
 
 /**
+ * Per-block provider health. A block of N `outline` commands against a server
+ * that never answers would otherwise wait N timeouts; after a few consecutive
+ * ones the provider is treated as unavailable for the rest of the block and
+ * the remaining files fall back to text.
+ */
+interface OutlineBreaker {
+  timeouts: number;
+  open: boolean;
+}
+
+/**
  * `outline`: the file's symbol map, or its full text when no map is available.
  * A missing language server is not an error — the reader still gets something
  * correct to work with, and the note above the fence says which one it got.
@@ -162,6 +177,7 @@ async function renderFileCommand(
 async function renderOutlineCommand(
   command: Extract<ValidatedCommand, { kind: "outline" }>,
   options: MoreContextOptions,
+  breaker: OutlineBreaker = { timeouts: 0, open: false },
 ): Promise<string> {
   const { content, wasRead } = await readEmbeddedContent(command.absPath);
   if (!wasRead) {
@@ -172,21 +188,41 @@ async function renderOutlineCommand(
 
   let body = "";
   let hash: string | undefined;
-  try {
-    const result = options.outlineProvider
-      ? await options.outlineProvider(command.absPath)
-      : undefined;
-    if (result) {
-      body = formatOutline(result.symbols);
-      // The provider's own hash covers the text it took the symbols from (the
-      // editor buffer, which may hold unsaved edits); without it, the map is
-      // assumed to describe the bytes read here.
-      hash = result.hash;
+  if (options.outlineProvider && !breaker.open) {
+    const timeoutMs = options.outlineTimeoutMs ?? DEFAULT_OUTLINE_TIMEOUT_MS;
+    const started = Date.now();
+    let timedOut = false;
+    try {
+      const result = await withOutlineTimeout(
+        options.outlineProvider(command.absPath),
+        timeoutMs,
+      );
+      if (result === OUTLINE_TIMEOUT) {
+        timedOut = true;
+      } else if (result) {
+        body = formatOutline(result.symbols);
+        // The provider's own hash covers the text it took the symbols from
+        // (the editor buffer, which may hold unsaved edits); without it, the
+        // map is assumed to describe the bytes read here.
+        hash = result.hash;
+      }
+    } catch {
+      // A language server that throws, or hands back something unrenderable,
+      // is a missing map — not a failed block.
+      body = "";
     }
-  } catch {
-    // A language server that throws, or hands back something unrenderable, is
-    // a missing map — not a failed block.
-    body = "";
+    // A caller-side timeout can be slower than the provider's own cap (the
+    // panel answers `undefined` at its limit), so elapsed time is the signal
+    // that the server, not the file, is the problem.
+    const slow = Date.now() - started >= timeoutMs;
+    if (timedOut || slow) {
+      breaker.timeouts += 1;
+      if (breaker.timeouts >= (options.outlineTimeoutBudget ?? MAX_OUTLINE_TIMEOUTS)) {
+        breaker.open = true;
+      }
+    } else {
+      breaker.timeouts = 0;
+    }
   }
   if (!body) {
     return withNote(
@@ -234,6 +270,9 @@ export async function moreContext(
   const attachedFiles: string[] = [];
   let searchCount = 0;
   let searchResultCount = 0;
+  // Shared by every outline in this block: a server that stopped answering
+  // is not retried for each remaining file.
+  const outlineBreaker: OutlineBreaker = { timeouts: 0, open: false };
 
   // Computed at most once per call, since several grep commands can search
   // overlapping directories.
@@ -245,7 +284,7 @@ export async function moreContext(
 
   for (const command of validated) {
     if (command.kind === "outline") {
-      sections.push(await renderOutlineCommand(command, options));
+      sections.push(await renderOutlineCommand(command, options, outlineBreaker));
       attachedFiles.push(command.relPath);
       continue;
     }

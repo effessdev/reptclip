@@ -46,8 +46,9 @@ export interface OutlineResult {
  * Turns one absolute file path into its symbol list, or `undefined` when the
  * file has no map to offer (no language server, unsupported language, empty
  * document). The panel supplies an LSP-backed implementation; core stays
- * `vscode`-free. The provider bounds its own latency — core waits for whatever
- * the promise does.
+ * `vscode`-free. Core also bounds each call (`outlineTimeoutMs`) and stops
+ * calling a provider that keeps timing out, so an implementation may rely on
+ * that instead of capping itself.
  */
 export type OutlineProvider = (
   absPath: string,
@@ -105,6 +106,18 @@ export interface MoreContextOptions {
    * language with no server running.
    */
   outlineProvider?: OutlineProvider;
+  /**
+   * How long one `outline` provider call may take, in milliseconds. Past this
+   * the file's text is used, so a server that never answers cannot hold the
+   * block.
+   */
+  outlineTimeoutMs?: number;
+  /**
+   * Consecutive provider timeouts tolerated in one block before the provider is
+   * treated as unavailable: the remaining `outline` commands then fall back to
+   * the file's text without waiting again.
+   */
+  outlineTimeoutBudget?: number;
   /**
    * Hashes of the outlines already handed out, keyed by absolute path. When
    * `read-lines` later reads a file whose content no longer matches, its

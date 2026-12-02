@@ -477,3 +477,90 @@ test("a fresh map cannot turn a range past the end into a silent empty section",
   assert.ok(result.markdown.includes("this range starts past the end"));
   assert.ok(result.markdown.includes("which has 3 line(s)"));
 });
+
+test("a provider that never answers stops being called after the budget", async () => {
+  const root = await makeRoot("reptclip-outline-dead-provider-");
+  const commands: string[] = [];
+  for (let i = 0; i < 5; i += 1) {
+    await fs.writeFile(
+      path.join(root, `f${i}.ts`),
+      "export const x = 1;\n",
+      "utf8",
+    );
+    commands.push(`outline f${i}.ts`);
+  }
+
+  let calls = 0;
+  const result = await moreContext(root, commands.join("\n"), {
+    outlineTimeoutMs: 20,
+    outlineTimeoutBudget: 2,
+    outlineProvider: () => {
+      calls += 1;
+      return new Promise(() => undefined);
+    },
+  });
+
+  // Two timeouts are enough to call the server dead; the remaining three files
+  // are read directly instead of waiting again.
+  assert.equal(calls, 2);
+  assert.equal(
+    (result.markdown.match(/No symbol outline is available/g) ?? []).length,
+    5,
+  );
+  assert.ok(result.markdown.includes("export const x = 1;"));
+});
+
+test("a fast answer without symbols is not a timeout", async () => {
+  const root = await makeRoot("reptclip-outline-fast-empty-");
+  const commands: string[] = [];
+  for (let i = 0; i < 5; i += 1) {
+    await fs.writeFile(path.join(root, `f${i}.ts`), "x\n", "utf8");
+    commands.push(`outline f${i}.ts`);
+  }
+
+  let calls = 0;
+  const result = await moreContext(root, commands.join("\n"), {
+    outlineTimeoutMs: 20,
+    outlineTimeoutBudget: 2,
+    outlineProvider: async () => {
+      calls += 1;
+      return undefined;
+    },
+  });
+
+  // "This language has no server" is an answer, not a failure: every command
+  // is asked once.
+  assert.equal(calls, 5);
+  assert.ok(result.markdown.includes("No symbol outline is available"));
+});
+
+test("a success clears the consecutive-timeout count", async () => {
+  const root = await makeRoot("reptclip-outline-timeout-reset-");
+  const commands: string[] = [];
+  for (let i = 0; i < 5; i += 1) {
+    await fs.writeFile(path.join(root, `f${i}.ts`), "export const x = 1;\n", "utf8");
+    commands.push(`outline f${i}.ts`);
+  }
+
+  let calls = 0;
+  const result = await moreContext(root, commands.join("\n"), {
+    outlineTimeoutMs: 20,
+    outlineTimeoutBudget: 2,
+    outlineProvider: () => {
+      calls += 1;
+      if (calls === 1) {
+        return new Promise(() => undefined);
+      }
+      return Promise.resolve({
+        symbols: [{ kind: "variable", name: "x", line: 1 }],
+      });
+    },
+  });
+
+  // One timeout, then a working answer: the breaker never opens.
+  assert.equal(calls, 5);
+  assert.equal(
+    (result.markdown.match(/No symbol outline is available/g) ?? []).length,
+    1,
+  );
+});

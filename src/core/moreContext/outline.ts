@@ -23,6 +23,53 @@ export const MAX_OUTLINE_SYMBOLS = 500;
 export const MAX_OUTLINE_NAME = 200;
 
 /**
+ * How long one provider call may take. A language server that is starting,
+ * stuck or gone must not hold the block; past this the file's text is used.
+ * The panel's provider has its own cap, so this is the floor's backstop for
+ * any provider, including one that never settles.
+ */
+export const DEFAULT_OUTLINE_TIMEOUT_MS = 1500;
+
+/**
+ * How many consecutive timeouts are tolerated in one block before the provider
+ * is treated as unavailable. Two is enough to tell a single slow file from a
+ * server that is not answering, and it bounds a block of N outlines to two
+ * timeouts plus the cost of reading the rest as text, instead of N timeouts.
+ */
+export const MAX_OUTLINE_TIMEOUTS = 2;
+
+/**
+ * Returned by `withOutlineTimeout` when the deadline passes. A module-level
+ * `const` symbol gets a unique type, so comparing against it narrows the union
+ * and the caller cannot read a provider result by accident.
+ */
+export const OUTLINE_TIMEOUT = Symbol("outline-timeout");
+
+/**
+ * Resolves with the promise's value, or `OUTLINE_TIMEOUT` once `ms` elapses.
+ * The timer is always cleared: a pending one would keep the event loop alive
+ * for its full duration after a fast answer.
+ */
+export async function withOutlineTimeout<T>(
+  work: Promise<T>,
+  ms: number,
+): Promise<T | typeof OUTLINE_TIMEOUT> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race<T | typeof OUTLINE_TIMEOUT>([
+      work,
+      new Promise<typeof OUTLINE_TIMEOUT>((resolve) => {
+        timer = setTimeout(() => resolve(OUTLINE_TIMEOUT), ms);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
+}
+
+/**
  * Prepended (as a blockquote) when no symbol map could be produced. The full
  * file follows, which is correct but not a map; without the note a reader
  * would think it received line numbers it can trust.
