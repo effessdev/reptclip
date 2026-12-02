@@ -271,12 +271,15 @@ body.hide-exclude-field .pattern-column--attach {
 
   .actions button#runBtn {
     order: 1;
-    flex: 1 1 100%;
+    flex: 1 1 0;
+    white-space: normal;
+    padding: 6px 8px;
+    text-align: center;
   }
 
   .actions button#executeBtn {
     order: 2;
-    flex: 1 1 100%;
+    flex: 1 1 0;
     white-space: normal;
     padding: 6px 8px;
     text-align: center;
