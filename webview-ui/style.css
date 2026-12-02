@@ -171,25 +171,6 @@ body.hide-exclude-field .pattern-column--attach {
   max-width: none;
 }
 
-@media (max-width: 700px) {
-  .pattern-pair {
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .pattern-column,
-  .pattern-column--attach,
-  .pattern-column--exclude {
-    flex-basis: auto;
-    max-width: none;
-    width: 100%;
-  }
-
-  .pattern-divider {
-    display: none;
-  }
-}
-
 /* Base layout for the checkboxes + attach/exclude row, applied at every
    panel width including the sidebar: stacked in a column with the
    pattern-pair (attach/exclude) on top and the checkboxes below it. */
@@ -212,7 +193,7 @@ body.hide-exclude-field .pattern-column--attach {
 
 /* Wide panels only: switch to a row, pattern-pair on the left and
    checkboxes moved to the right. */
-@media (min-width: 701px) {
+@media (min-width: 481px) {
   .top-row {
     flex-direction: row;
     align-items: flex-start;
