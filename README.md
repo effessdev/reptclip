@@ -26,14 +26,14 @@ You can move it anywhere you want (like the sidebar), and the ReptClip UI will a
 
 By default, the context consists of the following sections in this order, all in Markdown:
 
-1. **Project structure**: A list of the relative paths to all un-ignored files along with a raw line count.
-2. **AI instructions**: For the chatbot.
+1. **AI instructions**: For the chatbot.
+2. **Project structure**: A list of the relative paths to all un-ignored files along with a raw line count.
 3. **Files**: The files you attached.
 4. **Prompt**: An empty `# Prompt\n\n` section to put your prompt. Enabled by default; turn it off with the `reptclip.includePromptSection` setting.
 
 Use "Files to attach" text box to attach files to the context. You can use relative paths or glob patterns (e.g., `**/*.py` to add all Python files). You will get **live suggestion dropdowns** and **syntax highlighting** as you type. Press "Enter" or click the "Context" button to copy the context **straight to your clipboard**. [See example context](#example-context)
 
-You can toggle the **Project structure**, **AI instructions**, and **Files** sections using these checkboxes:
+You can toggle the **AI instructions**, **Project structure**, and **Files** sections using these checkboxes:
 
 <img width="494" alt="image" src="https://github.com/user-attachments/assets/68c46ca1-32b1-4d18-b642-e6521896a292" />
 
@@ -59,8 +59,8 @@ Every box, checkbox, and output path is remembered per project, so returning to 
 
 The generated context has the following sections. The first three can be toggled ON or OFF with their own checkboxes in the panel:
 
-- **Project structure:** lists the relative paths to all files in the project that have not been ignored using `.gitignore`, with their line count.
 - **AI instructions:** contains the instructions regarding how to generate the output.
+- **Project structure:** lists the relative paths to all files in the project that have not been ignored using `.gitignore`, with their line count.
 - **Files:** the files you attached (specified in "Files to attach" text box).
 - **Prompt section:** an empty `# Prompt\n\n` section to type in your prompt. It has no checkbox; toggle it with the `reptclip.includePromptSection` setting.
 
@@ -69,6 +69,12 @@ The generated context has the following sections. The first three can be toggled
 Example generated context when all sections are enabled and only `AGENTS.md` is attached:
 
 ````markdown
+# AI instructions
+
+[Content of ai-instructions.md]
+[Skipped here due to large length]
+[It will be included in the actual context]
+
 # Project structure
 
 The number in parentheses after a file is its raw line count (including blank lines); binary or unreadable files are listed without one.
@@ -79,12 +85,6 @@ AGENTS.md (9)
 media/icon.png
 src/main.py (387)
 ```
-
-# AI instructions
-
-[Content of ai-instructions.md]
-[Skipped here due to large length]
-[It will be included in the actual context]
 
 # Files
 
@@ -335,8 +335,8 @@ This works the same way it would in any other editor: once you make a new change
 The UI consists of the following sections:
 
 - **Checkboxes (to control what goes in the context; all are ON by default):**
-  - **Project structure:** The relative paths to the project files, along with a line count.
   - **AI instructions:** Turn this on so the chatbot will know that you are using ReptClip and respond accordingly.
+  - **Project structure:** The relative paths to the project files, along with a line count.
   - **Files:** Includes attatched files (continue reading to learn how to attach files!)
 
 - **Text boxes:**

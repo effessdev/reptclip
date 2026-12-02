@@ -33,12 +33,12 @@ export function getHtml(
     <section class="section checkboxes">
       <label class="hideable-label">Sections to include in the context</label>
       <label class="checkbox">
-        <input type="checkbox" id="structure" />
-        <span>Project structure</span>
-      </label>
-      <label class="checkbox">
         <input type="checkbox" id="diffFormat" />
         <span>AI instructions</span>
+      </label>
+      <label class="checkbox">
+        <input type="checkbox" id="structure" />
+        <span>Project structure</span>
       </label>
       <label class="checkbox">
         <input type="checkbox" id="files" />
