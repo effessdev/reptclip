@@ -6,7 +6,7 @@ import {
   createEmbeddingGuard,
   collectNonIgnoredFiles,
 } from "../gitignoreScanner";
-import { readFileSafe } from "../files/fileGuards";
+import { countLines, readFileSafe } from "../files/fileGuards";
 import { fencedSection } from "../context/fence";
 import { estimateTokens } from "../tokens/tokenEstimator";
 import {
@@ -15,9 +15,17 @@ import {
   runGrep,
 } from "./grep";
 import { parseMoreContextCommands } from "./parser";
+import {
+  OUTLINE_FALLBACK_NOTE,
+  STALE_OUTLINE_NOTE,
+  formatOutline,
+  outOfRangeNote,
+  outlineHash,
+} from "./outline";
 import type {
   MoreContextOptions,
   MoreContextResult,
+  OutlineSymbol,
   ValidatedCommand,
 } from "./types";
 import { validateCommands } from "./validation";
@@ -25,13 +33,14 @@ import { validateCommands } from "./validation";
 /**
  * "More Context": the clipboard holds commands, one per line.
  * `cat <path>` embeds a file through the same guard/read pipeline as
- * "Context"; `grep <flags> <pattern> [paths...]` searches the project with
- * grepts (in-process, no subprocess); `read-lines <path> <start_line>
- * [end_line]` embeds a 1-indexed, inclusive slice of a file through that
- * same pipeline, clamping `end_line` to the file's last line (or defaulting
- * it to the last line when omitted). Each command becomes one Markdown
- * section headed by the file path (cat) or the command line itself (grep,
- * read-lines).
+ * "Context"; `outline <path>` embeds that file's symbol map instead of its
+ * body, falling back to the body when no map is available;
+ * `grep <flags> <pattern> [paths...]` searches the project with grepts
+ * (in-process, no subprocess); `read-lines <path> <start_line> [end_line]`
+ * embeds a 1-indexed, inclusive slice of a file through that same pipeline,
+ * clamping `end_line` to the file's last line (or defaulting it to the last
+ * line when omitted). Each command becomes one Markdown section headed by the
+ * file path (cat) or the command line itself (outline, grep, read-lines).
  */
 
 // -----------------------------------------------------------------------------
@@ -83,6 +92,19 @@ function renderSection(heading: string, body: string): string {
   return fencedSection(heading, body);
 }
 
+/**
+ * Adds a one-line blockquote between the heading and the fenced body. Used for
+ * the two things a reader has to know before trusting the section: the map was
+ * unavailable, or the line numbers in it may have moved.
+ */
+function withNote(section: string, note: string | undefined): string {
+  if (!note) {
+    return section;
+  }
+  const [heading, ...rest] = section.split("\n\n");
+  return [heading, `> ${note}`, ...rest].join("\n\n");
+}
+
 /** Read a file using the same safe-read behaviour as the Context command. */
 async function readEmbeddedContent(
   absPath: string,
@@ -96,6 +118,7 @@ async function readEmbeddedContent(
 
 async function renderFileCommand(
   command: Extract<ValidatedCommand, { kind: "cat" | "readLines" }>,
+  outlineHashes?: Map<string, string>,
 ): Promise<string> {
   const { content, wasRead } = await readEmbeddedContent(command.absPath);
   const body =
@@ -103,9 +126,76 @@ async function renderFileCommand(
       ? sliceLines(content, command.startLine, command.endLine)
       : content;
   const heading = command.kind === "cat" ? command.relPath : command.line;
+  // Only `read-lines` depends on the map's line numbers: a later `cat` carries
+  // the whole file, so a moved line cannot mislead it.
+  const outlined =
+    command.kind === "readLines" && wasRead && outlineHashes !== undefined
+      ? outlineHashes.get(command.absPath)
+      : undefined;
+  const stale =
+    outlined !== undefined && outlined !== outlineHash(content)
+      ? STALE_OUTLINE_NOTE
+      : undefined;
+  // A map lets an out-of-range read through so the stale note above can fire
+  // (the file may have shrunk below the promised line). When the map is *not*
+  // stale, the same empty slice would be silent, so say what happened.
+  let note = stale;
+  if (note === undefined && command.kind === "readLines" && wasRead) {
+    const totalLines = countLines(content);
+    if (command.startLine > totalLines) {
+      note = outOfRangeNote(totalLines);
+    }
+  }
   // File content is embedded verbatim, like `buildMarkdown` does: trailing
   // spaces and newlines are part of the file, not decoration to trim.
-  return fencedSection(heading, body, false);
+  return withNote(fencedSection(heading, body, false), note);
+}
+
+/**
+ * `outline`: the file's symbol map, or its full text when no map is available.
+ * A missing language server is not an error — the reader still gets something
+ * correct to work with, and the note above the fence says which one it got.
+ * The map's hash is remembered so a later `read-lines` can tell the reader when
+ * the file moved underneath it.
+ */
+async function renderOutlineCommand(
+  command: Extract<ValidatedCommand, { kind: "outline" }>,
+  options: MoreContextOptions,
+): Promise<string> {
+  const { content, wasRead } = await readEmbeddedContent(command.absPath);
+  if (!wasRead) {
+    // Binary, oversized or not UTF-8: the same placeholder `cat` shows. There
+    // is no body to fall back to, so the "full file follows" note would lie.
+    return fencedSection(command.line, content, false);
+  }
+
+  let body = "";
+  let hash: string | undefined;
+  try {
+    const result = options.outlineProvider
+      ? await options.outlineProvider(command.absPath)
+      : undefined;
+    if (result) {
+      body = formatOutline(result.symbols);
+      // The provider's own hash covers the text it took the symbols from (the
+      // editor buffer, which may hold unsaved edits); without it, the map is
+      // assumed to describe the bytes read here.
+      hash = result.hash;
+    }
+  } catch {
+    // A language server that throws, or hands back something unrenderable, is
+    // a missing map — not a failed block.
+    body = "";
+  }
+  if (!body) {
+    return withNote(
+      fencedSection(command.line, content, false),
+      OUTLINE_FALLBACK_NOTE,
+    );
+  }
+
+  options.outlineHashes?.set(command.absPath, hash ?? outlineHash(content));
+  return fencedSection(command.line, body);
 }
 
 // -----------------------------------------------------------------------------
@@ -124,13 +214,13 @@ export async function moreContext(
 ): Promise<MoreContextResult> {
   const commands = parseMoreContextCommands(commandText);
   if (commands.length === 0) {
-    throw new Error("No cat/grep commands found in the clipboard.");
+    throw new Error("No read commands found in the clipboard.");
   }
 
   // Validate the complete batch before reading files or running searches.
   const validated = await validateCommands(rootDir, commands, {
     overrideGitignore: options.overrideGitignore,
-  });
+  }, options.outlineHashes);
   const guard = createEmbeddingGuard(rootDir, {
     overrideGitignore: options.overrideGitignore,
   });
@@ -148,8 +238,13 @@ export async function moreContext(
     }));
 
   for (const command of validated) {
+    if (command.kind === "outline") {
+      sections.push(await renderOutlineCommand(command, options));
+      attachedFiles.push(command.relPath);
+      continue;
+    }
     if (command.kind !== "grep") {
-      sections.push(await renderFileCommand(command));
+      sections.push(await renderFileCommand(command, options.outlineHashes));
       attachedFiles.push(command.relPath);
       continue;
     }

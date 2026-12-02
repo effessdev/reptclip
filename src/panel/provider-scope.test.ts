@@ -24,6 +24,9 @@ const store = new Map<string, unknown>();
 const modalAnswers: (string | undefined)[] = [];
 const configOverrides = new Map<string, unknown>();
 
+/** What `vscode.executeDocumentSymbolProvider` answers for the next call. */
+let outlineSymbols: unknown[] | undefined;
+
 const originalLoad = (Module as any)._load;
 const fakeVscode: any = {
   Uri: {
@@ -112,8 +115,17 @@ const fakeVscode: any = {
       return {
         uri,
         lineCount: content.split(/\r?\n/).length,
+        getText: () => content,
         save: async () => undefined,
       };
+    },
+  },
+  commands: {
+    async executeCommand(command: string) {
+      if (command !== "vscode.executeDocumentSymbolProvider") {
+        return undefined;
+      }
+      return outlineSymbols;
     },
   },
   window: {
@@ -191,6 +203,10 @@ const writeBlock = (file: string, search: string, replace: string) =>
 /** One click on the Execute button. */
 const execute = () => handler!({ type: "execute", state });
 
+/** One click on Execute with the clipboard destination on, as a read block needs. */
+const executeRead = () =>
+  handler!({ type: "execute", state: { ...state, clipboard: true, outputFile: "" } });
+
 function mount(rootDir: string): void {
   clipboardQueue.length = 0;
   clipboardWrites.length = 0;
@@ -199,6 +215,7 @@ function mount(rootDir: string): void {
   modalAnswers.length = 0;
   configOverrides.clear();
   handler = undefined;
+  outlineSymbols = undefined;
   fakeVscode.workspace.workspaceFolders = [{ uri: { fsPath: rootDir } }];
 
   const provider = new ReptclipViewProvider(
@@ -425,12 +442,12 @@ test("an empty read block copies the error to the clipboard", async () => {
   assert.equal(result?.isError, true, JSON.stringify(result));
   assert.equal(
     result.status,
-    "Error copied to clipboard. The block has no commands. Add cat/grep/read-lines lines below the header.",
+    "Error copied to clipboard. The block has no commands. Add cat/outline/grep/read-lines lines below the header.",
   );
   // Read failures copy the bare message, without the "Not applied." prefix
   // that write failures use.
   assert.deepEqual(clipboardWrites, [
-    "The block has no commands. Add cat/grep/read-lines lines below the header.",
+    "The block has no commands. Add cat/outline/grep/read-lines lines below the header.",
   ]);
 });
 
@@ -689,5 +706,65 @@ test("cancelling Context leaves the output file unwritten", async () => {
       () => false,
     ),
     false,
+  );
+});
+
+test("an outline block copies the symbol map instead of the file", async () => {
+  const root = await makeRoot("reptclip-outline-block-");
+  const file = path.join(root, "a.ts");
+  await fs.writeFile(file, "const x = 1;\n".repeat(400), "utf8");
+
+  mount(root);
+  outlineSymbols = [
+    { name: "x", kind: 12, range: { start: { line: 0 } } },
+  ];
+  clipboardQueue.push("block-type: read\noutline a.ts\n");
+
+  await executeRead();
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, false, JSON.stringify(result));
+  assert.match(
+    clipboardWrites.at(-1) ?? "",
+    /## outline a\.ts\n\n```\nvariable x :1\n```/,
+  );
+  assert.doesNotMatch(clipboardWrites.at(-1) ?? "", /const x = 1;/);
+  assert.match(result.status, /^Context copied to clipboard\. 1 file\(s\) attached/);
+});
+
+test("an outline block without a language server copies the whole file", async () => {
+  const root = await makeRoot("reptclip-outline-fallback-");
+  await fs.writeFile(path.join(root, "notes.txt"), "plain text\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push("block-type: read\noutline notes.txt\n");
+
+  await executeRead();
+
+  const copied = clipboardWrites.at(-1) ?? "";
+  assert.match(copied, /No symbol outline is available for this file/);
+  assert.match(copied, /plain text/);
+});
+
+test("a read-lines in a later click notices the file moved since its outline", async () => {
+  const root = await makeRoot("reptclip-outline-stale-");
+  const file = path.join(root, "a.ts");
+  await fs.writeFile(file, "one\ntwo\n", "utf8");
+
+  mount(root);
+  outlineSymbols = [{ name: "two", kind: 11, range: { start: { line: 1 } } }];
+  clipboardQueue.push("block-type: read\noutline a.ts\n");
+  await executeRead();
+  assert.doesNotMatch(clipboardWrites.at(-1) ?? "", /NOTE:/);
+
+  // Same line count, different text: the map's numbers still point at line 2,
+  // but they no longer describe the same declaration.
+  await fs.writeFile(file, "ONE\ntwo\n", "utf8");
+  clipboardQueue.push("block-type: read\nread-lines a.ts 1 2\n");
+  await executeRead();
+
+  assert.match(
+    clipboardWrites.at(-1) ?? "",
+    /> NOTE: this file changed since its outline/,
   );
 });

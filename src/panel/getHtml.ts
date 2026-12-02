@@ -100,7 +100,7 @@ export function getHtml(
 
   <div class="actions">
     <button id="runBtn" type="button">Context</button>
-    <button id="executeBtn" type="button" title='Run a "block-type: read" (cat/grep) or "block-type: write" (Search/Replace) block from the clipboard'>Execute</button>
+    <button id="executeBtn" type="button" title='Run a "block-type: read" (cat/outline/grep/read-lines) or "block-type: write" (Search/Replace) block from the clipboard'>Execute</button>
     <span id="status" class="status" aria-live="polite">Click "Context" or press Enter inside an input to copy</span>
     <span class="undo-redo-group">
       <button id="undoBtn" type="button" title="Undo the last applied diff" aria-label="Undo" disabled>
