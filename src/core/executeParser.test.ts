@@ -12,15 +12,30 @@ test("parses a read block and keeps the body verbatim", () => {
 });
 
 test("parses a write block and keeps CRLF", () => {
-  const body = "a.ts\r\n<<<<<<< SEARCH\r\nx\r\n=======\r\ny\r\n>>>>>>> REPLACE\r\n";
+  const body =
+    "a.ts\r\n<<<<<<< SEARCH\r\nx\r\n=======\r\ny\r\n>>>>>>> REPLACE\r\n";
   const parsed = parseExecuteBlock(`block-type: write\r\n${body}`);
   assert.equal(parsed.blockType, "write");
   assert.equal(parsed.body, body);
 });
 
 test("tolerates spaces around the type and no space after the colon", () => {
-  assert.equal(parseExecuteBlock("block-type:   read  \nx\n").blockType, "read");
+  assert.equal(
+    parseExecuteBlock("block-type:   read  \nx\n").blockType,
+    "read",
+  );
   assert.equal(parseExecuteBlock("block-type:read\nx\n").blockType, "read");
+});
+
+test("tolerates leading whitespace before the header itself", () => {
+  // Stripping all whitespace from the header line is deliberately broad: it
+  // also removes space/tab indentation in front of "block-type", not just
+  // whitespace around the read/write value.
+  assert.equal(parseExecuteBlock("   block-type: read\nx\n").blockType, "read");
+  assert.equal(
+    parseExecuteBlock("\tblock-type: write\nx\n").blockType,
+    "write",
+  );
 });
 
 test("tolerates leading blank lines and a byte-order mark", () => {
@@ -40,10 +55,9 @@ test("rejects a missing header with an actionable message", () => {
     /must start with "block-type: read" or "block-type: write"/,
   );
   assert.throws(
-    () => parseExecuteBlock("   block-type: read\nx\n"),
+    () => parseExecuteBlock("block-type: READ\nx\n"),
     /must start with/,
   );
-  assert.throws(() => parseExecuteBlock("block-type: READ\nx\n"), /must start with/);
 });
 
 test("a copied code fence gets its own explanation", () => {
@@ -88,7 +102,10 @@ test("a REPLACE marker inside a SEARCH span is content, not a span end", () => {
 
 test("a byte-order mark is removed even after a leading blank line", () => {
   assert.equal(parseExecuteBlock("\n\uFEFFblock-type: read\nx\n").body, "x\n");
-  assert.equal(parseExecuteBlock("\uFEFF\uFEFFblock-type: read\nx\n").body, "x\n");
+  assert.equal(
+    parseExecuteBlock("\uFEFF\uFEFFblock-type: read\nx\n").body,
+    "x\n",
+  );
 });
 
 test("a header split across two lines is not a header", () => {
@@ -172,5 +189,98 @@ test("a header inside file content is not mistaken for a second block", () => {
 test("large and NUL-containing bodies are passed through", () => {
   const large = `block-type: read\n${"cat " + "a".repeat(200_000)}\n`;
   assert.equal(parseExecuteBlock(large).body.length, 200_005);
-  assert.equal(parseExecuteBlock("block-type: read\ncat a\0b\n").body, "cat a\0b\n");
+  assert.equal(
+    parseExecuteBlock("block-type: read\ncat a\0b\n").body,
+    "cat a\0b\n",
+  );
+});
+
+test("markdown emphasis (asterisks, underscores, backticks) around the header is stripped", () => {
+  assert.equal(
+    parseExecuteBlock("**block-type: read**\ncat a.ts\n").blockType,
+    "read",
+  );
+  assert.equal(
+    parseExecuteBlock("__block-type: write__\nx\n").blockType,
+    "write",
+  );
+  assert.equal(
+    parseExecuteBlock("`block-type: read`\ncat a.ts\n").blockType,
+    "read",
+  );
+  assert.equal(
+    parseExecuteBlock("`**block-type: write**`\nx\n").blockType,
+    "write",
+  );
+});
+
+test("a leading list or blockquote marker before the header is stripped", () => {
+  assert.equal(
+    parseExecuteBlock("- block-type: read\ncat a.ts\n").blockType,
+    "read",
+  );
+  assert.equal(
+    parseExecuteBlock("> block-type: write\nx\n").blockType,
+    "write",
+  );
+  assert.equal(
+    parseExecuteBlock("-> block-type: read\ncat a.ts\n").blockType,
+    "read",
+  );
+  assert.equal(
+    parseExecuteBlock("--> `block-type: write`\nx\n").blockType,
+    "write",
+  );
+});
+
+test("combined markdown decoration and leading markers are all stripped together", () => {
+  const parsed = parseExecuteBlock(
+    "> - `**block-type: write**`\nf\n<<<<<<< SEARCH\n=======\nz\n>>>>>>> REPLACE\n",
+  );
+  assert.equal(parsed.blockType, "write");
+});
+
+test("stripping underscores does not turn block_type into a match", () => {
+  // Only whitespace/asterisks/underscores/backticks and leading -/> are
+  // stripped; the hyphen inside "block-type" itself must survive, so an
+  // underscore in its place is a genuine typo, not a decorated header.
+  assert.throws(
+    () => parseExecuteBlock("block_type: read\ncat a.ts\n"),
+    /must start with/,
+  );
+});
+
+test("decoration stripping does not make the match case-insensitive", () => {
+  assert.throws(
+    () => parseExecuteBlock("**Block-Type: READ**\ncat a.ts\n"),
+    /must start with/,
+  );
+});
+
+test("a decorated second header (list item style) is still detected and refused", () => {
+  const text =
+    "block-type: write\na.ts\n<<<<<<< SEARCH\nx\n=======\ny\n>>>>>>> REPLACE\n- block-type: read\ncat a.ts\n";
+  assert.throws(() => parseExecuteBlock(text), /more than one block/);
+});
+
+test("a bare decorated block-type marker without a value is still treated as a stray header", () => {
+  const text =
+    "block-type: write\na.ts\n<<<<<<< SEARCH\nx\n=======\ny\n>>>>>>> REPLACE\n> block-type:\ncat a.ts\n";
+  assert.throws(() => parseExecuteBlock(text), /more than one block/);
+});
+
+test("a decorated header-shaped line inside a SEARCH/REPLACE span is still content, not a second block", () => {
+  const text = [
+    "block-type: write",
+    "doc.md",
+    "<<<<<<< SEARCH",
+    "x",
+    "=======",
+    "**block-type: read**",
+    ">>>>>>> REPLACE",
+    "",
+  ].join("\n");
+  const parsed = parseExecuteBlock(text);
+  assert.equal(parsed.blockType, "write");
+  assert.match(parsed.body, /\*\*block-type: read\*\*/);
 });
