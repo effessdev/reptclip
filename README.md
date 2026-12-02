@@ -125,6 +125,10 @@ After generating context via the "Context" button or executing a read block, the
 
 Enter a relative or absolute path in the "Output file" text box to also save the generated Markdown there (parent directories are created as needed; relative paths resolve against the project root). Leave it empty to skip writing a file entirely. Uncheck "Copy to clipboard" if you only need the file and don't want to write the context to the clipboard.
 
+### Flexible execute-block clipboard parsing
+
+Execute accepts either a plain block or one wrapped in a Markdown code fence. The fence may have 3 or more backticks and an arbitrary info string, and the body remains unchanged. Headers tolerate decoration such as bold, inline code, list markers, or blockquotes, and `read`/`write` matching is case-insensitive: `block-type: read`, `BLOCK-TYPE: READ`, and mixed-case variants are accepted. Multiple pasted blocks and incomplete or mismatched fences are rejected.
+
 ### Executing write blocks
 
 When you click **Execute** with a `block-type: write` block on your clipboard, ReptClip sends the block body through the Search/Replace pipeline and applies the changes to your files. The changes can rename, move, delete, and edit files in your project.

@@ -54,22 +54,69 @@ test("rejects a missing header with an actionable message", () => {
     () => parseExecuteBlock("cat a.ts\n"),
     /must start with "block-type: read" or "block-type: write"/,
   );
+});
+
+test("block-type keywords are case-insensitive", () => {
+  assert.equal(parseExecuteBlock("BLOCK-TYPE: READ\nx\n").blockType, "read");
+  assert.equal(parseExecuteBlock("Block-Type: Write\nx\n").blockType, "write");
+  assert.equal(
+    parseExecuteBlock("**block-TYPE: ReAd**\nx\n").blockType,
+    "read",
+  );
+});
+
+test("accepts a complete triple-backtick code block", () => {
+  const parsed = parseExecuteBlock("```\nblock-type: read\ncat a.ts\n```\n");
+  assert.equal(parsed.blockType, "read");
+  assert.equal(parsed.body, "cat a.ts\n");
+});
+
+test("accepts longer and decorated opening fences", () => {
+  const parsed = parseExecuteBlock(
+    "````text\nblock-type: write\nx.ts\n<<<<<<< SEARCH\na\n======\nb\n>>>>>>> REPLACE\n````\n",
+  );
+  assert.equal(parsed.blockType, "write");
+  assert.match(parsed.body, /x\.ts/);
+
+  assert.equal(
+    parseExecuteBlock("   ```markdown\nblock-type: read\ncat a.ts\n   ```")
+      .body,
+    "cat a.ts\n",
+  );
+});
+
+test("does not unwrap mismatched or incomplete code fences", () => {
   assert.throws(
-    () => parseExecuteBlock("block-type: READ\nx\n"),
+    () => parseExecuteBlock("```\nblock-type: read\ncat a.ts\n"),
+    /must start with/,
+  );
+  assert.throws(
+    () => parseExecuteBlock("````\nblock-type: read\ncat a.ts\n```\n"),
     /must start with/,
   );
 });
 
-test("a copied code fence gets its own explanation", () => {
+test("tolerates leading blank lines and a byte-order mark", () => {
+  assert.equal(parseExecuteBlock("\n\nblock-type: read\nx\n").body, "x\n");
+  assert.equal(parseExecuteBlock("\uFEFFblock-type: read\nx\n").body, "x\n");
+});
+
+test("a header at the end of the clipboard is a valid empty block", () => {
+  const parsed = parseExecuteBlock("block-type: read");
+  assert.equal(parsed.blockType, "read");
+  assert.equal(parsed.body, "");
+});
+
+test("rejects a missing header with an actionable message", () => {
   assert.throws(
-    () => parseExecuteBlock("```\nblock-type: read\ncat a.ts\n```\n"),
-    /starts with a code fence.*without the surrounding/,
+    () => parseExecuteBlock("cat a.ts\n"),
+    /must start with "block-type: read" or "block-type: write"/,
   );
 });
 
 test("two blocks pasted together are refused instead of half-run", () => {
   const text =
-    "block-type: read\ncat a.ts\nblock-type: write\nf\n<<<<<<< SEARCH\nx\n=======\ny\n>>>>>>> REPLACE\n";
+    "block-type: read\ncat a.ts\nblock-type: write\nf\n<<<<<<< SEARCH\nx\n=======\n y\n>>>>>>> REPLACE\n";
   assert.throws(() => parseExecuteBlock(text), /more than one block/);
 });
 
@@ -250,10 +297,10 @@ test("stripping underscores does not turn block_type into a match", () => {
   );
 });
 
-test("decoration stripping does not make the match case-insensitive", () => {
-  assert.throws(
-    () => parseExecuteBlock("**Block-Type: READ**\ncat a.ts\n"),
-    /must start with/,
+test("decoration stripping also permits mixed-case keywords", () => {
+  assert.equal(
+    parseExecuteBlock("**Block-Type: READ**\ncat a.ts\n").blockType,
+    "read",
   );
 });
 
@@ -283,4 +330,11 @@ test("a decorated header-shaped line inside a SEARCH/REPLACE span is still conte
   const parsed = parseExecuteBlock(text);
   assert.equal(parsed.blockType, "write");
   assert.match(parsed.body, /\*\*block-type: read\*\*/);
+});
+
+test("a mixed-case second header is still refused", () => {
+  assert.throws(
+    () => parseExecuteBlock("BLOCK-TYPE: WRITE\nBLOCK-TYPE: READ\ncat a.ts\n"),
+    /more than one block/,
+  );
 });
