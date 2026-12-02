@@ -22,7 +22,7 @@ test("provider reports status in the webview instead of VS Code notifications", 
 test("status starts with the copy instructions", () => {
   assert.match(
     source,
-    /<span id="status"[^>]*>Click "Context" or press Enter inside an input to copy<\/span>/,
+    /<span id="status"[^>]*>Click "Initial Context" to copy it to your clipboard. Paste it into any chatbot, type your prompt, and hit Send.<\/span>/,
   );
 });
 
