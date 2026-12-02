@@ -62,6 +62,12 @@ export async function handleRun(
     const overrideGitignore = vscode.workspace
       .getConfiguration("reptclip")
       .get<boolean>("overrideGitignore", false);
+    const copyToClipboardEnabled = vscode.workspace
+      .getConfiguration("reptclip")
+      .get<boolean>("copyToClipboard", true);
+    const outputFileSetting = vscode.workspace
+      .getConfiguration("reptclip")
+      .get<string>("outputFile", "");
     const result = await generateContext(
       rootDir,
       message.state,
@@ -71,11 +77,11 @@ export async function handleRun(
       (text) => post({ type: "runProgress", text }),
     );
 
-    if (message.state.clipboard) {
+    if (copyToClipboardEnabled) {
       await copyToClipboard(result.markdown);
     }
-    if (message.state.outputFile.trim()) {
-      await writeOutputFile(rootDir, message.state.outputFile, result.markdown);
+    if (outputFileSetting.trim()) {
+      await writeOutputFile(rootDir, outputFileSetting, result.markdown);
     }
 
     post({
@@ -83,8 +89,8 @@ export async function handleRun(
       ok: true,
       fileCount: result.attachedFiles.length,
       structureFileCount: result.allFiles.length,
-      copiedToClipboard: message.state.clipboard,
-      writtenToFile: message.state.outputFile.trim().length > 0,
+      copiedToClipboard: copyToClipboardEnabled,
+      writtenToFile: outputFileSetting.trim().length > 0,
       tokenCount: result.tokenCount,
     });
   } catch (err) {
@@ -140,19 +146,22 @@ export async function runReadBlock(
       },
     });
 
-    if (state.clipboard) {
+    const copyToClipboardEnabled = config.get<boolean>("copyToClipboard", true);
+    const outputFileSetting = config.get<string>("outputFile", "");
+
+    if (copyToClipboardEnabled) {
       await copyToClipboard(result.markdown);
     }
-    if (state.outputFile.trim()) {
-      await writeOutputFile(rootDir, state.outputFile, result.markdown);
+    if (outputFileSetting.trim()) {
+      await writeOutputFile(rootDir, outputFileSetting, result.markdown);
     }
 
     const destinationStatus =
-      state.clipboard && state.outputFile.trim()
+      copyToClipboardEnabled && outputFileSetting.trim()
         ? "Context copied to clipboard and written to file"
-        : state.clipboard
+        : copyToClipboardEnabled
           ? "Context copied to clipboard"
-          : state.outputFile.trim()
+          : outputFileSetting.trim()
             ? "Context written to file"
             : "Context generated but not written anywhere (please enable Copy to clipboard or specify Ouput file path)";
 

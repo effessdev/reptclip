@@ -161,6 +161,15 @@ input[type="text"]:focus {
   outline-offset: -1px;
 }
 
+body.hide-exclude-field .pattern-divider {
+  display: none;
+}
+
+body.hide-exclude-field .pattern-column--attach {
+  flex-basis: 100%;
+  max-width: none;
+}
+
 @media (max-width: 700px) {
   .pattern-pair {
     flex-direction: column;
@@ -304,13 +313,6 @@ input[type="text"]:focus {
 
 body.hide-labels .hideable-label {
   display: none;
-}
-
-.checkboxes .output-file input[type="text"] {
-  flex: 1 1 auto;
-  width: auto;
-  min-width: 0;
-  display: block;
 }
 
 .actions {

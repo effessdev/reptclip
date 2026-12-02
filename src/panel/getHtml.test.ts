@@ -8,15 +8,6 @@ import { resolve } from "node:path";
 
 const source = readFileSync(resolve(__dirname, "getHtml.ts"), "utf8");
 
-test("output file field uses the same stacked-label layout as the other form fields", () => {
-  assert.match(
-    source,
-    /<label\s+for="output"\s+class="hideable-label">\s*Output file\s*<\/label>/s,
-  );
-  assert.match(source, /<input\s+type="text"\s+id="output"/);
-  assert.doesNotMatch(source, /<label[^>]*class="output-file"/);
-});
-
 test("provider reports status in the webview instead of VS Code notifications", () => {
   const provider = readFileSync(
     resolve(__dirname, "ReptClipViewProvider/index.ts"),
