@@ -368,24 +368,28 @@ The "Initial Context" button turns to "Context" and "Execute Block" button turns
 
 ## Settings
 
-Open VS Code's Settings (`Ctrl+,` / `Cmd+,`) and search for **"ReptClip"** to configure the default panel state used for any project that hasn't been opened in the panel yet (i.e. has no saved per-project state). Once a project has been used with the panel, its saved state takes over and these settings no longer apply to it.
+Open VS Code's Settings (`Ctrl+,` / `Cmd+,`) and search for **"ReptClip"** to configure the extension.
 
-| Setting                            | Default   | Description                                                                              |
-| ---------------------------------- | --------- | ---------------------------------------------------------------------------------------- |
-| `reptclip.defaultAttach`           | `""`      | Default value for the **Files to attach** field.                                         |
-| `reptclip.defaultExclude`          | `""`      | Default value for the **Files to exclude** field.                                        |
-| `reptclip.defaultClipboard`        | `true`    | Whether **Copy to clipboard** is checked by default.                                     |
-| `reptclip.defaultProjectStructure` | `true`    | Whether the **Project structure** section is checked by default.                         |
-| `reptclip.defaultDiffFormat`       | `true`    | Whether the **AI instructions** section is checked by default.                           |
-| `reptclip.defaultFiles`            | `true`    | Whether the **Files** section is checked by default.                                     |
-| `reptclip.includePromptSection`    | `true`    | Include the empty **Prompt** section at the end of the generated context.                |
-| `reptclip.defaultOutputFile`       | `""`      | Default value for the **Output file** field.                                             |
-| `reptclip.showLineCounts`          | `true`    | Show each file's raw line count in the **Project structure** section.                    |
-| `reptclip.warnOnSecrets`           | `true`    | Ask before copying text that looks like it contains a credential.                         |
-| `reptclip.aiInstructions`          | `""`      | Markdown that replaces the built-in **AI instructions** section; empty uses the default. |
-| `reptclip.searchBatchSize`         | `4194304` | Target combined file size in bytes for each `grep` search batch.                         |
-| `reptclip.searchTimeout`           | `15000`   | Overall wall-clock timeout in milliseconds for one `grep` search.                        |
-| `reptclip.overrideGitignore`       | `false`   | Let `.reptclipignore` negations (`!`) re-include git-ignored files. Reads only.          |
+The `default…` settings configure the default panel state used for any project that hasn't been opened in the panel yet (i.e. has no saved per-project state). Once a project has been used with the panel, its saved state takes over and these settings no longer apply to it. The other settings (clipboard, output file, labels, secrets warning, AI instructions, search, and ignore handling) apply at all times.
+
+| Setting                            | Default   | Description                                                                                                   |
+| ---------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------- |
+| `reptclip.defaultAttach`           | `""`      | Default value for the **Files to attach** field.                                                              |
+| `reptclip.defaultExclude`          | `""`      | Default value for the **Files to exclude** field.                                                             |
+| `reptclip.showExcludeField`        | `false`   | Show the **Files to exclude** text area in the panel.                                                         |
+| `reptclip.showLabels`              | `true`    | Show the descriptive labels above each field in the panel.                                                    |
+| `reptclip.defaultProjectStructure` | `true`    | Whether the **Project structure** section is checked by default.                                              |
+| `reptclip.defaultDiffFormat`       | `true`    | Whether the **AI instructions** section is checked by default.                                                |
+| `reptclip.defaultFiles`            | `true`    | Whether the **Files** section is checked by default.                                                          |
+| `reptclip.includePromptSection`    | `true`    | Include the empty **Prompt** section at the end of the generated context.                                     |
+| `reptclip.copyToClipboard`         | `true`    | Copy the generated context to the clipboard when **Context** or **Execute** runs.                             |
+| `reptclip.outputFile`              | `""`      | Workspace-relative path to also write the generated context to, e.g. `out.md`. Empty disables the file write. |
+| `reptclip.showLineCounts`          | `true`    | Show each file's raw line count in the **Project structure** section.                                         |
+| `reptclip.warnOnSecrets`           | `true`    | Ask before copying text that looks like it contains a credential.                                             |
+| `reptclip.aiInstructions`          | `""`      | Markdown that replaces the built-in **AI instructions** section; empty uses the default.                      |
+| `reptclip.searchBatchSize`         | `4194304` | Target combined file size in bytes for each `grep` search batch.                                              |
+| `reptclip.searchTimeout`           | `15000`   | Overall wall-clock timeout in milliseconds for one `grep` search.                                             |
+| `reptclip.overrideGitignore`       | `false`   | Let `.reptclipignore` negations (`!`) re-include git-ignored files. Reads only.                               |
 
 ## Frequently Asked Questions (FAQs)
 
