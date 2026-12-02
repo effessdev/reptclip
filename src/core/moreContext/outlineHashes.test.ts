@@ -128,6 +128,9 @@ test("a batch of outlines cannot leave the map over budget", async () => {
 
   assert.equal(result.commandCount, count);
   assert.equal(hashes.size, MAX_OUTLINE_HASHES);
-  assert.equal(hashes.has(path.join(root, "f0.ts")), false);
-  assert.equal(hashes.has(path.join(root, `f${count - 1}.ts`)), true);
+  // The map is keyed by the resolved path (`os.tmpdir()` can be the 8.3 short
+  // form on Windows), so compare the file names, not the joined path.
+  const stored = [...hashes.keys()].map((file) => path.basename(file));
+  assert.equal(stored.includes("f0.ts"), false);
+  assert.equal(stored.includes(`f${count - 1}.ts`), true);
 });
