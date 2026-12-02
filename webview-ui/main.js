@@ -157,7 +157,7 @@
   }
 
   function isSideBySideLayout() {
-    return !window.matchMedia("(max-width: 700px)").matches;
+    return !window.matchMedia("(max-width: 480px)").matches;
   }
 
   function getPatternFieldMinHeight(field) {
@@ -503,7 +503,7 @@
 
   if (divider) {
     divider.addEventListener("pointerdown", (event) => {
-      if (window.matchMedia("(max-width: 700px)").matches) {
+      if (window.matchMedia("(max-width: 480px)").matches) {
         return;
       }
       isResizing = true;

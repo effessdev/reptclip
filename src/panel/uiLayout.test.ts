@@ -25,10 +25,10 @@ test("panel keeps attach/exclude inputs in a responsive split layout", () => {
   assert.match(html, /pattern-divider/);
   assert.match(css, /pattern-pair/);
   assert.match(css, /pattern-divider/);
-  assert.match(css, /@media\s*\(max-width:\s*700px\)/i);
+  assert.match(css, /@media\s*\(max-width:\s*480px\)/i);
   assert.match(css, /resize:\s*none/i);
   assert.match(css, /min-height:\s*calc\(/i);
-  assert.match(webviewJs, /matchMedia\s*\(\s*"\(max-width:\s*700px\)"\s*\)/i);
+  assert.match(webviewJs, /matchMedia\s*\(\s*"\(max-width:\s*480px\)"\s*\)/i);
   assert.match(
     webviewJs,
     /style\.height\s*=\s*"auto"|scrollHeight|Math\.max\s*\(|style\.height\s*=\s*`\$\{\s*.*\s*\}px`/i,
