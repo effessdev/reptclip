@@ -18,15 +18,16 @@ import * as path from "node:path";
 
 /**
  * Tests the suite is expected to run, and the number of files it expects to
- * find. main runs 296 tests in 30 files; 304 in 32 with the webview smoke test
- * and the AI-instructions gate. A total floor alone cannot see a lost small
+ * find. main runs 304 tests in 32 files (the webview smoke test and the
+ * AI-instructions gate included); this branch adds two files of its own and
+ * runs 325. A total floor alone cannot see a lost small
  * file: half the files hold seven tests or fewer, and the slack that keeps
  * normal growth green also hides their absence. The file count closes that
  * hole; it does not change as tests are added to existing files. Deliberate
  * removals have to lower these constants in review.
  */
 const MIN_TESTS = 290;
-const MIN_TEST_FILES = 32;
+const MIN_TEST_FILES = 34;
 
 /**
  * A few tests are platform-gated (NTFS alternate data streams skip on Linux,
