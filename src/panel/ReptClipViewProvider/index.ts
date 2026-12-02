@@ -57,6 +57,9 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
       canUndo: !!rootDir && this.history.canUndo(rootDir),
       canRedo: !!rootDir && this.history.canRedo(rootDir),
       labels: loadLabelsEnabled(this.context),
+      showExcludeField: vscode.workspace
+        .getConfiguration("reptclip")
+        .get<boolean>("showExcludeField", false),
     });
 
     if (rootDir) {
@@ -79,6 +82,9 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
             canUndo: this.history.canUndo(rootDir),
             canRedo: this.history.canRedo(rootDir),
             labels: loadLabelsEnabled(this.context),
+            showExcludeField: vscode.workspace
+              .getConfiguration("reptclip")
+              .get<boolean>("showExcludeField", false),
           });
         }
       });

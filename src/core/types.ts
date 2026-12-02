@@ -43,6 +43,7 @@ export type HostToWebviewMessage =
       canUndo: boolean;
       canRedo: boolean;
       labels: boolean;
+      showExcludeField: boolean;
     }
   | {
       type: "runResult";

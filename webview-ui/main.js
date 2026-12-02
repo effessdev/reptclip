@@ -31,6 +31,9 @@
   // The attach/exclude boxes drive autocomplete; the output box does not.
   const patternFields = [els.attach, els.exclude];
 
+  // Set from the "init" message; reptclip.showExcludeField defaults to false.
+  let showExcludeField = false;
+
   // --- Token highlighting -------------------------------------------------
   // Textareas can't color individual tokens, so a read-only "backdrop" div
   // sits behind each one (with transparent textarea text on top) and mirrors
@@ -255,7 +258,8 @@
     const shouldShow = els.files.checked;
     els.patternPair.hidden = !shouldShow;
     els.attachSection.hidden = !shouldShow;
-    els.excludeSection.hidden = !shouldShow;
+    els.excludeSection.hidden = !shouldShow || !showExcludeField;
+    document.body.classList.toggle("hide-exclude-field", !showExcludeField);
   }
 
   function clamp(value, min, max) {
@@ -571,6 +575,7 @@
       els.labels.checked =
         message.labels !== undefined ? !!message.labels : true;
       document.body.classList.toggle("hide-labels", !els.labels.checked);
+      showExcludeField = !!message.showExcludeField;
       updateFileControlsVisibility();
       syncPatternFieldHeights();
       els.warning.hidden = message.hasWorkspace;

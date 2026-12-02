@@ -67,6 +67,11 @@
           "default": "",
           "markdownDescription": "Default value for the **Files to exclude** field on a project that has no saved ReptClip state yet."
         },
+        "reptclip.showExcludeField": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Show the **Files to exclude** text area in the panel. Hidden by default."
+        },
         "reptclip.defaultProjectStructure": {
           "type": "boolean",
           "default": true,

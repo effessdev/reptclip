@@ -161,6 +161,15 @@ input[type="text"]:focus {
   outline-offset: -1px;
 }
 
+body.hide-exclude-field .pattern-divider {
+  display: none;
+}
+
+body.hide-exclude-field .pattern-column--attach {
+  flex-basis: 100%;
+  max-width: none;
+}
+
 @media (max-width: 700px) {
   .pattern-pair {
     flex-direction: column;
