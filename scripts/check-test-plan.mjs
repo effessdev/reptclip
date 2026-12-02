@@ -17,11 +17,11 @@ import { createRequire } from "node:module";
 import * as path from "node:path";
 
 /**
- * Tests the suite is expected to run. main runs 138; the floor sits below it
- * so an accidental discovery failure is caught without pinning the exact count.
- * Raise it when the suite grows.
+ * Tests the suite is expected to run. main runs 297 (301 with the outline
+ * branch); the floor sits ~2% below so a lost test file is caught without
+ * pinning the exact count. Raise it when the suite grows.
  */
-const MIN_TESTS = 130;
+const MIN_TESTS = 290;
 
 /**
  * A few tests are platform-gated (NTFS alternate data streams skip on Linux,
