@@ -232,6 +232,26 @@ body.hide-exclude-field .pattern-column--attach {
     flex: 1 1 auto;
     min-width: 0;
   }
+
+  /* When "Files" is unchecked, main.js hides #pattern-pair (see the
+     [hidden] rule below), leaving checkboxes as the row's only visible
+     item. Without this, the 200px fixed width above would still apply
+     and leave the freed space empty instead of letting checkboxes fill
+     it. */
+  .top-row:has(#pattern-pair[hidden]) .section.checkboxes {
+    flex: 1 1 auto;
+  }
+}
+
+/* main.js toggles visibility of #pattern-pair (and its two sections) via
+   the `hidden` attribute when the "Files" checkbox is unchecked. Without
+   this rule, the flex/display rules above (.top-row #pattern-pair, at
+   both narrow and wide widths) win on specificity over the browser's
+   built-in `[hidden] { display: none }` rule, so the element kept its
+   flex slot and reserved space instead of actually disappearing. This
+   selector's specificity beats both of those rules at every width. */
+.top-row #pattern-pair[hidden] {
+  display: none;
 }
 
 /* Sidebar / narrow-panel layout. The actions row (Context, Execute, status,
