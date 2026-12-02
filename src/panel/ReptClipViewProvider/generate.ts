@@ -169,12 +169,11 @@ export async function runReadBlock(
             ? "Context written to file"
             : "Context generated but not written anywhere (please enable Copy to clipboard or specify Ouput file path)";
 
-    // One block can name the same file twice (`outline a.ts` then
-    // `read-lines a.ts`); the reader is told how many files it got, not how
-    // many sections.
-    const attachedFileCount = new Set(result.attachedFiles).size;
+    // `moreContext` keys attachments by resolved path (`./a.ts` and `a.ts`
+    // are one file, and case is folded on Windows), so the length is already
+    // the number of files, not of sections.
     const statusText =
-      `${destinationStatus}. ${attachedFileCount} file(s) attached, ` +
+      `${destinationStatus}. ${result.attachedFiles.length} file(s) attached, ` +
       `${result.searchCount} search(es) run, ${result.searchResultCount} result(s) found. ` +
       `~${formatTokenCount(result.tokenCount)} token(s).`;
 

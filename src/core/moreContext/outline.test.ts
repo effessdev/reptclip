@@ -548,7 +548,10 @@ test("a success clears the consecutive-timeout count", async () => {
     outlineTimeoutBudget: 2,
     outlineProvider: () => {
       calls += 1;
-      if (calls === 1) {
+      // Timeout, success, timeout, then successes. Without the reset the two
+      // timeouts would be consecutive and the breaker would open at the third
+      // file, so `calls` is what makes this test able to fail.
+      if (calls === 1 || calls === 3) {
         return new Promise(() => undefined);
       }
       return Promise.resolve({
@@ -557,11 +560,10 @@ test("a success clears the consecutive-timeout count", async () => {
     },
   });
 
-  // One timeout, then a working answer: the breaker never opens.
   assert.equal(calls, 5);
   assert.equal(
     (result.markdown.match(/No symbol outline is available/g) ?? []).length,
-    1,
+    2,
   );
 });
 

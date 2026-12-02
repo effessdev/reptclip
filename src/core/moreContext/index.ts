@@ -190,7 +190,7 @@ async function renderOutlineCommand(
   let hash: string | undefined;
   if (options.outlineProvider && !breaker.open) {
     const timeoutMs = options.outlineTimeoutMs ?? DEFAULT_OUTLINE_TIMEOUT_MS;
-    const started = Date.now();
+    const started = performance.now();
     let timedOut = false;
     try {
       const result = await withOutlineTimeout(
@@ -208,7 +208,8 @@ async function renderOutlineCommand(
       }
     } catch {
       // A language server that throws, or hands back something unrenderable,
-      // is a missing map — not a failed block.
+      // is a missing map for this file. A throw after the deadline still
+      // counts as a dead server through the elapsed-time check below.
       body = "";
     }
     // A caller-side timeout can be slower than the provider's own cap (the
@@ -216,7 +217,7 @@ async function renderOutlineCommand(
     // that the server, not the file, is the problem. A rendered map is a
     // success regardless of elapsed time: the provider call runs before the
     // race starts, so synchronous work would otherwise punish a healthy server.
-    const slow = Date.now() - started >= timeoutMs;
+    const slow = performance.now() - started >= timeoutMs;
     if (body) {
       breaker.timeouts = 0;
     } else if (timedOut || slow) {
@@ -235,18 +236,30 @@ async function renderOutlineCommand(
     );
   }
 
-  options.outlineHashes &&
+  if (options.outlineHashes) {
     rememberOutlineHash(
       options.outlineHashes,
       command.absPath,
       hash ?? outlineHash(content),
     );
+  }
   return fencedSection(command.line, body);
 }
 
 // -----------------------------------------------------------------------------
 // Public entry point
 // -----------------------------------------------------------------------------
+
+/**
+ * How "the same file" is decided for the attachment count. `relPath` keeps the
+ * spelling the reader typed, while the resolved path is what the file system
+ * opens: `./a.ts` and `a.ts` are one file everywhere, and `A.ts` and `a.ts` are
+ * one file on Windows. Case folding elsewhere would be wrong on a
+ * case-sensitive volume.
+ */
+function attachmentKey(absPath: string): string {
+  return process.platform === "win32" ? absPath.toLowerCase() : absPath;
+}
 
 /**
  * Executes a validated command list in order. Only the listed files and
@@ -271,7 +284,10 @@ export async function moreContext(
     overrideGitignore: options.overrideGitignore,
   });
   const sections: string[] = [];
-  const attachedFiles: string[] = [];
+  // Keyed by the resolved path: two spellings of one file (`./a.ts`, `A.ts`
+  // on Windows) are one attachment, and the reader is told how many files it
+  // got, not how many sections.
+  const attachedFiles = new Map<string, string>();
   let searchCount = 0;
   let searchResultCount = 0;
   // Shared by every outline in this block: a server that stopped answering
@@ -289,12 +305,12 @@ export async function moreContext(
   for (const command of validated) {
     if (command.kind === "outline") {
       sections.push(await renderOutlineCommand(command, options, outlineBreaker));
-      attachedFiles.push(command.relPath);
+      attachedFiles.set(attachmentKey(command.absPath), command.relPath);
       continue;
     }
     if (command.kind !== "grep") {
       sections.push(await renderFileCommand(command, options.outlineHashes));
-      attachedFiles.push(command.relPath);
+      attachedFiles.set(attachmentKey(command.absPath), command.relPath);
       continue;
     }
 
@@ -322,7 +338,7 @@ export async function moreContext(
   return {
     markdown,
     allFiles: [],
-    attachedFiles,
+    attachedFiles: [...attachedFiles.values()],
     commandCount: validated.length,
     searchCount,
     searchResultCount,
