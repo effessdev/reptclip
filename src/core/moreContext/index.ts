@@ -221,10 +221,13 @@ export async function moreContext(
   // Outline hashes are staged, not written straight through: a batch that
   // fails half-way never reaches the model, so remembering what it outlined
   // would make a later `read-lines` compare against a map nobody received.
-  // The caller's map is updated only after every command has rendered.
-  const stagedHashes = options.outlineHashes
+  // `startHashes` is the snapshot the write-back is measured against: entries
+  // this call did not change must not be re-committed, or a concurrent call's
+  // newer hash would be reverted to the value seen at the start.
+  const startHashes = options.outlineHashes
     ? new Map(options.outlineHashes)
     : undefined;
+  const stagedHashes = startHashes ? new Map(startHashes) : undefined;
 
   // Validate the complete batch before reading files or running searches.
   const validated = await validateCommands(rootDir, commands, {
@@ -280,10 +283,13 @@ export async function moreContext(
   const markdown = sections.join("\n\n") + (sections.length > 0 ? "\n" : "");
 
   // Every command rendered: the maps in this batch are the ones the reader
-  // actually receives, so their fingerprints can be trusted from here on.
-  if (stagedHashes && options.outlineHashes) {
+  // actually receives. Commit only the entries this call produced, so a hash
+  // another call wrote while this one was running survives.
+  if (startHashes && stagedHashes && options.outlineHashes) {
     for (const [key, value] of stagedHashes) {
-      options.outlineHashes.set(key, value);
+      if (startHashes.get(key) !== value) {
+        options.outlineHashes.set(key, value);
+      }
     }
   }
 

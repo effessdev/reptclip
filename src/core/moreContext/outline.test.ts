@@ -273,15 +273,40 @@ test("an outline and a read-lines in one batch share the staged map", async () =
   await fs.writeFile(path.join(root, "a.ts"), "one\ntwo\n", "utf8");
   const hashes = new Map<string, string>();
 
+  // A hash that does not match the disk makes the reader's choice observable:
+  // the note appears only if `read-lines` sees the hash the outline staged in
+  // this same batch. Without it the section would be silent either way.
   const result = await moreContext(root, "outline a.ts\nread-lines a.ts 1 2", {
     outlineHashes: hashes,
     outlineProvider: async () => ({
       symbols: [{ kind: "function", name: "two", line: 2 }],
+      hash: outlineHash("a different text"),
     }),
   });
 
-  assert.ok(!result.markdown.includes(STALE_NOTE));
+  assert.ok(result.markdown.includes(STALE_NOTE));
   assert.equal(hashes.size, 1);
+});
+
+test("a concurrent caller's newer hash is not reverted", async () => {
+  const root = await makeRoot("reptclip-outline-concurrent-");
+  await fs.writeFile(path.join(root, "a.ts"), "one\ntwo\n", "utf8");
+  const hashes = new Map<string, string>([["other.ts", "old"]]);
+
+  await moreContext(root, "outline a.ts", {
+    outlineHashes: hashes,
+    outlineProvider: async () => {
+      // Another Execute click commits newer hashes for files this call never
+      // touches, while this one is still rendering.
+      hashes.set("other.ts", "new");
+      hashes.set("third.ts", "newer");
+      return { symbols: [{ kind: "function", name: "two", line: 2 }] };
+    },
+  });
+
+  assert.equal(hashes.get("other.ts"), "new");
+  assert.equal(hashes.get("third.ts"), "newer");
+  assert.equal(hashes.size, 3, "the outlined file is added, the others survive");
 });
 
 test("a read-lines after the file changed carries a stale note", async () => {
