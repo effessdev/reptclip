@@ -20,7 +20,7 @@ export function defaultUiState(): UiState {
     exclude: "",
     projectStructure: true,
     diffFormat: true,
-    files: true,
+    files: false,
   };
 }
 
