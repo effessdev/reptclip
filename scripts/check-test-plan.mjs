@@ -17,7 +17,7 @@ import { createRequire } from "node:module";
 import * as path from "node:path";
 
 /**
- * Tests the suite is expected to run. main runs 297 (301 with the outline
+ * Tests the suite is expected to run. main runs 297 (302 with the outline
  * branch); the floor sits ~2% below so a lost test file is caught without
  * pinning the exact count. Raise it when the suite grows.
  */
