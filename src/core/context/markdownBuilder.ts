@@ -25,7 +25,7 @@ export interface BuildMarkdownInput {
   lineCounts?: Record<string, number | undefined>;
 }
 
-// Instruction block appended after the project structure when the
+// Instruction block placed before the project structure when the
 // "AI instructions" checkbox is on. Lives in a markdown file so the inline
 // code spans and the 3-/4-backtick fences can be edited as raw markdown
 // without escaping. esbuild inlines it as a string at build time (see the
@@ -39,14 +39,21 @@ function removeHtmlComments(markdown: string): string {
 
 /**
  * Produces the same overall shape as the original CLI's output:
+ *   # AI instructions     (optional, Search/Replace instructions)
  *   # Project structure   (optional, full non-ignored tree)
- *   ## AI instructions    (optional, Search/Replace instructions)
  *   # Files               (optional, one section containing attached files)
  *     ## <path>           (one subsection per attached file)
  *   # Prompt              (optional tail)
  */
 export function buildMarkdown(input: BuildMarkdownInput): string {
   const parts: string[] = [];
+
+  if (input.includeDiffFormat) {
+    const override = input.aiInstructions?.trim();
+    parts.push(
+      removeHtmlComments(override ? override : AI_INSTRUCTIONS_SECTION),
+    );
+  }
 
   if (input.includeStructure) {
     const lines = input.lineCounts
@@ -61,13 +68,6 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
     const listing = lines.join("\n");
     const fence = fenceFor(listing);
     parts.push(`${heading}\n\n${fence}\n${listing}\n${fence}`);
-  }
-
-  if (input.includeDiffFormat) {
-    const override = input.aiInstructions?.trim();
-    parts.push(
-      removeHtmlComments(override ? override : AI_INSTRUCTIONS_SECTION),
-    );
   }
 
   if (input.includeFiles) {

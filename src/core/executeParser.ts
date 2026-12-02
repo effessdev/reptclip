@@ -15,17 +15,61 @@ export interface ParsedExecuteBlock {
 // but not by a line break, so a split "block-type:" line cannot be mistaken
 // for one block and leave a second, differently-typed block unread.
 //
-// Header matching is loose: whitespace, tabs, asterisks, underscores, and
-// backticks are stripped out entirely (so markdown emphasis or inline code
-// wrapped around the header doesn't matter), and then leading hyphens and
-// `>` symbols are stripped (so a list-item marker or blockquote prefix in
-// front of the header doesn't matter either).
+// Header matching is loose and case-insensitive: whitespace, tabs,
+// asterisks, underscores, and backticks are stripped out entirely (so
+// markdown emphasis or inline code wrapped around the header doesn't matter),
+// leading hyphens and `>` symbols are stripped (so a list-item marker or
+// blockquote prefix doesn't matter), and the normalized text is lowercased.
 const FIRST_LINE = /^(.*?)(?:\r?\n|$)/;
 const NORMALIZED_HEADER = /^block-type:(read|write)$/;
 const NORMALIZED_ANOTHER_HEADER = /^block-type:(?:read|write)?$/;
 
 function normalizeHeaderLine(line: string): string {
-  return line.replace(/[\s*_`]/g, "").replace(/^[->]+/, "");
+  return line
+    .replace(/[\s*_`]/g, "")
+    .replace(/^[->]+/, "")
+    .toLowerCase();
+}
+
+/**
+ * Accept an execute block when the whole clipboard is wrapped in a Markdown
+ * code fence. The opening fence may contain an info string and must use at
+ * least three backticks or tildes. The closing fence must use the same
+ * character and at least as many characters.
+ */
+function unwrapCodeBlock(text: string): string {
+  const first = FIRST_LINE.exec(text)!;
+  const opening = /^ {0,3}(`{3,}|~{3,})([^`~]*)$/.exec(first[1]);
+  if (!opening) {
+    return text;
+  }
+
+  const openingFence = opening[1];
+  const openingLength = openingFence.length;
+  const openingCharacter = openingFence[0];
+  const inner = text.slice(first[0].length);
+  if (inner.length === 0) {
+    return text;
+  }
+
+  let end = inner.length;
+  if (inner.endsWith("\r\n")) {
+    end -= 2;
+  } else if (inner.endsWith("\n") || inner.endsWith("\r")) {
+    end -= 1;
+  }
+
+  const lastLf = inner.lastIndexOf("\n", end - 1);
+  const closingStart = lastLf + 1;
+  const closingLine = inner.slice(closingStart, end);
+  const closing = new RegExp(`^ {0,3}(${openingCharacter}{3,})[ \t]*$`).exec(
+    closingLine,
+  );
+  if (!closing || closing[1].length < openingLength) {
+    return text;
+  }
+
+  return inner.slice(0, closingStart);
 }
 
 /**
@@ -69,19 +113,16 @@ export function parseExecuteBlock(text: string): ParsedExecuteBlock {
   // includes the empty line after the fence. A byte-order mark can sit before
   // the header or before those lines, so it is removed after them.
   const clean = text.replace(/^\s*\r?\n/, "").replace(/^\uFEFF+/, "");
-  const lineMatch = FIRST_LINE.exec(clean)!;
+  const unwrapped = unwrapCodeBlock(clean);
+  const content = unwrapped.replace(/^\s*\r?\n/, "").replace(/^\uFEFF+/, "");
+  const lineMatch = FIRST_LINE.exec(content)!;
   const headerMatch = NORMALIZED_HEADER.exec(normalizeHeaderLine(lineMatch[1]));
   if (!headerMatch) {
-    if (/^\s*```/.test(clean)) {
-      throw new Error(
-        "Clipboard starts with a code fence. Copy the block content without the surrounding ``` lines.",
-      );
-    }
     throw new Error(
       'Clipboard must start with "block-type: read" or "block-type: write".',
     );
   }
-  const body = clean.slice(lineMatch[0].length);
+  const body = content.slice(lineMatch[0].length);
   // Running only the first block would silently ignore the rest, so refuse.
   if (hasSecondBlockHeader(body)) {
     throw new Error(

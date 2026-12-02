@@ -61,7 +61,6 @@ export async function handleExecute(
       rootDir,
       parsed.body,
       message.state,
-      context,
       post,
     );
     post({

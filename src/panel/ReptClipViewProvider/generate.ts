@@ -113,7 +113,6 @@ export async function runReadBlock(
   rootDir: string,
   body: string,
   state: UiState,
-  context: vscode.ExtensionContext,
   post: Post,
 ): Promise<{ success: boolean; statusText: string }> {
   try {

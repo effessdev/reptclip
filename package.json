@@ -6,6 +6,7 @@
   "icon": "media/icon.png",
   "publisher": "effessdev",
   "private": true,
+  "license": "GPL-3.0-only",
   "engines": {
     "vscode": "^1.85.0"
   },
