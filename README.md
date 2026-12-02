@@ -22,28 +22,28 @@ Installing the extension adds a **ReptClip** tab to the bottom panel in VS Code.
 
 You can move it anywhere you want (like the sidebar), and the ReptClip UI will adapt!
 
-### Step 1: Copy context to clipboard
+### Step 1: Copy initial context to clipboard
 
-By default, the context consists of the following sections in this order, all in Markdown:
+By default, initial context consists of the following sections in this order, all in Markdown:
 
 1. **AI instructions**: For the chatbot.
 2. **Project structure**: A list of the relative paths to all un-ignored files along with a raw line count.
 3. **Files**: The files you attached.
-4. **Prompt**: An empty `# Prompt\n\n` section to put your prompt. Enabled by default; turn it off with the `reptclip.includePromptSection` setting.
 
-Use "Files to attach" text box to attach files to the context. You can use relative paths or glob patterns (e.g., `**/*.py` to add all Python files). You will get **live suggestion dropdowns** and **syntax highlighting** as you type. Press "Enter" or click the "Context" button to copy the context **straight to your clipboard**. [See example context](#example-context)
+Use "Files to attach" text box to attach files to the context. You can use relative paths or glob patterns (e.g., `**/*.py` to add all Python files). You will get **live suggestion dropdowns** and **syntax highlighting** as you type. Press "Enter" or click the "Initial Context" button to copy the initial context **straight to your clipboard**. [See example initial context](#example-context)
 
-You can toggle the **AI instructions**, **Project structure**, and **Files** sections using these checkboxes:
-
-<img width="494" alt="image" src="https://github.com/user-attachments/assets/68c46ca1-32b1-4d18-b642-e6521896a292" />
-
-### Step 2: Paste the context into your chatbot, type the prompt, and hit Send
+### Step 2: Paste the initial context into your chatbot, type the prompt, and hit Send
 
 The chatbot will give you a single code block. Its first line identifies what ReptClip should do: `block-type: read` for requests to read or search the project, or `block-type: write` for Search/Replace changes. The body contains the commands or changes for that operation. A `read` block is handled by the cat/outline/grep/read-lines pipeline; a `write` block is handled by the Search/Replace pipeline. The write pipeline covers line removals, additions, edits, updates, file moves or renames, file creation, and file deletion.
 
 ### Step 3: Execute the response
 
-Copy the block's content, without the surrounding ``` lines, and click **Execute**. If the code block is a read block, ReptClip executes the commands and copies their output to your clipboard, so you can paste it back to the chatbot. If its a write block, ReptClip applies those changes to your project, and copies the output to the clipboard. Paste it back to the chatbot to continue to your next task. Undo and Redo are available for applied changes!
+Copy the block's content, and click **Execute Block**. There are two types of blocks:
+
+1. **Read Blocks (starts with `block-type: read`)**: Reads files fully or partially and perform searches.
+2. **Write Blocks (starts with `block-type: write`)**: To Edit, create, delete, move, or rename files.
+
+Clicking Execute will copy the output to your clipboard. Paste it back to the chatbot to continue to your next task. Undo and Redo are available for applied changes.
 
 ## Features
 
@@ -57,12 +57,11 @@ Every box, checkbox, and output path is remembered per project, so returning to 
 
 ### Context customization
 
-The generated context has the following sections. The first three can be toggled ON or OFF with their own checkboxes in the panel:
+The generated context has the following sections, each can be toggled ON or OFF from the panel:
 
 - **AI instructions:** contains the instructions regarding how to generate the output.
 - **Project structure:** lists the relative paths to all files in the project that have not been ignored using `.gitignore`, with their line count.
 - **Files:** the files you attached (specified in "Files to attach" text box).
-- **Prompt section:** an empty `# Prompt\n\n` section to type in your prompt. It has no checkbox; toggle it with the `reptclip.includePromptSection` setting.
 
 <a id="example-context"></a>
 
@@ -95,9 +94,9 @@ Do not make mistakes.
 ```
 
 # Prompt
-
-<- Cursor lands here. You can quickly start typing.
 ````
+
+You can type your prompt in the `# Prompt` section. It's left empty.
 
 To view the full contents of the "AI instructions" section, see [ai-instructions.md](./src/core/ai-instructions.md).
 
@@ -341,20 +340,15 @@ The UI consists of the following sections:
 
 - **Text boxes:**
   - **Files to attach:** Specify which files you want to include in the context. Enter relative file paths or glob patterns to match multiple files. Syntax highlighting and suggestions are supported!
-  - **Files to exclude:** Specify which files to exclude from the attached files.
-  - **Output file:** Empty by default. If you provide a relative or absolute path, the context will also be written to that file.
+  - **Files to exclude (off by default):** Specify which files to exclude from the attached files.
 
 - **Buttons:**
-  - **Context:** Clicking this button copies the project context to your clipboard.
-  - **Execute:** Reads the entire block from your clipboard, including its `block-type: read` or `block-type: write` header, and routes the body through the corresponding pipeline. Read results are copied to the clipboard and/or written to the output file; write blocks apply their changes.
+  - **Initial Context:** Clicking this button copies the project context to your clipboard.
+  - **Execute Block:** Reads the entire block from your clipboard, including its `block-type: read` or `block-type: write` header, and routes the body through the corresponding pipeline. Read results are copied to the clipboard and/or written to the output file; write blocks apply their changes.
   - **Button with a counterclockwise arrow icon:** Undoes the last diff (supports up to the last 10 diffs).
   - **Button with a clockwise arrow icon:** Redoes the last undone diff.
 
-- **Other settings (checkboxes):**
-  - **Copy to clipboard:** Whether to copy the context to the clipboard.
-  - **Show labels:** Uncheck this to hide labels in the UI to save space.
-
-The space between the **Execute** button and the undo button is used to display status messages and errors, including a rough estimate of the generated context's token count (e.g., `~1.2K token(s)` or `~1.2M token(s)`), shown after "Context" or a read-block execution finishes.
+The space between the **Execute Block** button and the undo button is used to display status messages and errors, including a rough estimate of the generated context's token count (e.g., `~1.2K token(s)` or `~1.2M token(s)`), shown after "Context" or a read-block execution finishes.
 
 ## Settings
 
