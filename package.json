@@ -67,10 +67,15 @@
           "default": "",
           "markdownDescription": "Default value for the **Files to exclude** field on a project that has no saved ReptClip state yet."
         },
-        "reptclip.defaultClipboard": {
+        "reptclip.showExcludeField": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Show the **Files to exclude** text area in the panel. Hidden by default."
+        },
+        "reptclip.showLabels": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Whether **Copy to clipboard** is checked by default on a project that has no saved ReptClip state yet."
+          "markdownDescription": "Show the descriptive labels above each field in the panel (e.g. **Sections to include in the context**, **Files to attach**)."
         },
         "reptclip.defaultProjectStructure": {
           "type": "boolean",
@@ -92,10 +97,15 @@
           "default": true,
           "markdownDescription": "Whether the **Prompt** section is checked by default on a project that has no saved ReptClip state yet."
         },
-        "reptclip.defaultOutputFile": {
+        "reptclip.copyToClipboard": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Copy the generated context to the clipboard when **Context** or **Execute** runs."
+        },
+        "reptclip.outputFile": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Default value for the **Output file** field on a project that has no saved ReptClip state yet."
+          "markdownDescription": "Workspace-relative path to also write the generated context to, e.g. `out.md`. Leave empty to not write a file."
         },
         "reptclip.showLineCounts": {
           "type": "boolean",
