@@ -18,14 +18,15 @@ import * as path from "node:path";
 
 /**
  * Tests the suite is expected to run, and the number of files it expects to
- * find. main runs 296 tests in 30 files. A total floor alone cannot see a lost
+ * find. main runs 296 tests in 30 files, 300 in 31 with the webview smoke test.
+ * A total floor alone cannot see a lost
  * small file: half the files hold seven tests or fewer, and the slack that
  * keeps normal growth green also hides their absence. The file count closes
  * that hole; it does not change as tests are added to existing files.
  * Deliberate removals have to lower these constants in review.
  */
 const MIN_TESTS = 290;
-const MIN_TEST_FILES = 30;
+const MIN_TEST_FILES = 31;
 
 /**
  * A few tests are platform-gated (NTFS alternate data streams skip on Linux,
