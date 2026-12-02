@@ -57,7 +57,6 @@ export function getConfiguredDefaultUiState(): UiState {
     ),
     diffFormat: config.get<boolean>("defaultDiffFormat", defaults.diffFormat),
     files: config.get<boolean>("defaultFiles", defaults.files),
-    promptTail: config.get<boolean>("defaultPromptTail", defaults.promptTail),
   };
 }
 

@@ -12,7 +12,6 @@ export interface UiState {
   projectStructure: boolean;
   diffFormat: boolean;
   files: boolean;
-  promptTail: boolean;
 }
 
 export function defaultUiState(): UiState {
@@ -22,7 +21,6 @@ export function defaultUiState(): UiState {
     projectStructure: true,
     diffFormat: true,
     files: true,
-    promptTail: true,
   };
 }
 
