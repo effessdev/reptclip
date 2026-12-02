@@ -48,6 +48,10 @@ const KIND_LABELS = [
  * a large project, a Python environment still indexing) can take seconds, but
  * a block that waits that long looks broken; past this point the command
  * returns the file's text instead, which is always correct, just larger.
+ *
+ * Keep this no shorter than core's `DEFAULT_OUTLINE_TIMEOUT_MS` (the same 1500
+ * today): the panel answers `undefined` first, and core classifies a slow
+ * `undefined` as a dead server.
  */
 export const DEFAULT_OUTLINE_TIMEOUT_MS = 1500;
 

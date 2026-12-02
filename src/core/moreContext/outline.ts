@@ -25,8 +25,9 @@ export const MAX_OUTLINE_NAME = 200;
 /**
  * How long one provider call may take. A language server that is starting,
  * stuck or gone must not hold the block; past this the file's text is used.
- * The panel's provider has its own cap, so this is the floor's backstop for
- * any provider, including one that never settles.
+ * The panel's provider has its own cap (the same 1500 today) which expires
+ * first and answers `undefined`; core's elapsed-time check only classifies that
+ * answer, so lowering this below the panel's cap would race it instead.
  */
 export const DEFAULT_OUTLINE_TIMEOUT_MS = 1500;
 
