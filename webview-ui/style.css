@@ -264,11 +264,6 @@ body.hide-exclude-field .pattern-column--attach {
     padding: 8px 10px;
   }
 
-  .section.checkboxes .checkbox {
-    display: flex;
-    margin-right: 0;
-  }
-
   .actions {
     flex-wrap: wrap;
     row-gap: 8px;
