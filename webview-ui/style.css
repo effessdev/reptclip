@@ -285,6 +285,16 @@ body.hide-exclude-field .pattern-column--attach {
     flex: 1 1 0;
     width: auto;
   }
+
+  button#runBtn .label-full,
+  button#executeBtn .label-full {
+    display: none;
+  }
+
+  button#runBtn .label-short,
+  button#executeBtn .label-short {
+    display: inline;
+  }
 }
 
 /* Token highlighting for the attach/exclude boxes. The backdrop mirrors the
@@ -397,6 +407,10 @@ body.hide-labels .hideable-label {
   gap: 0;
   margin-left: auto;
   flex: 0 0 auto;
+}
+
+.label-short {
+  display: none;
 }
 
 button#runBtn,

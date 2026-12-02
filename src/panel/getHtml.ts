@@ -81,8 +81,8 @@ export function getHtml(
   </div>
 
   <div class="actions">
-    <button id="runBtn" type="button">Initial Context</button>
-    <button id="executeBtn" type="button" title='Run a "block-type: read" (cat/outline/grep/read-lines) or "block-type: write" (Search/Replace) block from the clipboard'>Execute Block</button>
+    <button id="runBtn" type="button"><span class="label-full">Initial Context</span><span class="label-short">Context</span></button>
+    <button id="executeBtn" type="button" title='Run a "block-type: read" (cat/outline/grep/read-lines) or "block-type: write" (Search/Replace) block from the clipboard'><span class="label-full">Execute Block</span><span class="label-short">Execute</span></button>
     <span id="status" class="status" aria-live="polite">Click "Initial Context" to copy it to your clipboard. Paste it into any chatbot, type your prompt, and hit Send.</span>
     <span class="undo-redo-group">
       <button id="undoBtn" type="button" title="Undo the last applied diff" aria-label="Undo" disabled>
