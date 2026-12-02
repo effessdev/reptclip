@@ -14,15 +14,16 @@ import type {
 } from "./types";
 
 /**
- * Pre-flight, all-or-nothing: every cat path must clear the embedding guard
- * and be a real file; every grep path must clear the guard and be a file or
- * directory ("." means the project root). Nothing is read or searched until
+ * Pre-flight, all-or-nothing: every cat/outline path must clear the embedding
+ * guard and be a real file; every grep path must clear the guard and be a file
+ * or directory ("." means the project root). Nothing is read or searched until
  * the whole list passes.
  */
 export async function validateCommands(
   rootDir: string,
   commands: MoreContextCommand[],
   scanner: ScannerOptions = {},
+  outlineHashes?: Map<string, string>,
 ): Promise<ValidatedCommand[]> {
   const guard = createEmbeddingGuard(rootDir, scanner);
   const rejected: string[] = [];
@@ -55,13 +56,20 @@ export async function validateCommands(
     );
     if (absPath === undefined) continue;
 
-    if (command.kind === "cat") {
+    if (command.kind === "cat" || command.kind === "outline") {
       validated.push({ ...command, absPath });
       continue;
     }
 
     const totalLines = await countFileLines(absPath);
-    if (totalLines !== undefined && command.startLine > totalLines) {
+    if (
+      totalLines !== undefined &&
+      command.startLine > totalLines &&
+      // A file that shrank below a line this outline promised is exactly the
+      // stale case: let it through so the read can carry the note, instead of
+      // failing the block with a line count the reader cannot act on.
+      !outlineHashes?.has(absPath)
+    ) {
       rejected.push(
         `${command.relPath} (start_line ${command.startLine} exceeds file's line count of ${totalLines})`,
       );
