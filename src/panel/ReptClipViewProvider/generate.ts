@@ -68,6 +68,9 @@ export async function handleRun(
     const outputFileSetting = vscode.workspace
       .getConfiguration("reptclip")
       .get<string>("outputFile", "");
+    const includePromptSection = vscode.workspace
+      .getConfiguration("reptclip")
+      .get<boolean>("includePromptSection", true);
     const result = await generateContext(
       rootDir,
       message.state,
@@ -75,6 +78,7 @@ export async function handleRun(
       aiInstructions,
       { overrideGitignore },
       (text) => post({ type: "runProgress", text }),
+      includePromptSection,
     );
 
     if (copyToClipboardEnabled) {

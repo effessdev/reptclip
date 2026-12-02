@@ -15,7 +15,6 @@
     structure: document.getElementById("structure"),
     diffFormat: document.getElementById("diffFormat"),
     files: document.getElementById("files"),
-    promptTail: document.getElementById("promptTail"),
     runBtn: document.getElementById("runBtn"),
     executeBtn: document.getElementById("executeBtn"),
     undoBtn: document.getElementById("undoBtn"),
@@ -154,7 +153,6 @@
       projectStructure: els.structure.checked,
       diffFormat: els.diffFormat.checked,
       files: els.files.checked,
-      promptTail: els.promptTail.checked,
     };
   }
 
@@ -534,7 +532,7 @@
 
   window.addEventListener("resize", syncPatternFieldHeights);
 
-  [els.structure, els.diffFormat, els.files, els.promptTail].forEach((el) => {
+  [els.structure, els.diffFormat, els.files].forEach((el) => {
     el.addEventListener("change", persist);
   });
   els.files.addEventListener("change", () => {
@@ -566,7 +564,6 @@
       els.structure.checked = !!s.projectStructure;
       els.diffFormat.checked = !!s.diffFormat;
       els.files.checked = s.files !== undefined ? !!s.files : true;
-      els.promptTail.checked = !!s.promptTail;
       document.body.classList.toggle("hide-labels", !message.showLabels);
       showExcludeField = !!message.showExcludeField;
       updateFileControlsVisibility();

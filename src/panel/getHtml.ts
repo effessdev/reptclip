@@ -44,10 +44,6 @@ export function getHtml(
         <input type="checkbox" id="files" />
         <span>Files</span>
       </label>
-      <label class="checkbox">
-        <input type="checkbox" id="promptTail" />
-        <span>Prompt section</span>
-      </label>
     </section>
 
     <div id="pattern-pair" class="pattern-pair">

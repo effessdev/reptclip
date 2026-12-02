@@ -93,10 +93,10 @@
           "default": true,
           "markdownDescription": "Whether the **Files** section is checked by default on a project that has no saved ReptClip state yet."
         },
-        "reptclip.defaultPromptTail": {
+        "reptclip.includePromptSection": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Whether the **Prompt** section is checked by default on a project that has no saved ReptClip state yet."
+          "markdownDescription": "Append an empty `# Prompt` section at the end of the generated context, ready for you to type your prompt."
         },
         "reptclip.copyToClipboard": {
           "type": "boolean",

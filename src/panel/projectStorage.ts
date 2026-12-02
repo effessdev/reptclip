@@ -23,7 +23,16 @@ export function loadProjectState(
   const all = context.globalState.get<ProjectStateMap>(STORAGE_KEY, {});
   const existing = all[normalize(rootDir)];
   const defaults = getConfiguredDefaultUiState();
-  return existing ? { ...defaults, ...existing } : defaults;
+  if (!existing) {
+    return defaults;
+  }
+  return {
+    attach: existing.attach ?? defaults.attach,
+    exclude: existing.exclude ?? defaults.exclude,
+    projectStructure: existing.projectStructure ?? defaults.projectStructure,
+    diffFormat: existing.diffFormat ?? defaults.diffFormat,
+    files: existing.files ?? defaults.files,
+  };
 }
 
 /**
@@ -57,7 +66,6 @@ export function getConfiguredDefaultUiState(): UiState {
     ),
     diffFormat: config.get<boolean>("defaultDiffFormat", defaults.diffFormat),
     files: config.get<boolean>("defaultFiles", defaults.files),
-    promptTail: config.get<boolean>("defaultPromptTail", defaults.promptTail),
   };
 }
 
