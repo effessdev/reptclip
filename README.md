@@ -151,7 +151,7 @@ When you click **Execute** with a `block-type: write` block on your clipboard, R
 
 ### Undo and redo applied Write Blocks
 
-Next to the status message, **Undo** and **Redo** buttons step backward and forward through your last 10 applied Edits (each **Execute** click that applies a write block counts as one checkpoint). Undo restores every file touched by that Write Block to its exact pre-apply state, including recreating a file the Write Block deleted, or deleting one it created, and Redo reverses that. Both buttons are greyed out when there's nothing to step to. This history is kept in memory for the current VS Code session, separately from your regular per-file `Ctrl + Z` undo, and from the single remembered "already applied" fingerprint used to warn against re-applying the same Write Block.
+Next to the status message, **Undo** and **Redo** buttons step backward and forward through your last 10 applied Write Blocks (each **Execute** click that applies a write block counts as one checkpoint). Undo restores every file touched by that Write Block to its exact pre-apply state, including recreating a file the Write Block deleted, or deleting one it created, and Redo reverses that. Both buttons are greyed out when there's nothing to step to. This history is kept in memory for the current VS Code session, separately from your regular per-file `Ctrl + Z` undo, and from the single remembered "already applied" fingerprint used to warn against re-applying the same Write Block.
 
 ### Letting the chatbot read more context
 
@@ -271,7 +271,7 @@ If a file is open with unsaved changes, matching and the checkpoint use the buff
 
 Nothing is matched against a stale copy anymore.
 
-### If a file changes underneath while the Edit is being prepared
+### If a file changes underneath while the Write Block is being prepared
 
 If you keep typing, or something else edits it, the apply aborts harmlessly instead of writing over stale content, with a message asking you to run **Execute** again.
 
@@ -279,7 +279,7 @@ This is checked more than once, right up to the moment of the final write.
 
 ### An Write Block can only write files that aren't gitignored
 
-This is enforced by the exact same guard that governs reading, so whatever is off-limits for context (including `.gitignore` and `$GIT_DIR/info/exclude`) is off-limits for Edits too, including through a symlink or junction.
+This is enforced by the exact same guard that governs reading, so whatever is off-limits for context (including `.gitignore` and `$GIT_DIR/info/exclude`) is off-limits for Write Blocks too, including through a symlink or junction.
 
 This has no override: if a path is ignored, writing it is refused outright.
 
@@ -321,7 +321,7 @@ A single-line SEARCH used to leave LF lines inside a CRLF file; the replacement 
 
 ### A ======= line in the REPLACE half asks for confirmation
 
-It usually means the parser read the second separator as the boundary and the intended SEARCH tail was folded into the replacement, so the edit would change more than intended.
+It usually means the parser read the second separator as the boundary and the intended SEARCH tail was folded into the replacement, so the Write Block would change more than intended.
 
 Split the block instead, or confirm to apply anyway.
 
@@ -373,8 +373,8 @@ The UI consists of the following sections:
 - **Buttons:**
   - **Initial Context:** Clicking this button copies the project context to your clipboard.
   - **Execute Block:** Reads the entire block from your clipboard, including its `block-type: read` or `block-type: write` header, and routes the body through the corresponding pipeline. Read results are copied to the clipboard and/or written to the output file; write blocks apply their changes.
-  - **Button with a counterclockwise arrow icon:** Undoes the last Write Block (supports up to the last 10 Edits).
-  - **Button with a clockwise arrow icon:** Redoes the last undone Edit.
+  - **Button with a counterclockwise arrow icon:** Undoes the last Write Block (supports up to the last 10 Write Blocks).
+  - **Button with a clockwise arrow icon:** Redoes the last undone Write Block.
 
 The space between the **Execute Block** button and the undo button is used to display status messages and errors, including a rough estimate of the generated context's token count (e.g., `~1.2K token(s)` or `~1.2M token(s)`), shown after "Context" or a read-block execution finishes.
 
