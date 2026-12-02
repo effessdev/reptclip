@@ -33,17 +33,20 @@ function normalizeHeaderLine(line: string): string {
 
 /**
  * Accept an execute block when the whole clipboard is wrapped in a Markdown
- * code fence. The opening fence may contain an info string and must have at
- * least three backticks. The closing fence must use at least as many backticks.
+ * code fence. The opening fence may contain an info string and must use at
+ * least three backticks or tildes. The closing fence must use the same
+ * character and at least as many characters.
  */
 function unwrapCodeBlock(text: string): string {
   const first = FIRST_LINE.exec(text)!;
-  const opening = /^ {0,3}(`{3,})([^`]*)$/.exec(first[1]);
+  const opening = /^ {0,3}(`{3,}|~{3,})([^`~]*)$/.exec(first[1]);
   if (!opening) {
     return text;
   }
 
-  const openingLength = opening[1].length;
+  const openingFence = opening[1];
+  const openingLength = openingFence.length;
+  const openingCharacter = openingFence[0];
   const inner = text.slice(first[0].length);
   if (inner.length === 0) {
     return text;
@@ -59,7 +62,9 @@ function unwrapCodeBlock(text: string): string {
   const lastLf = inner.lastIndexOf("\n", end - 1);
   const closingStart = lastLf + 1;
   const closingLine = inner.slice(closingStart, end);
-  const closing = /^ {0,3}(`{3,})[ \t]*$/.exec(closingLine);
+  const closing = new RegExp(`^ {0,3}(${openingCharacter}{3,})[ \t]*$`).exec(
+    closingLine,
+  );
   if (!closing || closing[1].length < openingLength) {
     return text;
   }

@@ -338,3 +338,23 @@ test("a mixed-case second header is still refused", () => {
     /more than one block/,
   );
 });
+
+test("accepts triple-and-longer tilde code fences", () => {
+  assert.equal(
+    parseExecuteBlock("~~~text\nblock-type: read\ncat a.ts\n~~~\n").body,
+    "cat a.ts\n",
+  );
+
+  const parsed = parseExecuteBlock(
+    "~~~~markdown\nblock-type: write\nx.ts\n``y``\n~~~~~\n",
+  );
+  assert.equal(parsed.blockType, "write");
+  assert.equal(parsed.body, "x.ts\n``y``\n");
+});
+
+test("does not match a tilde fence with a backtick fence", () => {
+  assert.throws(
+    () => parseExecuteBlock("~~~\nblock-type: read\ncat a.ts\n```\n"),
+    /must start with/,
+  );
+});
