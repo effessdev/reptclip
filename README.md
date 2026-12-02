@@ -8,7 +8,7 @@ SPDX-License-Identifier: GPL-3.0-only
 [![VS Code Marketplace](https://img.shields.io/badge/VS%20Code-Marketplace-blue?logo=visualstudiocode)](https://marketplace.visualstudio.com/items?itemName=effessdev.reptclip-for-vscode)
 [![Open VSX](https://img.shields.io/badge/Open%20VSX-Registry-purple)](https://open-vsx.org/extension/effessdev/reptclip-for-vscode)
 
-Paste your project as clean Markdown context into any free Chatbot, and execute its read requests or apply its generated edits with one click!
+Paste your project as clean Markdown context into any free Chatbot, and execute its read requests or apply its generated diffs in one click!
 
 Watch the video demo below to see it in action (fullscreen recommended):
 
@@ -48,7 +48,7 @@ Clicking Execute will execute whatever that block was meant to do, and writes th
 
 ### Zero runtime dependencies
 
-ReptClip has no runtime dependencies of its own: it doesn't need Git, `grep`, or anything else installed, and it works even without a `.git` folder (though without one there's nothing to scope the project to or revert to). All ignore-rule parsing, searching, and applying edits happen in-process.
+ReptClip has no runtime dependencies of its own: it doesn't need Git, `grep`, or anything else installed, and it works even without a `.git` folder (though without one there's nothing to scope the project to or revert to). All ignore-rule parsing, searching, and applying Write Blocks happen in-process.
 
 ### UI state is stored project-wise
 
@@ -149,9 +149,9 @@ Execute accepts either a plain block or one wrapped in a Markdown code fence. Th
 
 When you click **Execute** with a `block-type: write` block on your clipboard, ReptClip sends the block body through the Search/Replace pipeline and applies the changes to your files. The changes can rename, move, delete, and edit files in your project.
 
-### Undo and redo applied Edit Blocks
+### Undo and redo applied Write Blocks
 
-Next to the status message, **Undo** and **Redo** buttons step backward and forward through your last 10 applied Edits (each **Execute** click that applies a write block counts as one checkpoint). Undo restores every file touched by that Edit Block to its exact pre-apply state, including recreating a file the Edit Block deleted, or deleting one it created, and Redo reverses that. Both buttons are greyed out when there's nothing to step to. This history is kept in memory for the current VS Code session, separately from your regular per-file `Ctrl + Z` undo, and from the single remembered "already applied" fingerprint used to warn against re-applying the same Edit Block.
+Next to the status message, **Undo** and **Redo** buttons step backward and forward through your last 10 applied Edits (each **Execute** click that applies a write block counts as one checkpoint). Undo restores every file touched by that Write Block to its exact pre-apply state, including recreating a file the Write Block deleted, or deleting one it created, and Redo reverses that. Both buttons are greyed out when there's nothing to step to. This history is kept in memory for the current VS Code session, separately from your regular per-file `Ctrl + Z` undo, and from the single remembered "already applied" fingerprint used to warn against re-applying the same Write Block.
 
 ### Letting the chatbot read more context
 
@@ -205,7 +205,7 @@ A line that is only `!` is not a rule in either file, matching git (the `ignore`
 
 The setting is declared per folder, but the reads use the workspace configuration without a resource URI (the same way the extension's other settings are read), so in a multi-root window every folder uses the first folder's value.
 
-The override is read-only. It changes what "Context" and `block-type: read` blocks may read; an Edit Block still cannot write a file the repository ignores.
+The override is read-only. It changes what "Context" and `block-type: read` blocks may read; an Write Block still cannot write a file the repository ignores.
 
 ### .gitignore (or .reptclipignore) is a noise filter, not a secret filter
 
@@ -255,9 +255,9 @@ If the deadline is reached, you're asked whether to continue; accepting doubles 
 
 Execute acts on the entire block that was on the clipboard at that moment, including its `block-type` header, not on anything a later confirmation dialog might let you change in the meantime.
 
-### Applying an Edit Block is all-or-nothing
+### Applying an Write Block is all-or-nothing
 
-If any SEARCH block fails to validate (no match, not unique, edits a deleted file, etc.), the entire Edit Block isn't applied, and you get an error message stating the reason.
+If any SEARCH block fails to validate (no match, not unique, edits a deleted file, etc.), the entire Write Block isn't applied, and you get an error message stating the reason.
 
 ### SEARCH blocks support fuzzy matching
 
@@ -277,7 +277,7 @@ If you keep typing, or something else edits it, the apply aborts harmlessly inst
 
 This is checked more than once, right up to the moment of the final write.
 
-### An Edit Block can only write files that aren't gitignored
+### An Write Block can only write files that aren't gitignored
 
 This is enforced by the exact same guard that governs reading, so whatever is off-limits for context (including `.gitignore` and `$GIT_DIR/info/exclude`) is off-limits for Edits too, including through a symlink or junction.
 
@@ -295,25 +295,25 @@ The scan is a heuristic, not a guarantee: it knows the shapes listed above, and 
 
 ### .git is always refused
 
-At any depth, regardless of `.gitignore` content, `.git` is always refused. Git executes content from there (hooks, aliases, `core.fsmonitor`), so an Edit Block must never be able to write to it.
+At any depth, regardless of `.gitignore` content, `.git` is always refused. Git executes content from there (hooks, aliases, `core.fsmonitor`), so an Write Block must never be able to write to it.
 
 ### A Windows NTFS alternate-data-stream alias can't bypass a .gitignore rule
 
-`.env::$DATA` refers to the same file as `.env`, so an Edit Block targeting that alias is checked against `.gitignore` as if it were the plain path.
+`.env::$DATA` refers to the same file as `.env`, so an Write Block targeting that alias is checked against `.gitignore` as if it were the plain path.
 
 ### Editing, creating, deleting, or moving a .gitignore or .reptclipignore file asks for confirmation first
 
 This includes when it is reached through a symlink or junction. Since changing one can un-ignore something previously protected (like `.env`), ReptClip won't apply such a change silently; you'll see a dialog explaining the risk before it goes through.
 
-A hard link cannot be used as a shortcut either: an Edit Block refuses to edit a file that has other hard-link names, because the write would silently change every one of them.
+A hard link cannot be used as a shortcut either: an Write Block refuses to edit a file that has other hard-link names, because the write would silently change every one of them.
 
 Undo and redo restore a state you already confirmed, so they do not ask again.
 
-### An Edit Block path must stay inside the workspace, even through symlinks and junctions
+### An Write Block path must stay inside the workspace, even through symlinks and junctions
 
-Edit Block paths are resolved with `fs.realpath` before anything is written, including dangling links, and resolved again immediately before the edit, so a directory swapped for a link while a dialog is open cannot carry the write outside.
+Write Block paths are resolved with `fs.realpath` before anything is written, including dangling links, and resolved again immediately before the edit, so a directory swapped for a link while a dialog is open cannot carry the write outside.
 
-Hard links are not followed as paths (they are one file under two names); instead, an Edit Block refuses to edit any existing file that has another hard-link name, so a link to `.git/config` or an ignored `.env` cannot be rewritten through an innocent-looking path.
+Hard links are not followed as paths (they are one file under two names); instead, an Write Block refuses to edit any existing file that has another hard-link name, so a link to `.git/config` or an ignored `.env` cannot be rewritten through an innocent-looking path.
 
 ### Inserted lines follow the file's line endings
 
@@ -325,9 +325,9 @@ It usually means the parser read the second separator as the boundary and the in
 
 Split the block instead, or confirm to apply anyway.
 
-### The last applied Edit Block won't be silently re-applied
+### The last applied Write Block won't be silently re-applied
 
-Clicking **Execute** with a write block hashes the parsed SEARCH/REPLACE blocks and compares the hash against the last applied Edit Block.
+Clicking **Execute** with a write block hashes the parsed SEARCH/REPLACE blocks and compares the hash against the last applied Write Block.
 
 That hash is stored persistently per project (only the most recent one is remembered), so the check still holds after restarting VS Code.
 
@@ -335,7 +335,7 @@ When it matches, a confirmation dialog asks before re-applying, which you can ac
 
 ### Every change lands as one atomic edit
 
-All creates, edits, and deletions in an Edit Block are committed together as a single VS Code workspace edit, so you never end up with only some of the files updated.
+All creates, edits, and deletions in an Write Block are committed together as a single VS Code workspace edit, so you never end up with only some of the files updated.
 
 ### Apply, Undo, and Redo can't interleave
 
@@ -353,7 +353,7 @@ Dirty, unsaved editor buffers are also taken into account, the same way **Execut
 
 If something goes wrong partway through, the checkpoint is put back onto its stack before the error surfaces, so you can simply try again without losing history.
 
-### Applying a new Edit Block clears the redo stack
+### Applying a new Write Block clears the redo stack
 
 This works the same way it would in any other editor: once you make a new change, the old "redo" path no longer applies.
 
@@ -373,7 +373,7 @@ The UI consists of the following sections:
 - **Buttons:**
   - **Initial Context:** Clicking this button copies the project context to your clipboard.
   - **Execute Block:** Reads the entire block from your clipboard, including its `block-type: read` or `block-type: write` header, and routes the body through the corresponding pipeline. Read results are copied to the clipboard and/or written to the output file; write blocks apply their changes.
-  - **Button with a counterclockwise arrow icon:** Undoes the last Edit Block (supports up to the last 10 Edits).
+  - **Button with a counterclockwise arrow icon:** Undoes the last Write Block (supports up to the last 10 Edits).
   - **Button with a clockwise arrow icon:** Redoes the last undone Edit.
 
 The space between the **Execute Block** button and the undo button is used to display status messages and errors, including a rough estimate of the generated context's token count (e.g., `~1.2K token(s)` or `~1.2M token(s)`), shown after "Context" or a read-block execution finishes.
