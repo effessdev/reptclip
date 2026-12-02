@@ -199,9 +199,8 @@ const writeBlock = (file: string, search: string, replace: string) =>
 /** One click on the Execute button. */
 const execute = () => handler!({ type: "execute", state });
 
-/** One click on Execute with the clipboard destination on, as a read block needs. */
-const executeRead = () =>
-  handler!({ type: "execute", state: { ...state, clipboard: true, outputFile: "" } });
+/** One click on Execute; the fake config mock always falls back to copyToClipboard's default (true) and outputFile's default (""), matching a read block's needs. */
+const executeRead = () => handler!({ type: "execute", state });
 
 function mount(rootDir: string): void {
   clipboardQueue.length = 0;
@@ -494,9 +493,7 @@ test("an outline block copies the symbol map instead of the file", async () => {
   await fs.writeFile(file, "const x = 1;\n".repeat(400), "utf8");
 
   mount(root);
-  outlineSymbols = [
-    { name: "x", kind: 12, range: { start: { line: 0 } } },
-  ];
+  outlineSymbols = [{ name: "x", kind: 12, range: { start: { line: 0 } } }];
   clipboardQueue.push("block-type: read\noutline a.ts\n");
 
   await executeRead();
@@ -508,7 +505,10 @@ test("an outline block copies the symbol map instead of the file", async () => {
     /## outline a\.ts\n\n```\nvariable x :1\n```/,
   );
   assert.doesNotMatch(clipboardWrites.at(-1) ?? "", /const x = 1;/);
-  assert.match(result.status, /^Context copied to clipboard\. 1 file\(s\) attached/);
+  assert.match(
+    result.status,
+    /^Context copied to clipboard\. 1 file\(s\) attached/,
+  );
 });
 
 test("an outline block without a language server copies the whole file", async () => {

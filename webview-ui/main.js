@@ -12,13 +12,11 @@
     patternPair: document.getElementById("pattern-pair"),
     attachSection: document.getElementById("attach-section"),
     excludeSection: document.getElementById("exclude-section"),
-    clipboard: document.getElementById("clipboard"),
     labels: document.getElementById("labels"),
     structure: document.getElementById("structure"),
     diffFormat: document.getElementById("diffFormat"),
     files: document.getElementById("files"),
     promptTail: document.getElementById("promptTail"),
-    output: document.getElementById("output"),
     runBtn: document.getElementById("runBtn"),
     executeBtn: document.getElementById("executeBtn"),
     undoBtn: document.getElementById("undoBtn"),
@@ -151,12 +149,10 @@
     return {
       attach: els.attach.value,
       exclude: els.exclude.value,
-      clipboard: els.clipboard.checked,
       projectStructure: els.structure.checked,
       diffFormat: els.diffFormat.checked,
       files: els.files.checked,
       promptTail: els.promptTail.checked,
-      outputFile: els.output.value,
     };
   }
 
@@ -535,14 +531,7 @@
 
   window.addEventListener("resize", syncPatternFieldHeights);
 
-  els.output.addEventListener("input", persistDebounced);
-  [
-    els.clipboard,
-    els.structure,
-    els.diffFormat,
-    els.files,
-    els.promptTail,
-  ].forEach((el) => {
+  [els.structure, els.diffFormat, els.files, els.promptTail].forEach((el) => {
     el.addEventListener("change", persist);
   });
   els.labels.addEventListener("change", () => {
@@ -575,12 +564,10 @@
       const s = message.state;
       els.attach.value = s.attach ?? "";
       els.exclude.value = s.exclude ?? "";
-      els.clipboard.checked = !!s.clipboard;
       els.structure.checked = !!s.projectStructure;
       els.diffFormat.checked = !!s.diffFormat;
       els.files.checked = s.files !== undefined ? !!s.files : true;
       els.promptTail.checked = !!s.promptTail;
-      els.output.value = s.outputFile ?? "";
       els.labels.checked =
         message.labels !== undefined ? !!message.labels : true;
       document.body.classList.toggle("hide-labels", !els.labels.checked);

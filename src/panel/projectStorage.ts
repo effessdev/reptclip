@@ -52,7 +52,6 @@ export function getConfiguredDefaultUiState(): UiState {
     ...defaults,
     attach: config.get<string>("defaultAttach", defaults.attach),
     exclude: config.get<string>("defaultExclude", defaults.exclude),
-    clipboard: config.get<boolean>("defaultClipboard", defaults.clipboard),
     projectStructure: config.get<boolean>(
       "defaultProjectStructure",
       defaults.projectStructure,
@@ -60,7 +59,6 @@ export function getConfiguredDefaultUiState(): UiState {
     diffFormat: config.get<boolean>("defaultDiffFormat", defaults.diffFormat),
     files: config.get<boolean>("defaultFiles", defaults.files),
     promptTail: config.get<boolean>("defaultPromptTail", defaults.promptTail),
-    outputFile: config.get<string>("defaultOutputFile", defaults.outputFile),
   };
 }
 
