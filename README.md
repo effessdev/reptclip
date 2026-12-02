@@ -372,6 +372,7 @@ Open VS Code's Settings (`Ctrl+,` / `Cmd+,`) and search for **"ReptClip"** to co
 | `reptclip.aiInstructions`          | `""`      | Markdown that replaces the built-in **AI instructions** section; empty uses the default. |
 | `reptclip.searchBatchSize`         | `4194304` | Target combined file size in bytes for each `grep` search batch.                         |
 | `reptclip.searchTimeout`           | `15000`   | Overall wall-clock timeout in milliseconds for one `grep` search.                        |
+| `reptclip.overrideGitignore`       | `false`   | Let `.reptclipignore` negations (`!`) re-include git-ignored files. Reads only.          |
 
 ## Frequently Asked Questions (FAQs)
 
