@@ -19,7 +19,7 @@ import * as path from "node:path";
 /**
  * Tests the suite is expected to run, and the number of files it expects to
  * find. main runs 395 tests in 33 files; this branch adds two test files of its
- * own and runs 409. A total floor alone cannot see a lost small
+ * own and runs 410. A total floor alone cannot see a lost small
  * file: half the files hold seven tests or fewer, and the slack that keeps
  * normal growth green also hides their absence. The file count closes that
  * hole; it does not change as tests are added to existing files. Deliberate

@@ -1323,6 +1323,7 @@ test("a rejected run clears the record it saw", async () => {
   const result = posts.filter((post) => post.type === "executeResult").at(-1);
   assert.equal(result?.isError, true, JSON.stringify(result));
   assert.match(result.status, /must start with "block-type: read"/);
+});
 
 test("a block that names one file twice reports one attached file", async () => {
   const root = await makeRoot("reptclip-outline-same-file-");
@@ -1339,5 +1340,4 @@ test("a block that names one file twice reports one attached file", async () => 
   assert.equal(result?.isError, false, JSON.stringify(result));
   assert.match(result.status, /^Context copied to clipboard\. 1 file\(s\) attached/);
   assert.doesNotMatch(result.status, /2 file\(s\) attached/);
-});
 });
