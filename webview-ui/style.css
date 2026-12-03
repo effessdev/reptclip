@@ -599,6 +599,40 @@ button#redoBtn:disabled {
   display: none;
 }
 
+/* Thin scrollbar matching .content and .status. */
+.suggest {
+  scrollbar-width: thin;
+  scrollbar-color: var(
+      --vscode-scrollbarSlider-background,
+      rgba(128, 128, 128, 0.6)
+    )
+    transparent;
+}
+
+.suggest::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.suggest::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.suggest::-webkit-scrollbar-thumb {
+  background: var(
+    --vscode-scrollbarSlider-background,
+    rgba(128, 128, 128, 0.6)
+  );
+  border-radius: 999px;
+}
+
+.suggest::-webkit-scrollbar-thumb:hover {
+  background: var(
+    --vscode-scrollbarSlider-hoverBackground,
+    rgba(128, 128, 128, 0.8)
+  );
+}
+
 .suggest .item {
   display: flex;
   align-items: flex-start;
