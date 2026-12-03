@@ -76,8 +76,12 @@ const fakeVscode: any = {
     textDocuments: [] as any[],
     getWorkspaceFolder: () => undefined,
     getConfiguration: () => ({
-      get: (key: string, fallback: unknown) =>
-        configOverrides.has(key) ? configOverrides.get(key) : fallback,
+      get: (key: string, fallback: unknown) => {
+        if (key === "confirmDestructiveOperations") {
+          return confirmDestructiveOperations;
+        }
+        return configOverrides.has(key) ? configOverrides.get(key) : fallback;
+      },
     }),
     createFileSystemWatcher: () => ({
       onDidCreate: () => undefined,
@@ -508,7 +512,7 @@ test("a write block that deletes asks first and changes nothing when dismissed",
   const warning = posts.find((post) => post.type === "warning");
   assert.match(
     warning?.message ?? "",
-    /removes 1 file\(s\)[\s\S]*delete a\.txt/,
+    /deletes or moves 1 file\(s\)[\s\S]*delete a\.txt/,
   );
   const result = posts.find((post) => post.type === "executeResult");
   assert.equal(result?.isError, true, JSON.stringify(result));
@@ -571,7 +575,8 @@ test("the destructive confirmation setting can silence delete warnings", async (
   assert.equal(
     posts.some(
       (post) =>
-        post.type === "warning" && /removes 1 file\(s\)/.test(post.message),
+        post.type === "warning" &&
+        /deletes or moves 1 file\(s\)/.test(post.message),
     ),
     false,
   );
@@ -631,7 +636,7 @@ test("the destructive dialog caps the list and reports the remainder", async () 
   await execute();
 
   const warning = posts.find((post) => post.type === "warning");
-  assert.match(warning?.message ?? "", /removes 9 file\(s\)/);
+  assert.match(warning?.message ?? "", /deletes or moves 9 file\(s\)/);
   assert.match(warning?.message ?? "", /and 1 more/);
   for (const name of names) {
     assert.equal(await fs.readFile(path.join(root, name), "utf8"), "keep\n");
@@ -663,6 +668,9 @@ test("a move into a protection file names the source in the ignore dialog", asyn
   assert.equal(
     await fs.readFile(path.join(root, ".gitignore"), "utf8"),
     "move me\n",
+  );
+});
+
 // Assembled so the repository's own prepush secret scan does not flag
 // the fixture; the runtime value still has the full key shape.
 const awsKey = ["AKIA", "ABCDEFGHIJKLMNOP"].join("");
@@ -704,11 +712,7 @@ test("a read block that looks like it holds a secret is not copied until confirm
 
 test("copying a read block after confirmation keeps the warning out of the payload", async () => {
   const root = await makeRoot("reptclip-secret-read-ok-");
-  await fs.writeFile(
-    path.join(root, "a.txt"),
-    `id: ${awsKey}\n`,
-    "utf8",
-  );
+  await fs.writeFile(path.join(root, "a.txt"), `id: ${awsKey}\n`, "utf8");
 
   mount(root);
   modalAnswers.push("Copy anyway");
@@ -729,24 +733,26 @@ test("a read block without secrets is copied without asking", async () => {
   clipboardQueue.push("block-type: read\ncat a.txt\n");
   await handler!({ type: "execute", state: readState() });
 
-  assert.equal(posts.some((post) => post.type === "warning"), false);
+  assert.equal(
+    posts.some((post) => post.type === "warning"),
+    false,
+  );
   assert.equal(clipboardWrites.length, 1, JSON.stringify(clipboardWrites));
 });
 
 test("reptclip.warnOnSecrets off copies without asking", async () => {
   const root = await makeRoot("reptclip-secret-off-");
-  await fs.writeFile(
-    path.join(root, "a.txt"),
-    `id: ${awsKey}\n`,
-    "utf8",
-  );
+  await fs.writeFile(path.join(root, "a.txt"), `id: ${awsKey}\n`, "utf8");
 
   mount(root);
   configOverrides.set("warnOnSecrets", false);
   clipboardQueue.push("block-type: read\ncat a.txt\n");
   await handler!({ type: "execute", state: readState() });
 
-  assert.equal(posts.some((post) => post.type === "warning"), false);
+  assert.equal(
+    posts.some((post) => post.type === "warning"),
+    false,
+  );
   assert.equal(clipboardWrites.length, 1, JSON.stringify(clipboardWrites));
 });
 
@@ -788,18 +794,17 @@ test("Context copies after confirmation", async () => {
 
   assert.equal(clipboardWrites.length, 1, JSON.stringify(clipboardWrites));
   assert.match(clipboardWrites[0], /abcd1234efgh5678/);
-  assert.match(await fs.readFile(path.join(root, "out.md"), "utf8"), /abcd1234/);
+  assert.match(
+    await fs.readFile(path.join(root, "out.md"), "utf8"),
+    /abcd1234/,
+  );
   const result = posts.find((post) => post.type === "runResult");
   assert.equal(result?.ok, true, JSON.stringify(result));
 });
 
 test("a grep command that contains the searched secret is redacted from the dialog", async () => {
   const root = await makeRoot("reptclip-secret-grep-");
-  await fs.writeFile(
-    path.join(root, "a.txt"),
-    `id: ${awsKey}\n`,
-    "utf8",
-  );
+  await fs.writeFile(path.join(root, "a.txt"), `id: ${awsKey}\n`, "utf8");
 
   mount(root);
   clipboardQueue.push(`block-type: read\ngrep ${awsKey} a.txt\n`);
@@ -813,11 +818,7 @@ test("a grep command that contains the searched secret is redacted from the dial
 
 test("cancelling a read block leaves the output file unwritten", async () => {
   const root = await makeRoot("reptclip-secret-out-read-");
-  await fs.writeFile(
-    path.join(root, "a.txt"),
-    `id: ${awsKey}\n`,
-    "utf8",
-  );
+  await fs.writeFile(path.join(root, "a.txt"), `id: ${awsKey}\n`, "utf8");
 
   mount(root);
   configOverrides.set("outputFile", "out.md");
@@ -839,11 +840,7 @@ test("cancelling a read block leaves the output file unwritten", async () => {
 
 test("confirming a read block writes the output file too", async () => {
   const root = await makeRoot("reptclip-secret-out-read-ok-");
-  await fs.writeFile(
-    path.join(root, "a.txt"),
-    `id: ${awsKey}\n`,
-    "utf8",
-  );
+  await fs.writeFile(path.join(root, "a.txt"), `id: ${awsKey}\n`, "utf8");
 
   mount(root);
   configOverrides.set("outputFile", "out.md");
