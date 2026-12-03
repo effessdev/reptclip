@@ -450,7 +450,7 @@ body.hide-exclude-field .pattern-column--attach {
 .undo-redo-group {
   display: flex;
   align-items: center;
-  gap: 0;
+  gap: 10px;
   margin-left: auto;
   flex: 0 0 auto;
 }
