@@ -33,7 +33,12 @@ export async function runWriteBlock(
   body: string,
   context: vscode.ExtensionContext,
   history: CheckpointHistory,
-): Promise<{ success: boolean; statusText: string }> {
+  /** See `runReadBlock`: record the text the moment it reaches the clipboard. */
+  onCopied?: (text: string) => void,
+): Promise<{ success: boolean; statusText: string; copiedText?: string }> {
+  // Set as soon as the edit lands, before the bookkeeping that can still
+  // throw. Once it is set, "No files were changed" would be a lie.
+  let applied: Awaited<ReturnType<typeof applyDiffs>> | undefined;
   try {
     const outcome = await withLock(rootDir, async () => {
       if (!body.trim()) {
@@ -104,6 +109,7 @@ export async function runWriteBlock(
           return choice === "Apply changes";
         },
       });
+      applied = result;
       await saveLastAppliedFingerprint(context, rootDir, fingerprint);
       history.pushUndo(rootDir, result.checkpoint);
       history.clearRedo(rootDir);
@@ -115,14 +121,41 @@ export async function runWriteBlock(
         ? "This diff was already applied."
         : `Applied: ${outcome.result.modified} modified, ${outcome.result.created} created, ${outcome.result.deleted} deleted${outcome.result.fuzzy ? `, ${outcome.result.fuzzy} fuzzy` : ""}.`;
 
-    await copyToClipboard(base);
-    return { success: true, statusText: `${base} Copied to clipboard.` };
+    try {
+      await copyToClipboard(base);
+      onCopied?.(base);
+    } catch (err) {
+      // The edit is already on disk; only the copy failed, so do not claim
+      // that nothing was applied.
+      const message_ = err instanceof Error ? err.message : String(err);
+      return {
+        success: true,
+        statusText: `${base} The summary could not be copied: ${message_}`,
+      };
+    }
+    return {
+      success: true,
+      statusText: `${base} Copied to clipboard.`,
+      copiedText: base,
+    };
   } catch (err) {
     const message_ = err instanceof Error ? err.message : String(err);
-    await copyToClipboard(`Not applied. No files were changed. ${message_}`);
+    if (applied) {
+      // The files were written; the failure is in the bookkeeping that
+      // follows, so the undo entry may be missing.
+      const summary = `Applied: ${applied.modified} modified, ${applied.created} created, ${applied.deleted} deleted${applied.fuzzy ? `, ${applied.fuzzy} fuzzy` : ""}.`;
+      return {
+        success: true,
+        statusText: `${summary} The result could not be recorded (undo may be unavailable): ${message_}`,
+      };
+    }
+    const copiedText = `Not applied. No files were changed. ${message_}`;
+    await copyToClipboard(copiedText);
+    onCopied?.(copiedText);
     return {
       success: false,
-      statusText: `Error copied to clipboard. Not applied. No files were changed. ${message_}`,
+      statusText: `Error copied to clipboard. ${copiedText}`,
+      copiedText,
     };
   }
 }

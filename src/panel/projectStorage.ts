@@ -80,7 +80,11 @@ export async function saveProjectState(
 }
 
 function normalize(rootDir: string): string {
-  // Keep a stable key regardless of trailing slash differences.
+  // Keep a stable key regardless of trailing slash differences. Case is NOT
+  // folded: settings saved by an earlier version are keyed by the path as the
+  // user opened it, and a canonicalised key would lose them (see the
+  // "saved state stays keyed by the workspace path as opened" test). The
+  // in-memory retry map folds case on Windows; persisted state must not.
   return rootDir.replace(/[\\/]+$/, "");
 }
 

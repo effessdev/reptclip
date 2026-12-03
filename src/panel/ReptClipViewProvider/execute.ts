@@ -9,6 +9,13 @@ import { saveProjectState } from "../projectStorage";
 import type { WebviewToHostMessage } from "../../core/types";
 import { runReadBlock } from "./generate";
 import { runWriteBlock } from "./apply";
+import {
+  clearExecution,
+  peekExecution,
+  rememberExecution,
+  resolveExecution,
+  type LastExecution,
+} from "./lastExecution";
 import type { CheckpointHistory, Post } from "./history";
 
 /**
@@ -39,13 +46,37 @@ export async function handleExecute(
     return;
   }
 
+  // Snapshot the record before any await: this click may clear only what it
+  // saw. A concurrent click can write a newer record while this one is
+  // waiting on project state, and that newer retry must survive our failure.
+  const seenAtClick = peekExecution(rootDir);
+
   await saveProjectState(context, rootDir, message.state);
 
-  const clipboardText = await clipboardTextPromise;
+  let clipboardText: string;
+  try {
+    clipboardText = await clipboardTextPromise;
+  } catch (err) {
+    // A clipboard that cannot be read must not leave the button on "Working…".
+    const message_ = err instanceof Error ? err.message : String(err);
+    post({
+      type: "executeResult",
+      status: `Could not read the clipboard: ${message_}`,
+      isError: true,
+    });
+    return;
+  }
+  // Clicking Execute twice is a retry, not a request to parse our own status
+  // text: when the clipboard still holds exactly what the click saw when it
+  // started, run the block that produced it instead.
+  const blockText = resolveExecution(clipboardText, seenAtClick);
   let parsed;
   try {
-    parsed = parseExecuteBlock(clipboardText);
+    parsed = parseExecuteBlock(blockText);
   } catch (err) {
+    // Neither a block nor our last output (or an output from another project):
+    // forget the retry so a later click cannot revive an older block.
+    clearExecution(rootDir, seenAtClick);
     const message_ = err instanceof Error ? err.message : String(err);
     await copyToClipboard(message_);
     post({
@@ -57,12 +88,21 @@ export async function handleExecute(
   }
 
   if (parsed.blockType === "read") {
-    const outcome = await runReadBlock(
-      rootDir,
-      parsed.body,
-      message.state,
-      post,
-    );
+    let outcome: Awaited<ReturnType<typeof runReadBlock>>;
+    try {
+      outcome = await runReadBlock(
+        rootDir,
+        parsed.body,
+        message.state,
+        post,
+        (text) => rememberExecution(rootDir, blockText, text),
+      );
+    } catch (err) {
+      clearExecution(rootDir, seenAtClick);
+      postUnreportedFailure(post, err);
+      return;
+    }
+    recordExecution(rootDir, outcome.copiedText, seenAtClick);
     post({
       type: "executeResult",
       status: outcome.statusText,
@@ -71,7 +111,21 @@ export async function handleExecute(
     return;
   }
 
-  const outcome = await runWriteBlock(rootDir, parsed.body, context, history);
+  let outcome: Awaited<ReturnType<typeof runWriteBlock>>;
+  try {
+    outcome = await runWriteBlock(
+      rootDir,
+      parsed.body,
+      context,
+      history,
+      (text) => rememberExecution(rootDir, blockText, text),
+    );
+  } catch (err) {
+    clearExecution(rootDir, seenAtClick);
+    postUnreportedFailure(post, err);
+    return;
+  }
+  recordExecution(rootDir, outcome.copiedText, seenAtClick);
   post({
     type: "executeResult",
     status: outcome.statusText,
@@ -80,4 +134,36 @@ export async function handleExecute(
   if (outcome.success) {
     history.sendState(rootDir, post);
   }
+}
+
+/**
+ * A run that could not even report its result (the clipboard write failed
+ * twice, so `runReadBlock`/`runWriteBlock` rejected). Without this the message
+ * handler rejects, nothing is posted, and the button stays on "Working…".
+ */
+function postUnreportedFailure(post: Post, err: unknown): void {
+  const message_ = err instanceof Error ? err.message : String(err);
+  post({
+    type: "executeResult",
+    status: `The block failed and its message could not be delivered: ${message_}`,
+    isError: true,
+  });
+}
+
+/**
+ * A run that copied nothing (Copy to clipboard is off and no output file) has
+ * no output a later click could match, so its record is dropped rather than
+ * left to match a coincidentally identical clipboard text.
+ */
+function recordExecution(
+  rootDir: string,
+  copiedText: string | undefined,
+  seenAtClick: LastExecution | undefined,
+): void {
+  if (copiedText === undefined) {
+    clearExecution(rootDir, seenAtClick);
+  }
+  // A successful copy was recorded by `onCopied` at the moment it reached the
+  // clipboard, so a concurrent click's newer record cannot be overwritten by
+  // this run's later awaits (such as the output file write).
 }
