@@ -1324,3 +1324,93 @@ test("a rejected run clears the record it saw", async () => {
   assert.equal(result?.isError, true, JSON.stringify(result));
   assert.match(result.status, /must start with "block-type: read"/);
 });
+
+test("re-applying an undone block does not warn", async () => {
+  const root = await makeRoot("reptclip-undo-reapply-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push(writeBlock("a.txt", "one", "two"));
+  await execute();
+  assert.equal(await fs.readFile(file, "utf8"), "two\n");
+
+  await handler!({ type: "undo" });
+  assert.equal(await fs.readFile(file, "utf8"), "one\n");
+
+  // The same block again: undo removed the edit, so the guard must not fire.
+  clipboardQueue.push(writeBlock("a.txt", "one", "two"));
+  await execute();
+
+  const warning = posts.find(
+    (post) => post.type === "warning" && /same diff/.test(post.message),
+  );
+  assert.equal(warning, undefined, JSON.stringify(warning));
+  assert.equal(await fs.readFile(file, "utf8"), "two\n");
+});
+
+test("a redo restores the already-applied guard", async () => {
+  const root = await makeRoot("reptclip-redo-guard-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push(writeBlock("a.txt", "one", "two"));
+  await execute();
+  await handler!({ type: "undo" });
+  await handler!({ type: "redo" });
+  assert.equal(await fs.readFile(file, "utf8"), "two\n");
+
+  // Redo applied the diff again, so a re-apply is a duplicate and must ask.
+  clipboardQueue.push(writeBlock("a.txt", "one", "two"));
+  await execute();
+
+  const warning = posts.find(
+    (post) => post.type === "warning" && /same diff/.test(post.message),
+  );
+  assert.ok(warning, "the redo did not restore the guard");
+  assert.equal(await fs.readFile(file, "utf8"), "two\n");
+});
+
+test("a failed fingerprint clear does not fail a completed undo", async () => {
+  const root = await makeRoot("reptclip-undo-bookkeeping-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+  mount(root);
+  clipboardQueue.push(writeBlock("a.txt", "one", "two"));
+  await execute();
+
+  // The files are restored first; the fingerprint write fails afterwards.
+  globalStateUpdateError = "state is read-only";
+  await handler!({ type: "undo" });
+  globalStateUpdateError = undefined;
+
+  const undo = posts.filter((post) => post.type === "undoResult").at(-1);
+  assert.equal(undo?.ok, true, JSON.stringify(undo));
+  assert.equal(await fs.readFile(file, "utf8"), "one\n");
+  const state = posts.filter((post) => post.type === "undoRedoState").at(-1);
+  assert.equal(state?.canUndo, false);
+  assert.equal(state?.canRedo, true);
+});
+
+test("a failed fingerprint restore does not fail a completed redo", async () => {
+  const root = await makeRoot("reptclip-redo-bookkeeping-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+  mount(root);
+  clipboardQueue.push(writeBlock("a.txt", "one", "two"));
+  await execute();
+  await handler!({ type: "undo" });
+
+  // The redo applies the snapshot, then the fingerprint write fails.
+  globalStateUpdateError = "state is read-only";
+  await handler!({ type: "redo" });
+  globalStateUpdateError = undefined;
+
+  const redo = posts.filter((post) => post.type === "redoResult").at(-1);
+  assert.equal(redo?.ok, true, JSON.stringify(redo));
+  assert.equal(await fs.readFile(file, "utf8"), "two\n");
+  const state = posts.filter((post) => post.type === "undoRedoState").at(-1);
+  assert.equal(state?.canUndo, true);
+  assert.equal(state?.canRedo, false);
+});

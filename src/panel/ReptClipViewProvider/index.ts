@@ -144,12 +144,12 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
           }
 
           case "undo": {
-            await handleUndo(rootDir, post, this.history);
+            await handleUndo(rootDir, post, this.history, this.context);
             return;
           }
 
           case "redo": {
-            await handleRedo(rootDir, post, this.history);
+            await handleRedo(rootDir, post, this.history, this.context);
             return;
           }
         }
