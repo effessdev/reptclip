@@ -24,6 +24,10 @@ type SymbolResult =
 let symbols: SymbolResult[] | undefined = undefined;
 /** What the opened document holds; the provider hashes this, not the disk. */
 let documentText = "const x = 1;\n";
+/** Bumped when the buffer changes, like `TextDocument.version`. */
+let documentVersion = 1;
+/** Simulates the user typing while the language server is answering. */
+let editDuringRequest = false;
 let openError: Error | undefined;
 let commandError: Error | undefined;
 let hangForever = false;
@@ -40,7 +44,15 @@ const fakeVscode = {
       if (openError) {
         throw openError;
       }
-      return { uri, getText: () => documentText };
+      return {
+        uri,
+        getText: () => documentText,
+        // A getter, like the real TextDocument: it changes under the provider's
+        // feet when the buffer is edited.
+        get version() {
+          return documentVersion;
+        },
+      };
     },
   },
   commands: {
@@ -51,6 +63,10 @@ const fakeVscode = {
       }
       if (hangForever) {
         return new Promise(() => undefined);
+      }
+      if (editDuringRequest) {
+        documentText += "// typed while the server was answering\n";
+        documentVersion += 1;
       }
       return symbols;
     },
@@ -82,7 +98,9 @@ function reset(): void {
   openError = undefined;
   commandError = undefined;
   hangForever = false;
+  editDuringRequest = false;
   documentText = "const x = 1;\n";
+  documentVersion = 1;
   calls.length = 0;
 }
 
@@ -291,6 +309,55 @@ test("a pathological nesting depth stops at the cap instead of the stack", async
 
   assert.ok(result, "a deep tree still yields a map");
   assert.equal(result.symbols.length, MAX_OUTLINE_DEPTH);
+});
+
+test("the editor's merged shape is walked, not mistaken for a flat symbol", async () => {
+  reset();
+  const at = (line: number) => ({
+    start: { line, character: 0 },
+    end: { line: line + 1, character: 0 },
+  });
+  // This is what `vscode.executeDocumentSymbolProvider` really returns: one
+  // object with `location`, `range` and `children` at the same time
+  // (`MergedInfo` in extHostApiCommands.ts). The test mocks in this file used
+  // to model the two shapes as disjoint, which is why the earlier version
+  // passed while production saw only top-level symbols.
+  symbols = [
+    {
+      name: "Grepper",
+      kind: 4,
+      detail: "",
+      location: { uri: {}, range: at(9) },
+      range: at(9),
+      selectionRange: at(9),
+      children: [
+        {
+          name: "run",
+          kind: 5,
+          detail: "",
+          location: { uri: {}, range: at(14) },
+          range: at(14),
+          selectionRange: at(14),
+          children: [],
+        },
+      ],
+    },
+  ] as never;
+
+  const result = await createOutlineProvider()("src/a.ts");
+
+  assert.deepEqual(result?.symbols, [
+    { kind: "class", name: "Grepper", line: 10 },
+    { kind: "method", name: "Grepper.run", line: 15 },
+  ]);
+});
+
+test("a buffer edited while the server answered is not mapped", async () => {
+  reset();
+  editDuringRequest = true;
+  symbols = [{ name: "x", kind: 12, range: { start: { line: 0 } } }];
+
+  assert.equal(await createOutlineProvider()("src/a.ts"), undefined);
 });
 
 test("the hash covers the document text, not the file on disk", async () => {

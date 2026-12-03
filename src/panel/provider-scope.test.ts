@@ -116,6 +116,7 @@ const fakeVscode: any = {
         uri,
         lineCount: content.split(/\r?\n/).length,
         getText: () => content,
+        version: 1,
         save: async () => undefined,
       };
     },
