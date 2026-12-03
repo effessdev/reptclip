@@ -329,16 +329,100 @@
       return;
     }
 
-    positionSuggestions(el);
+    // Unhide first so the box can be measured before it is positioned.
     els.suggest.hidden = false;
+    positionSuggestions(el);
   }
 
-  function positionSuggestions(el) {
-    const rect = el.getBoundingClientRect();
-    els.suggest.style.left = `${rect.left + window.scrollX}px`;
-    els.suggest.style.top = `${rect.bottom + window.scrollY + 2}px`;
-    els.suggest.style.width = `${rect.width}px`;
+  // Pixel position of the character at `pos` inside a textarea, relative to
+  // the textarea's own top-left (before subtracting its scroll offset). Uses
+  // an off-screen mirror element with identical text metrics.
+  function caretPosition(el, pos) {
+    const cs = getComputedStyle(el);
+    const mirror = document.createElement("div");
+    [
+      "fontFamily",
+      "fontSize",
+      "fontWeight",
+      "fontStyle",
+      "letterSpacing",
+      "lineHeight",
+      "textTransform",
+      "tabSize",
+      "whiteSpace",
+      "overflowWrap",
+      "wordBreak",
+      "paddingTop",
+      "paddingRight",
+      "paddingBottom",
+      "paddingLeft",
+    ].forEach((prop) => {
+      mirror.style[prop] = cs[prop];
+    });
+    mirror.style.position = "absolute";
+    mirror.style.visibility = "hidden";
+    mirror.style.top = "0";
+    mirror.style.left = "0";
+    mirror.style.boxSizing = "border-box";
+    mirror.style.width = `${el.clientWidth}px`;
+    mirror.textContent = el.value.slice(0, pos);
+
+    const marker = document.createElement("span");
+    marker.textContent = "\u200b";
+    mirror.appendChild(marker);
+    document.body.appendChild(mirror);
+
+    const lineHeight =
+      parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.5;
+    const result = {
+      left: marker.offsetLeft,
+      top: marker.offsetTop,
+      height: lineHeight,
+    };
+    document.body.removeChild(mirror);
+    return result;
   }
+
+  // Places the dropdown (position: fixed, viewport coordinates) next to the
+  // line being typed: below it when there is room, otherwise above it. Rows
+  // wrap, so the box never needs to be wider than the webview; it is clamped
+  // inside the webview on every side.
+  function positionSuggestions(el) {
+    const box = els.suggest;
+    const margin = 4;
+    const gap = 2;
+    const vw = document.documentElement.clientWidth;
+    const vh = document.documentElement.clientHeight;
+
+    const rect = el.getBoundingClientRect();
+    const caret = caretPosition(el, completion.start);
+    const lineTop = Math.min(
+      Math.max(rect.top + caret.top - el.scrollTop, rect.top),
+      rect.bottom - caret.height,
+    );
+    const lineBottom = lineTop + caret.height;
+
+    const width = Math.min(vw - 2 * margin, Math.max(rect.width, 260));
+    const anchorLeft = rect.left + caret.left - el.scrollLeft;
+    const left = Math.max(margin, Math.min(anchorLeft, vw - margin - width));
+
+    box.style.width = `${width}px`;
+    box.style.left = `${left}px`;
+    box.style.maxHeight = "";
+    const natural = box.offsetHeight;
+
+    const below = vh - lineBottom - gap - margin;
+    const above = lineTop - gap - margin;
+    const placeBelow = below >= natural || below >= above;
+    const available = placeBelow ? below : above;
+    box.style.maxHeight = `${Math.max(48, Math.min(220, available))}px`;
+
+    const height = box.offsetHeight;
+    const top = placeBelow ? lineBottom + gap : lineTop - gap - height;
+    box.style.top = `${Math.max(margin, top)}px`;
+  }
+
+  window.addEventListener("resize", hideSuggestions);
 
   function highlight(index) {
     const rows = els.suggest.querySelectorAll(".item");

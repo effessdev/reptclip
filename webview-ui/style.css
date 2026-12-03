@@ -572,12 +572,15 @@ button#redoBtn:disabled {
   opacity: 1;
 }
 
-/* Autocomplete dropdown for the attach/exclude boxes. Absolutely positioned
-   relative to the document; main.js anchors it under the active textarea. */
+/* Autocomplete dropdown for the attach/exclude boxes. Fixed-positioned in
+   viewport coordinates; main.js places it next to the line being typed and
+   sizes it to the webview (see positionSuggestions). */
 .suggest {
-  position: absolute;
+  position: fixed;
   z-index: 10;
+  box-sizing: border-box;
   max-height: 220px;
+  overflow-x: hidden;
   overflow-y: auto;
   background: var(
     --vscode-editorWidget-background,
@@ -598,12 +601,20 @@ button#redoBtn:disabled {
 
 .suggest .item {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   padding: 2px 6px;
   cursor: pointer;
-  white-space: nowrap;
+  white-space: normal;
   color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+}
+
+/* The label (dir + name) takes the remaining width and wraps. */
+.suggest .item > span:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-all;
 }
 
 .suggest .item.active,
@@ -619,6 +630,7 @@ button#redoBtn:disabled {
 }
 
 .suggest .item .kind {
+  flex: none;
   opacity: 0.7;
   font-size: 0.85em;
 }
