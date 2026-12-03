@@ -249,11 +249,9 @@ body.hide-exclude-field .pattern-column--attach {
   display: none;
 }
 
-/* Sidebar / narrow-panel layout. The actions row (Context, Execute,
-   checkboxes, undo/redo) is a single nowrap flex row that only fits in a
-   wide bottom panel. Below this width — the range a sidebar view normally
-   sits in — reflow it into stacked rows instead of letting it overflow or
-   clip. `order` lets this happen without touching the DOM. */
+/* Narrow-panel layout for the TOP bar (status + attach/exclude). This is
+   the complement of the `min-width: 481px` query above: below 481px the
+   attach/exclude fields stack vertically and the status is capped. */
 @media (max-width: 480px) {
   body {
     padding: 8px 10px;
@@ -294,7 +292,16 @@ body.hide-exclude-field .pattern-column--attach {
   .top-row #pattern-pair .pattern-divider {
     display: none;
   }
+}
 
+/* Narrow-panel layout for the BOTTOM bar (Context, Execute, checkboxes,
+   undo/redo). This breakpoint is intentionally independent of the top-bar
+   one above: the actions row is a single nowrap flex row that only fits in
+   a wide bottom panel, so below this width it reflows into stacked rows
+   instead of overflowing or clipping. `order` lets this happen without
+   touching the DOM. Adjust the 600px value here to change when the bottom
+   bar reflows without affecting the top bar. */
+@media (max-width: 600px) {
   .actions {
     flex-wrap: wrap;
     row-gap: 8px;
@@ -324,14 +331,7 @@ body.hide-exclude-field .pattern-column--attach {
 
   .actions .undo-redo-group {
     order: 4;
-    flex: 1 1 100%;
-    margin-left: 0;
-  }
-
-  .actions .undo-redo-group button#undoBtn,
-  .actions .undo-redo-group button#redoBtn {
-    flex: 1 1 0;
-    width: auto;
+    flex: 0 0 auto;
   }
 
   button#runBtn .label-full,
