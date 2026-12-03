@@ -31,9 +31,11 @@ const MIN_TEST_FILES = 35;
 /**
  * A few tests are platform-gated (NTFS alternate data streams skip on Linux,
  * the POSIX filename test skips on Windows), so a small number is normal.
- * Marking whole files skipped to go green would exceed this.
+ * Linux currently skips 11 (the extra one is the Windows case-fold test for
+ * the retry key), Windows 3. Marking whole files skipped to go green would
+ * exceed this.
  */
-const MAX_SKIPPED = 10;
+const MAX_SKIPPED = 11;
 
 /**
  * A test file that terminates its own process hides every test after it: the
