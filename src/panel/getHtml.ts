@@ -41,7 +41,7 @@ export function getHtml(
             id="attach"
             rows="1"
             spellcheck="false"
-            placeholder='Files to attach. e.g., AGENTS.md src/**/*.py "name with space.md"'
+            placeholder="Files to attach (relative paths/glob patterns)."
           ></textarea>
         </div>
       </section>
