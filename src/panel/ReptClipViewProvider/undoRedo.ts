@@ -77,7 +77,17 @@ export async function handleUndo(
         });
         history.pushRedo(rootDir, checkpoint);
         // The diff is no longer applied: a re-apply must not warn about it.
-        await clearLastAppliedFingerprint(context, rootDir);
+        // A failure here is bookkeeping only — the files are already restored
+        // and the checkpoint is on the redo stack — so it must not roll the
+        // transfer back or report the undo as failed.
+        try {
+          await clearLastAppliedFingerprint(context, rootDir);
+        } catch (err) {
+          console.warn(
+            "ReptClip: could not clear the applied fingerprint after undo.",
+            err,
+          );
+        }
         return { kind: "ok" as const, summary };
       } catch (err) {
         stack.push(checkpoint); // the undo didn't take, keep it available
@@ -166,9 +176,18 @@ export async function handleRedo(
         });
         history.pushUndo(rootDir, checkpoint);
         // The diff is applied again: restore the guard it had before undo.
+        // Once the snapshot is applied and the checkpoint is on the undo
+        // stack, a bookkeeping failure must not send it back to redo as well.
         const fingerprint = history.fingerprintOf(checkpoint);
         if (fingerprint !== undefined) {
-          await saveLastAppliedFingerprint(context, rootDir, fingerprint);
+          try {
+            await saveLastAppliedFingerprint(context, rootDir, fingerprint);
+          } catch (err) {
+            console.warn(
+              "ReptClip: could not restore the applied fingerprint after redo.",
+              err,
+            );
+          }
         }
         return { kind: "ok" as const, summary };
       } catch (err) {
