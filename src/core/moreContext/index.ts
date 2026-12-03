@@ -177,7 +177,8 @@ interface OutlineBreaker {
 async function renderOutlineCommand(
   command: Extract<ValidatedCommand, { kind: "outline" }>,
   options: MoreContextOptions,
-  outlineHashes?: Map<string, string>,
+  outlineHashes: Map<string, string> | undefined,
+  outlinedPaths: string[],
   breaker: OutlineBreaker = { timeouts: 0, open: false },
 ): Promise<string> {
   const { content, wasRead } = await readEmbeddedContent(command.absPath);
@@ -243,6 +244,7 @@ async function renderOutlineCommand(
     // applied to the shared map when this batch commits.
     outlineHashes.delete(command.absPath);
     outlineHashes.set(command.absPath, hash ?? outlineHash(content));
+    outlinedPaths.push(command.absPath);
   }
   return fencedSection(command.line, body);
 }
@@ -253,13 +255,13 @@ async function renderOutlineCommand(
 
 /**
  * How "the same file" is decided for the attachment count. `relPath` keeps the
- * spelling the reader typed, while the resolved path is what the file system
- * opens: `./a.ts` and `a.ts` are one file everywhere, and `A.ts` and `a.ts` are
- * one file on Windows. Case folding elsewhere would be wrong on a
- * case-sensitive volume.
+ * spelling the reader typed; `absPath` is already canonical: `validateFilePath`
+ * takes the embedding guard's `resolved.absPath`, which is a realpath, so
+ * `./a.ts`, `a.ts`, `A.ts` on a case-insensitive volume and a junction alias
+ * all arrive as one string. No platform-specific fold is needed here.
  */
 function attachmentKey(absPath: string): string {
-  return process.platform === "win32" ? absPath.toLowerCase() : absPath;
+  return absPath;
 }
 
 /**
@@ -280,13 +282,13 @@ export async function moreContext(
   // Outline hashes are staged, not written straight through: a batch that
   // fails half-way never reaches the model, so remembering what it outlined
   // would make a later `read-lines` compare against a map nobody received.
-  // `startHashes` is the snapshot the write-back is measured against: entries
-  // this call did not change must not be re-committed, or a concurrent call's
-  // newer hash would be reverted to the value seen at the start.
-  const startHashes = options.outlineHashes
+  // Only the paths this batch actually outlined are committed, in the order
+  // they were outlined; an untouched snapshot entry is never re-committed, so
+  // a concurrent call's newer hash survives.
+  const stagedHashes = options.outlineHashes
     ? new Map(options.outlineHashes)
     : undefined;
-  const stagedHashes = startHashes ? new Map(startHashes) : undefined;
+  const outlinedPaths: string[] = [];
 
   // Validate the complete batch before reading files or running searches.
   const validated = await validateCommands(rootDir, commands, {
@@ -317,7 +319,13 @@ export async function moreContext(
   for (const command of validated) {
     if (command.kind === "outline") {
       sections.push(
-        await renderOutlineCommand(command, options, stagedHashes, outlineBreaker),
+        await renderOutlineCommand(
+          command,
+          options,
+          stagedHashes,
+          outlinedPaths,
+          outlineBreaker,
+        ),
       );
       attachedFiles.set(attachmentKey(command.absPath), command.relPath);
       continue;
@@ -350,14 +358,17 @@ export async function moreContext(
   const markdown = sections.join("\n\n") + (sections.length > 0 ? "\n" : "");
 
   // Every command rendered: the maps in this batch are the ones the reader
-  // actually receives. Commit only the entries this call produced, so a hash
-  // another call wrote while this one was running survives.
-  if (startHashes && stagedHashes && options.outlineHashes) {
-    for (const [key, value] of stagedHashes) {
-      if (startHashes.get(key) !== value) {
+  // actually receives. Only the paths this batch outlined are committed, in
+  // the order they were outlined: an unchanged re-outline still refreshes its
+  // age, and an entry this call never touched is not re-committed over a
+  // concurrent call's newer hash.
+  if (stagedHashes && options.outlineHashes) {
+    for (const absPath of outlinedPaths) {
+      const value = stagedHashes.get(absPath);
+      if (value !== undefined) {
         // The bound and the young-end order live in one helper; applying it
         // here keeps the batch atomic (nothing is committed on failure).
-        rememberOutlineHash(options.outlineHashes, key, value);
+        rememberOutlineHash(options.outlineHashes, absPath, value);
       }
     }
   }

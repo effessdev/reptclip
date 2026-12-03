@@ -54,6 +54,8 @@ const { parseMoreContextCommands, moreContext } =
   require("./index") as typeof import("./index");
 const { MAX_OUTLINE_SYMBOLS, outlineHash } =
   require("./outline") as typeof import("./outline");
+const { rememberOutlineHash } =
+  require("./outlineHashes") as typeof import("./outlineHashes");
 
 const STALE_NOTE = "> NOTE: this file changed since its outline";
 const FALLBACK_NOTE = "> No symbol outline is available for this file";
@@ -666,4 +668,36 @@ test("a slow but usable outline is not a timeout", async () => {
     (result.markdown.match(/^variable x :1$/gm) ?? []).length,
     3,
   );
+});
+
+test("re-outlining an unchanged file refreshes its age", async () => {
+  const root = await makeRoot("reptclip-outline-refresh-");
+  const kept = path.join(root, "kept.ts");
+  const added = path.join(root, "added.ts");
+  await fs.writeFile(kept, "x\n", "utf8");
+  await fs.writeFile(added, "x\n", "utf8");
+
+  const hashes = new Map<string, string>();
+  // `kept` is the oldest entry. The rest are placeholders: only the paths the
+  // batch outlines are read, so the other keys never need a file.
+  rememberOutlineHash(hashes, kept, outlineHash("x\n"));
+  for (let i = 0; i < 199; i += 1) {
+    rememberOutlineHash(
+      hashes,
+      path.join(root, `old-${i}.ts`),
+      outlineHash("x\n"),
+    );
+  }
+  assert.equal(hashes.size, 200);
+
+  const outlineProvider = async () => ({
+    symbols: [{ kind: "variable", name: "x", line: 1 }],
+  });
+
+  // The content hash does not change, so only the order can keep `kept` alive.
+  await moreContext(root, "outline kept.ts", { outlineHashes: hashes, outlineProvider });
+  await moreContext(root, "outline added.ts", { outlineHashes: hashes, outlineProvider });
+
+  assert.equal(hashes.size, 200);
+  assert.equal(hashes.has(kept), true, "the just-outlined file was evicted");
 });

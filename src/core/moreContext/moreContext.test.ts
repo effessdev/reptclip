@@ -773,3 +773,28 @@ test(
     assert.equal(result.attachedFiles.length, 1);
   },
 );
+
+test("a linked path to an attached file counts once", async (t) => {
+  const rootDir = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-attached-link-"),
+  );
+  const real = path.join(rootDir, "real");
+  await fs.mkdir(real);
+  await fs.writeFile(path.join(real, "a.ts"), "x\n", "utf8");
+  const alias = path.join(rootDir, "alias");
+  try {
+    await fs.symlink(
+      real,
+      alias,
+      process.platform === "win32" ? "junction" : "dir",
+    );
+  } catch {
+    t.skip("directory links are not supported in this environment");
+    return;
+  }
+
+  // `realpath` is the identity: the alias is the same file on every platform,
+  // without assuming a case-insensitive volume.
+  const result = await moreContext(rootDir, "cat real/a.ts\ncat alias/a.ts");
+  assert.equal(result.attachedFiles.length, 1);
+});
