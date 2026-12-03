@@ -86,7 +86,7 @@ media/icon.png
 src/main.py (387)
 ```
 
-# Files
+# Attached files
 
 ## AGENTS.md
 

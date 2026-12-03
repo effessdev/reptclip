@@ -60,7 +60,7 @@ test("detects each supported kind", () => {
 
 test("ignores placeholders, templates and non-secret code", () => {
   const lines = [
-    'const apiKey = process.env.API_KEY;',
+    "const apiKey = process.env.API_KEY;",
     'const token = "${TOKEN}";',
     'const password = "correcthorsebattery";',
     'const password = "hunter2";',
@@ -83,11 +83,7 @@ test("ignores placeholders, templates and non-secret code", () => {
 });
 
 test("reports one finding per section and kind with a count", () => {
-  const body = [
-    awsKey,
-    awsKey2,
-    pem("EC"),
-  ].join("\n");
+  const body = [awsKey, awsKey2, pem("EC")].join("\n");
   const findings = scanSections(section("deploy/config.ts", body));
   assert.deepEqual(findings, [
     { section: "deploy/config.ts", kind: "aws-access-key", count: 2 },
@@ -112,11 +108,7 @@ test("attributes each match to its own section", () => {
 });
 
 test("a heading or a short fence inside a file body does not start a section", () => {
-  const body = [
-    "## not/a-real-heading.ts",
-    "```",
-    awsKey,
-  ].join("\n");
+  const body = ["## not/a-real-heading.ts", "```", awsKey].join("\n");
   const markdown = section("src/a.ts", body, "````");
   assert.deepEqual(scanSections(markdown), [
     { section: "src/a.ts", kind: "aws-access-key", count: 1 },
@@ -144,9 +136,7 @@ test("content outside a fence is scanned too, so a broken fence cannot hide it",
 test("prologue content before the first section is reported as the output", () => {
   const markdown = `# AI instructions\n\n${fence("Run " + ghToken + " if needed.")}`;
   const findings = scanSections(markdown);
-  assert.deepEqual(findings, [
-    { section: "", kind: "github-token", count: 1 },
-  ]);
+  assert.deepEqual(findings, [{ section: "", kind: "github-token", count: 1 }]);
   assert.match(formatSecretWarning(findings), /the output \(GitHub token\)/);
 });
 
@@ -168,7 +158,7 @@ test("an info-string fence in custom AI instructions does not hide the files", (
     'export const example = "not a secret";',
     "```",
     "",
-    "# Files",
+    "# Attached files",
     "",
     section("src/a.ts", awsKey),
   ].join("\n");
@@ -186,7 +176,7 @@ test("an unclosed fence in custom AI instructions cannot hide the files", () => 
     "```ts",
     "const example = 1;",
     "",
-    "# Files",
+    "# Attached files",
     "",
     section("src/a.ts", awsKey),
   ].join("\n");
@@ -294,10 +284,7 @@ test("an indented fence is still a fence", () => {
 });
 
 test("a section name that itself matches is never quoted", () => {
-  const markdown = section(
-    `grep -F ${awsKey} src`,
-    `src/a.ts: ${awsKey}`,
-  );
+  const markdown = section(`grep -F ${awsKey} src`, `src/a.ts: ${awsKey}`);
   const findings = scanSections(markdown);
   assert.deepEqual(findings, [
     {
