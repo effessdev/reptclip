@@ -11,12 +11,17 @@ import {
   confirmDiscard,
   hasFileChangedOnDisk,
 } from "./buffers";
+import {
+  clearLastAppliedFingerprint,
+  saveLastAppliedFingerprint,
+} from "../projectStorage";
 import type { CheckpointHistory, Post } from "./history";
 
 export async function handleUndo(
   rootDir: string | undefined,
   post: Post,
   history: CheckpointHistory,
+  context: vscode.ExtensionContext,
 ): Promise<void> {
   if (!rootDir) {
     post({
@@ -71,6 +76,8 @@ export async function handleUndo(
           confirmConflict: (paths) => confirmDiscard(paths, "undo"),
         });
         history.pushRedo(rootDir, checkpoint);
+        // The diff is no longer applied: a re-apply must not warn about it.
+        await clearLastAppliedFingerprint(context, rootDir);
         return { kind: "ok" as const, summary };
       } catch (err) {
         stack.push(checkpoint); // the undo didn't take, keep it available
@@ -104,6 +111,7 @@ export async function handleRedo(
   rootDir: string | undefined,
   post: Post,
   history: CheckpointHistory,
+  context: vscode.ExtensionContext,
 ): Promise<void> {
   if (!rootDir) {
     post({
@@ -157,6 +165,11 @@ export async function handleRedo(
           confirmConflict: (paths) => confirmDiscard(paths, "redo"),
         });
         history.pushUndo(rootDir, checkpoint);
+        // The diff is applied again: restore the guard it had before undo.
+        const fingerprint = history.fingerprintOf(checkpoint);
+        if (fingerprint !== undefined) {
+          await saveLastAppliedFingerprint(context, rootDir, fingerprint);
+        }
         return { kind: "ok" as const, summary };
       } catch (err) {
         stack.push(checkpoint); // the redo didn't take, keep it available

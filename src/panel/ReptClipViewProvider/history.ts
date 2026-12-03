@@ -23,6 +23,13 @@ export class CheckpointHistory {
   readonly undoStacks = new Map<string, Checkpoint[]>();
   readonly redoStacks = new Map<string, Checkpoint[]>();
 
+  /**
+   * The diff fingerprint that produced each checkpoint. Undo forgets the
+   * "already applied" guard, redo restores it. A WeakMap keeps the checkpoint
+   * identity through both stacks without changing the core Checkpoint shape.
+   */
+  private readonly fingerprints = new WeakMap<Checkpoint, string>();
+
   canUndo(rootDir: string): boolean {
     return (this.undoStacks.get(rootDir)?.length ?? 0) > 0;
   }
@@ -32,8 +39,20 @@ export class CheckpointHistory {
   }
 
   /** Pushes onto the undo stack, dropping the oldest once past the cap. */
-  pushUndo(rootDir: string, checkpoint: Checkpoint): void {
+  pushUndo(
+    rootDir: string,
+    checkpoint: Checkpoint,
+    fingerprint?: string,
+  ): void {
+    if (fingerprint !== undefined) {
+      this.fingerprints.set(checkpoint, fingerprint);
+    }
     this.push(this.undoStacks, rootDir, checkpoint);
+  }
+
+  /** The diff that produced this checkpoint, if the host recorded one. */
+  fingerprintOf(checkpoint: Checkpoint): string | undefined {
+    return this.fingerprints.get(checkpoint);
   }
 
   /** Pushes onto the redo stack, dropping the oldest once past the cap. */
