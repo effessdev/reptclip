@@ -52,18 +52,23 @@ export function rememberExecution(
 
 /**
  * The block to run for this click: the remembered one when the clipboard still
- * holds what the last click copied, otherwise the clipboard itself.
+ * holds what the click saw at its start, otherwise the clipboard itself.
+ *
+ * The record is passed in rather than looked up here: a concurrent click may
+ * have written a newer one while this click was waiting on project state, and
+ * this click never saw it. Using the live map would let it run a block that
+ * belongs to another click.
  */
 export function resolveExecution(
-  rootDir: string,
   clipboardText: string,
+  seenAtClick: LastExecution | undefined,
 ): string {
-  const record = peekExecution(rootDir);
   if (
-    record &&
-    normalizeClipboardText(clipboardText) === normalizeClipboardText(record.output)
+    seenAtClick &&
+    normalizeClipboardText(clipboardText) ===
+      normalizeClipboardText(seenAtClick.output)
   ) {
-    return record.block;
+    return seenAtClick.block;
   }
   return clipboardText;
 }

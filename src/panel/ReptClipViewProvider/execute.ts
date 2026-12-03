@@ -53,11 +53,23 @@ export async function handleExecute(
 
   await saveProjectState(context, rootDir, message.state);
 
-  const clipboardText = await clipboardTextPromise;
+  let clipboardText: string;
+  try {
+    clipboardText = await clipboardTextPromise;
+  } catch (err) {
+    // A clipboard that cannot be read must not leave the button on "Working…".
+    const message_ = err instanceof Error ? err.message : String(err);
+    post({
+      type: "executeResult",
+      status: `Could not read the clipboard: ${message_}`,
+      isError: true,
+    });
+    return;
+  }
   // Clicking Execute twice is a retry, not a request to parse our own status
-  // text: when the clipboard still holds exactly what the last click copied,
-  // run the block that produced it instead.
-  const blockText = resolveExecution(rootDir, clipboardText);
+  // text: when the clipboard still holds exactly what the click saw when it
+  // started, run the block that produced it instead.
+  const blockText = resolveExecution(clipboardText, seenAtClick);
   let parsed;
   try {
     parsed = parseExecuteBlock(blockText);
@@ -76,12 +88,13 @@ export async function handleExecute(
   }
 
   if (parsed.blockType === "read") {
-    const outcome = await runReadBlock(
-      rootDir,
-      parsed.body,
-      message.state,
-      post,
-    );
+    let outcome: Awaited<ReturnType<typeof runReadBlock>>;
+    try {
+      outcome = await runReadBlock(rootDir, parsed.body, message.state, post);
+    } catch (err) {
+      postUnreportedFailure(post, err);
+      return;
+    }
     recordExecution(rootDir, blockText, outcome.copiedText, seenAtClick);
     post({
       type: "executeResult",
@@ -91,7 +104,13 @@ export async function handleExecute(
     return;
   }
 
-  const outcome = await runWriteBlock(rootDir, parsed.body, context, history);
+  let outcome: Awaited<ReturnType<typeof runWriteBlock>>;
+  try {
+    outcome = await runWriteBlock(rootDir, parsed.body, context, history);
+  } catch (err) {
+    postUnreportedFailure(post, err);
+    return;
+  }
   recordExecution(rootDir, blockText, outcome.copiedText, seenAtClick);
   post({
     type: "executeResult",
@@ -101,6 +120,20 @@ export async function handleExecute(
   if (outcome.success) {
     history.sendState(rootDir, post);
   }
+}
+
+/**
+ * A run that could not even report its result (the clipboard write failed
+ * twice, so `runReadBlock`/`runWriteBlock` rejected). Without this the message
+ * handler rejects, nothing is posted, and the button stays on "Working…".
+ */
+function postUnreportedFailure(post: Post, err: unknown): void {
+  const message_ = err instanceof Error ? err.message : String(err);
+  post({
+    type: "executeResult",
+    status: `The block failed and its message could not be delivered: ${message_}`,
+    isError: true,
+  });
 }
 
 /**

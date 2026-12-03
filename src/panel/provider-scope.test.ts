@@ -17,6 +17,8 @@ import Module from "node:module";
 
 const clipboardQueue: string[] = [];
 const clipboardWrites: string[] = [];
+let clipboardReadError: string | undefined;
+let clipboardWriteError: string | undefined;
 const events: string[] = [];
 const posts: any[] = [];
 let handler: ((message: any) => Promise<void>) | undefined;
@@ -149,9 +151,17 @@ const fakeVscode: any = {
     clipboard: {
       async readText() {
         events.push("clipboard");
+        if (clipboardReadError !== undefined) {
+          const message = clipboardReadError;
+          clipboardReadError = undefined;
+          throw new Error(message);
+        }
         return clipboardQueue.shift() ?? "";
       },
       async writeText(text: string) {
+        if (clipboardWriteError !== undefined) {
+          throw new Error(clipboardWriteError);
+        }
         clipboardWrites.push(text);
         return undefined;
       },
@@ -217,6 +227,8 @@ const executeRead = () => handler!({ type: "execute", state });
 function mount(rootDir: string): void {
   clipboardQueue.length = 0;
   clipboardWrites.length = 0;
+  clipboardReadError = undefined;
+  clipboardWriteError = undefined;
   events.length = 0;
   posts.length = 0;
   modalAnswers.length = 0;
@@ -1202,4 +1214,43 @@ test("project keys keep a root path meaningful", () => {
     assert.equal(projectKey("C:\\"), "c:\\");
     assert.equal(projectKey("C:\\Repo\\"), "c:\\repo");
   }
+});
+
+test("a click resolves the record it saw, not a newer one", () => {
+  const root = path.join("retry-unit-snapshot");
+  lastExecution.rememberExecution(root, "old block", "old output");
+  const seen = lastExecution.peekExecution(root);
+  lastExecution.rememberExecution(root, "new block", "new output");
+
+  // A clipboard equal to the newer record's output must not run it: this
+  // click never saw that record, so the text is parsed as a block and fails.
+  assert.equal(lastExecution.resolveExecution("new output", seen), "new output");
+  assert.equal(lastExecution.resolveExecution("old output", seen), "old block");
+  assert.equal(lastExecution.resolveExecution("new output", undefined), "new output");
+});
+
+test("a clipboard read failure posts an error instead of hanging", async () => {
+  const root = await makeRoot("reptclip-clipboard-read-error-");
+  mount(root);
+  clipboardReadError = "access denied";
+
+  await execute();
+
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.match(result.status, /Could not read the clipboard: access denied/);
+});
+
+test("a clipboard write failure still reports a result", async () => {
+  const root = await makeRoot("reptclip-clipboard-write-error-");
+  await fs.writeFile(path.join(root, "a.txt"), "one\n", "utf8");
+  mount(root);
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  clipboardWriteError = "clipboard busy";
+
+  await execute();
+
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.match(result.status, /could not be delivered/);
 });
