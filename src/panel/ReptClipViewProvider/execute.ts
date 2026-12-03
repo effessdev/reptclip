@@ -11,8 +11,10 @@ import { runReadBlock } from "./generate";
 import { runWriteBlock } from "./apply";
 import {
   clearExecution,
+  peekExecution,
   rememberExecution,
   resolveExecution,
+  type LastExecution,
 } from "./lastExecution";
 import type { CheckpointHistory, Post } from "./history";
 
@@ -44,22 +46,25 @@ export async function handleExecute(
     return;
   }
 
+  // Snapshot the record before any await: this click may clear only what it
+  // saw. A concurrent click can write a newer record while this one is
+  // waiting on project state, and that newer retry must survive our failure.
+  const seenAtClick = peekExecution(rootDir);
+
   await saveProjectState(context, rootDir, message.state);
 
   const clipboardText = await clipboardTextPromise;
   // Clicking Execute twice is a retry, not a request to parse our own status
   // text: when the clipboard still holds exactly what the last click copied,
   // run the block that produced it instead.
-  const { block: blockText, record } = resolveExecution(rootDir, clipboardText);
+  const { block: blockText } = resolveExecution(rootDir, clipboardText);
   let parsed;
   try {
     parsed = parseExecuteBlock(blockText);
   } catch (err) {
     // Neither a block nor our last output (or an output from another project):
-    // forget the retry so a later click cannot revive an older block. Only the
-    // record this click saw is dropped; a concurrent click may have written a
-    // newer one.
-    clearExecution(rootDir, record);
+    // forget the retry so a later click cannot revive an older block.
+    clearExecution(rootDir, seenAtClick);
     const message_ = err instanceof Error ? err.message : String(err);
     await copyToClipboard(message_);
     post({
@@ -77,7 +82,7 @@ export async function handleExecute(
       message.state,
       post,
     );
-    recordExecution(rootDir, blockText, outcome.copiedText);
+    recordExecution(rootDir, blockText, outcome.copiedText, seenAtClick);
     post({
       type: "executeResult",
       status: outcome.statusText,
@@ -87,7 +92,7 @@ export async function handleExecute(
   }
 
   const outcome = await runWriteBlock(rootDir, parsed.body, context, history);
-  recordExecution(rootDir, blockText, outcome.copiedText);
+  recordExecution(rootDir, blockText, outcome.copiedText, seenAtClick);
   post({
     type: "executeResult",
     status: outcome.statusText,
@@ -107,9 +112,10 @@ function recordExecution(
   rootDir: string,
   block: string,
   copiedText: string | undefined,
+  seenAtClick: LastExecution | undefined,
 ): void {
   if (copiedText === undefined) {
-    clearExecution(rootDir);
+    clearExecution(rootDir, seenAtClick);
   } else {
     rememberExecution(rootDir, block, copiedText);
   }

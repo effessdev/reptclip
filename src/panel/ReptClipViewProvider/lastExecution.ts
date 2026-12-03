@@ -27,6 +27,11 @@ export interface LastExecution {
 
 const lastByProject = new Map<string, LastExecution>();
 
+/** The record as it stands now, before this click changes anything. */
+export function peekExecution(rootDir: string): LastExecution | undefined {
+  return lastByProject.get(projectKey(rootDir));
+}
+
 /**
  * Windows puts text on the clipboard with CRLF line endings, so what is read
  * back is not byte-identical to what was written even when the text is the
@@ -54,7 +59,7 @@ export function resolveExecution(
   rootDir: string,
   clipboardText: string,
 ): { block: string; record?: LastExecution } {
-  const record = lastByProject.get(projectKey(rootDir));
+  const record = peekExecution(rootDir);
   if (
     record &&
     normalizeClipboardText(clipboardText) === normalizeClipboardText(record.output)
@@ -65,16 +70,19 @@ export function resolveExecution(
 }
 
 /**
- * Forgets a record. Called when the clipboard is neither a block nor our own
- * output, so a later click cannot revive an older block by accident.
+ * Forgets a record, but only the one this click saw when it started.
  *
- * `expected` narrows that to the record this click resolved against: a
- * concurrent click may have written a newer one while this click was parsing,
- * and its retry must survive our failure.
+ * A click reads the clipboard, awaits project state, and only then parses; a
+ * concurrent click can write a newer record in that window. Deleting whatever
+ * is current would throw that newer retry away, so identity decides: if the
+ * entry is still `expected`, it was this click's to clear.
  */
-export function clearExecution(rootDir: string, expected?: LastExecution): void {
+export function clearExecution(
+  rootDir: string,
+  expected: LastExecution | undefined,
+): void {
   const key = projectKey(rootDir);
-  if (expected === undefined || lastByProject.get(key) === expected) {
+  if (lastByProject.get(key) === expected) {
     lastByProject.delete(key);
   }
 }

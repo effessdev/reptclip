@@ -173,6 +173,8 @@ test.after(() => {
 
 const { ReptclipViewProvider } =
   require("./ReptClipViewProvider") as typeof import("./ReptClipViewProvider");
+const lastExecution = require("./ReptClipViewProvider/lastExecution") as typeof import("./ReptClipViewProvider/lastExecution");
+const { projectKey } = require("./projectKey") as typeof import("./projectKey");
 
 const context = {
   globalState: {
@@ -770,3 +772,42 @@ test(
     assert.equal(result?.isError, false, JSON.stringify(result));
   },
 );
+
+test("a stale click does not clear a newer retry record", () => {
+  const root = path.join("retry-unit-project");
+
+  lastExecution.rememberExecution(root, "old block", "old output");
+  const seen = lastExecution.peekExecution(root);
+  assert.deepEqual(seen, { block: "old block", output: "old output" });
+
+  // A concurrent click finishes and writes a newer record while this click is
+  // waiting on project state.
+  lastExecution.rememberExecution(root, "new block", "new output");
+
+  // This click fails and clears only what it saw; the newer record survives.
+  lastExecution.clearExecution(root, seen);
+  assert.deepEqual(lastExecution.peekExecution(root), {
+    block: "new block",
+    output: "new output",
+  });
+
+  // A click that saw nothing must not delete a record another click wrote.
+  lastExecution.clearExecution(root, undefined);
+  assert.deepEqual(lastExecution.peekExecution(root), {
+    block: "new block",
+    output: "new output",
+  });
+
+  lastExecution.clearExecution(root, lastExecution.peekExecution(root));
+  assert.equal(lastExecution.peekExecution(root), undefined);
+});
+
+test("project keys keep a root path meaningful", () => {
+  assert.equal(projectKey("/"), "/");
+  assert.equal(projectKey("/tmp/project///"), "/tmp/project");
+  if (process.platform === "win32") {
+    // "C:" is drive-relative; the volume root must stay "C:\".
+    assert.equal(projectKey("C:\\"), "c:\\");
+    assert.equal(projectKey("C:\\Repo\\"), "c:\\repo");
+  }
+});
