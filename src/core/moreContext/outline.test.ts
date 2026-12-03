@@ -672,10 +672,13 @@ test("a slow but usable outline is not a timeout", async () => {
 
 test("re-outlining an unchanged file refreshes its age", async () => {
   const root = await makeRoot("reptclip-outline-refresh-");
-  const kept = path.join(root, "kept.ts");
+  const keptPath = path.join(root, "kept.ts");
   const added = path.join(root, "added.ts");
-  await fs.writeFile(kept, "x\n", "utf8");
+  await fs.writeFile(keptPath, "x\n", "utf8");
   await fs.writeFile(added, "x\n", "utf8");
+  // The map is keyed by the command's canonical path (the guard's realpath),
+  // which can differ from the joined spelling on Windows.
+  const kept = await fs.realpath(keptPath);
 
   const hashes = new Map<string, string>();
   // `kept` is the oldest entry. The rest are placeholders: only the paths the
