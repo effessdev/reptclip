@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
 // SPDX-License-Identifier: GPL-3.0-only
 
+import { projectKey } from "../projectKey";
+
 /**
  * What the last Execute click actually ran, and the exact text that click put
  * on the clipboard. The panel copies its own status and error text there, so a
@@ -11,6 +13,10 @@
  * user's code in `globalState` would outlive the session that produced it. The
  * map is keyed by the project so a retry in one folder never runs another
  * folder's block, and it lives for the extension host, not for one panel view.
+ *
+ * The match is by text, so two different diffs whose summaries are identical
+ * (`Applied: 1 modified, …`) look the same. The worst case is a re-run that the
+ * "same diff" guard asks about first, never a silent second apply.
  */
 export interface LastExecution {
   /** The clipboard text that was executed (the block, header included). */
@@ -21,9 +27,13 @@ export interface LastExecution {
 
 const lastByProject = new Map<string, LastExecution>();
 
-function projectKey(rootDir: string): string {
-  // Windows opens `C:\Repo` and `c:\repo` as the same folder.
-  return process.platform === "win32" ? rootDir.toLowerCase() : rootDir;
+/**
+ * Windows puts text on the clipboard with CRLF line endings, so what is read
+ * back is not byte-identical to what was written even when the text is the
+ * same. Read output is multi-line, which makes this the normal case there.
+ */
+function normalizeClipboardText(text: string): string {
+  return text.replace(/\r\n/g, "\n");
 }
 
 /** Remembers the block and the output of the click that just finished. */
@@ -36,18 +46,35 @@ export function rememberExecution(
 }
 
 /**
- * The block to run for this click: the remembered one when the clipboard still
- * holds exactly what the last click copied, otherwise the clipboard itself.
+ * The block to run for this click: the remembered one (and the record it came
+ * from) when the clipboard still holds what the last click copied, otherwise
+ * the clipboard itself.
  */
-export function resolveExecution(rootDir: string, clipboardText: string): string {
-  const last = lastByProject.get(projectKey(rootDir));
-  return last && clipboardText === last.output ? last.block : clipboardText;
+export function resolveExecution(
+  rootDir: string,
+  clipboardText: string,
+): { block: string; record?: LastExecution } {
+  const record = lastByProject.get(projectKey(rootDir));
+  if (
+    record &&
+    normalizeClipboardText(clipboardText) === normalizeClipboardText(record.output)
+  ) {
+    return { block: record.block, record };
+  }
+  return { block: clipboardText };
 }
 
 /**
- * Forgets the record. Called when the clipboard is neither a block nor our own
+ * Forgets a record. Called when the clipboard is neither a block nor our own
  * output, so a later click cannot revive an older block by accident.
+ *
+ * `expected` narrows that to the record this click resolved against: a
+ * concurrent click may have written a newer one while this click was parsing,
+ * and its retry must survive our failure.
  */
-export function clearExecution(rootDir: string): void {
-  lastByProject.delete(projectKey(rootDir));
+export function clearExecution(rootDir: string, expected?: LastExecution): void {
+  const key = projectKey(rootDir);
+  if (expected === undefined || lastByProject.get(key) === expected) {
+    lastByProject.delete(key);
+  }
 }

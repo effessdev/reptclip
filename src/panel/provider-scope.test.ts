@@ -665,3 +665,108 @@ test("a retry never crosses projects", async () => {
   assert.equal(result?.isError, true, JSON.stringify(result));
   assert.match(result.status, /must start with "block-type: read"/);
 });
+
+test("a second click after a successful read repeats it", async () => {
+  const root = await makeRoot("reptclip-retry-read-");
+  await fs.writeFile(path.join(root, "a.txt"), "one\ntwo\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await executeRead();
+
+  const output = clipboardWrites.at(-1) ?? "";
+  assert.match(output, /one\ntwo/);
+
+  // The context is on the clipboard; clicking Execute again must repeat the
+  // read instead of parsing the context as a block.
+  clipboardQueue.push(output);
+  await execute();
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, false, JSON.stringify(result));
+  assert.match(result.status, /file\(s\) attached/);
+});
+
+test("a Windows clipboard that returns CRLF still retries", async () => {
+  const root = await makeRoot("reptclip-retry-crlf-");
+  await fs.writeFile(path.join(root, "a.txt"), "one\ntwo\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await executeRead();
+  const output = clipboardWrites.at(-1) ?? "";
+
+  // Windows puts CRLF on the clipboard, so the bytes read back differ from the
+  // bytes written even though the text is the same.
+  clipboardQueue.push(output.replace(/\n/g, "\r\n"));
+  await execute();
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, false, JSON.stringify(result));
+});
+
+test("a run that copied nothing forgets the retry", async () => {
+  const root = await makeRoot("reptclip-retry-no-copy-");
+  await fs.writeFile(path.join(root, "a.txt"), "one\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await executeRead();
+  const output = clipboardWrites.at(-1) ?? "";
+  assert.ok(output.length > 0);
+
+  // With Copy to clipboard off nothing lands there, so the old output must
+  // stop being a retry key.
+  const original = fakeVscode.workspace.getConfiguration;
+  fakeVscode.workspace.getConfiguration = () => ({
+    get: (key: string, fallback: unknown) =>
+      key === "copyToClipboard" ? false : fallback,
+  });
+  try {
+    clipboardQueue.push("block-type: read\ncat a.txt\n");
+    await executeRead();
+  } finally {
+    fakeVscode.workspace.getConfiguration = original;
+  }
+
+  clipboardQueue.push(output);
+  await execute();
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.match(result.status, /must start with "block-type: read"/);
+});
+
+test("a trailing separator does not split the retry record", async () => {
+  const root = await makeRoot("reptclip-retry-slash-");
+  await fs.writeFile(path.join(root, "a.txt"), "one\n", "utf8");
+
+  mount(root + path.sep);
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await executeRead();
+  const output = clipboardWrites.at(-1) ?? "";
+
+  // The same folder opened as `C:\repo\` and `C:\repo` must be one record.
+  mount(root);
+  clipboardQueue.push(output);
+  await execute();
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, false, JSON.stringify(result));
+});
+
+test(
+  "case-different roots share the retry record on Windows",
+  { skip: process.platform !== "win32" },
+  async () => {
+    const root = await makeRoot("reptclip-retry-case-");
+    await fs.writeFile(path.join(root, "a.txt"), "one\n", "utf8");
+
+    mount(root);
+    clipboardQueue.push("block-type: read\ncat a.txt\n");
+    await executeRead();
+    const output = clipboardWrites.at(-1) ?? "";
+
+    mount(root.toUpperCase());
+    clipboardQueue.push(output);
+    await execute();
+    const result = posts.filter((post) => post.type === "executeResult").at(-1);
+    assert.equal(result?.isError, false, JSON.stringify(result));
+  },
+);

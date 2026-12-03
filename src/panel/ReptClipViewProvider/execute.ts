@@ -50,14 +50,16 @@ export async function handleExecute(
   // Clicking Execute twice is a retry, not a request to parse our own status
   // text: when the clipboard still holds exactly what the last click copied,
   // run the block that produced it instead.
-  const blockText = resolveExecution(rootDir, clipboardText);
+  const { block: blockText, record } = resolveExecution(rootDir, clipboardText);
   let parsed;
   try {
     parsed = parseExecuteBlock(blockText);
   } catch (err) {
     // Neither a block nor our last output (or an output from another project):
-    // forget the retry so a later click cannot revive an older block.
-    clearExecution(rootDir);
+    // forget the retry so a later click cannot revive an older block. Only the
+    // record this click saw is dropped; a concurrent click may have written a
+    // newer one.
+    clearExecution(rootDir, record);
     const message_ = err instanceof Error ? err.message : String(err);
     await copyToClipboard(message_);
     post({
