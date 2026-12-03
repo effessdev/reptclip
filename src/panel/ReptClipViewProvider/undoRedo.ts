@@ -51,7 +51,7 @@ export async function handleUndo(
 
         if (diskChangedFiles.length > 0) {
           const choice = await vscode.window.showWarningMessage(
-            `${diskChangedFiles.join(", ")} changed on disk since this diff was applied. Undo will overwrite those changes. Continue?`,
+            `${diskChangedFiles.join(", ")} changed on disk since this diff was applied. Undo will overwrite those changes and they cannot be recovered. Continue?`,
             { modal: true },
             "Continue",
           );
@@ -137,7 +137,7 @@ export async function handleRedo(
 
         if (diskChangedFiles.length > 0) {
           const choice = await vscode.window.showWarningMessage(
-            `${diskChangedFiles.join(", ")} changed on disk since this diff was applied. Redo will overwrite those changes. Continue?`,
+            `${diskChangedFiles.join(", ")} changed on disk since this diff was applied. Redo will overwrite those changes and they cannot be recovered. Continue?`,
             { modal: true },
             "Continue",
           );

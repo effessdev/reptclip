@@ -46,7 +46,7 @@ export async function confirmDiscard(
 ): Promise<boolean> {
   const label = action === "undo" ? "Undo" : "Redo";
   const choice = await vscode.window.showWarningMessage(
-    `${paths.join(", ")} changed since this diff was applied. ${label} will overwrite those edits. Continue?`,
+    `${paths.join(", ")} changed since this diff was applied. ${label} will overwrite those edits and they cannot be recovered. Continue?`,
     { modal: true },
     "Continue",
   );
