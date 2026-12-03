@@ -111,3 +111,20 @@ export async function saveLastAppliedFingerprint(
   all[normalize(rootDir)] = fingerprint;
   await context.globalState.update(LAST_APPLIED_KEY, all);
 }
+
+/**
+ * Forgets the last applied diff for a project. Undo puts the files back to the
+ * state before that diff, so the guard must not warn about a diff that is no
+ * longer applied; redo restores the fingerprint from its checkpoint.
+ */
+export async function clearLastAppliedFingerprint(
+  context: vscode.ExtensionContext,
+  rootDir: string,
+): Promise<void> {
+  const all = context.globalState.get<FingerprintMap>(LAST_APPLIED_KEY, {});
+  if (!(normalize(rootDir) in all)) {
+    return;
+  }
+  delete all[normalize(rootDir)];
+  await context.globalState.update(LAST_APPLIED_KEY, all);
+}
