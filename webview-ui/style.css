@@ -513,14 +513,25 @@ button#redoBtn:hover {
 button#executeBtn,
 button#undoBtn,
 button#redoBtn {
-  background: var(--vscode-button-secondaryBackground, #3a3d41);
+  /* The theme's secondary background is often nearly the same color as the
+     panel in dark themes, so blend some of the foreground color into it to
+     get a subtle grey that stays visible. */
+  background: color-mix(
+    in srgb,
+    var(--vscode-button-secondaryBackground, #3a3d41) 82%,
+    var(--vscode-foreground, #cccccc)
+  );
   color: var(--vscode-button-secondaryForeground, #ffffff);
 }
 
 button#executeBtn:hover,
 button#undoBtn:hover,
 button#redoBtn:hover {
-  background: var(--vscode-button-secondaryHoverBackground, #45494e);
+  background: color-mix(
+    in srgb,
+    var(--vscode-button-secondaryHoverBackground, #45494e) 72%,
+    var(--vscode-foreground, #cccccc)
+  );
 }
 
 button#runBtn:disabled,
