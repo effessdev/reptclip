@@ -430,8 +430,36 @@ body.hide-exclude-field .pattern-column--attach {
 }
 
 .checkboxes input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
   margin: 0;
   padding: 0;
+  background: var(--vscode-checkbox-background, transparent);
+  border: 1px solid
+    var(--vscode-checkbox-border, var(--vscode-input-border, currentColor));
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.checkboxes input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 3px;
+  height: 7px;
+  border: solid var(--vscode-checkbox-foreground, currentColor);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.checkboxes input[type="checkbox"]:focus-visible {
+  border-color: var(--vscode-focusBorder, currentColor);
 }
 
 .checkboxes input[type="checkbox"]:focus {
