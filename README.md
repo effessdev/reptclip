@@ -358,6 +358,8 @@ The UI consists of the following sections:
 
 The "Initial Context" button turns to "Context" and "Execute Block" button turns to "Execute" when you dock ReptClip in the sidebar to save space.
 
+<img width="1917" height="1077" alt="image" src="https://github.com/user-attachments/assets/e106bf2c-2c80-4e72-9092-440aaa9d8715" />
+
 ## Settings
 
 Open VS Code's Settings (`Ctrl+,` / `Cmd+,`) and search for **"ReptClip"** to configure the extension.
