@@ -2,10 +2,11 @@
   "name": "reptclip-for-vscode",
   "displayName": "ReptClip - Copy Context, Apply Diffs",
   "description": "Paste your project as clean Markdown context into any free Chatbot, and apply the generated diffs in one click!",
-  "version": "2.3.1",
+  "version": "3.0.0",
   "icon": "media/icon.png",
   "publisher": "effessdev",
   "private": true,
+  "license": "GPL-3.0-only",
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -72,11 +73,6 @@
           "default": false,
           "markdownDescription": "Show the **Files to exclude** text area in the panel. Hidden by default."
         },
-        "reptclip.showLabels": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Show the descriptive labels above each field in the panel (e.g. **Sections to include in the context**, **Files to attach**)."
-        },
         "reptclip.defaultProjectStructure": {
           "type": "boolean",
           "default": true,
@@ -111,6 +107,11 @@
           "type": "boolean",
           "default": true,
           "markdownDescription": "Show each file's raw line count in parentheses next to it in the **Project structure** section, e.g. `main.py (120)`. Binary or unreadable files are listed without one."
+        },
+        "reptclip.warnOnSecrets": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Ask before copying generated context or a `block-type: read` result when it contains something that looks like a secret (a private key, a cloud token, a password-like assignment). The prompt names the file and the kind of secret, never the value. Turn this off to copy without the prompt."
         },
         "reptclip.aiInstructions": {
           "type": "string",

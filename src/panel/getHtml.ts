@@ -30,32 +30,18 @@ export function getHtml(
   <div class="content">
     <div id="warning" class="warning" hidden>Open a folder to use ReptClip.</div>
 
-    <section class="section checkboxes">
-      <label class="hideable-label">Sections to include in the context</label>
-      <label class="checkbox">
-        <input type="checkbox" id="structure" />
-        <span>Project structure</span>
-      </label>
-      <label class="checkbox">
-        <input type="checkbox" id="diffFormat" />
-        <span>AI instructions</span>
-      </label>
-      <label class="checkbox">
-        <input type="checkbox" id="files" />
-        <span>Files</span>
-      </label>
-    </section>
+    <div id="top-row" class="top-row">
+    <span id="status" class="status" aria-live="polite">Click "Initial Context" to copy it to your clipboard. Paste it into any chatbot, type your prompt, and hit Send.</span>
 
     <div id="pattern-pair" class="pattern-pair">
       <section id="attach-section" class="section pattern-column pattern-column--attach">
-        <label for="attach" class="hideable-label">Files to attach (separated by spaces, glob patterns supported)</label>
         <div class="pattern-editor">
           <div id="attach-backdrop" class="pattern-backdrop" aria-hidden="true"></div>
           <textarea
             id="attach"
-            rows="2"
+            rows="1"
             spellcheck="false"
-            placeholder='AGENTS.md src/**/*.py "name with space.md"'
+            placeholder="Files to attach (relative paths/glob patterns)."
           ></textarea>
         </div>
       </section>
@@ -63,25 +49,38 @@ export function getHtml(
       <div class="pattern-divider" aria-hidden="true" title="Drag to resize attach/exclude columns"></div>
 
       <section id="exclude-section" class="section pattern-column pattern-column--exclude">
-        <label for="exclude" class="hideable-label">Files to exclude from attached files</label>
         <div class="pattern-editor">
           <div id="exclude-backdrop" class="pattern-backdrop" aria-hidden="true"></div>
           <textarea
             id="exclude"
-            rows="2"
+            rows="1"
             spellcheck="false"
-            placeholder="src/secret.py"
+            placeholder="Files to exclude from attached files."
           ></textarea>
         </div>
       </section>
+    </div>
     </div>
 
   </div>
 
   <div class="actions">
-    <button id="runBtn" type="button">Initial Context</button>
-    <button id="executeBtn" type="button" title='Run a "block-type: read" (cat/outline/grep/read-lines) or "block-type: write" (Search/Replace) block from the clipboard'>Execute Block</button>
-    <span id="status" class="status" aria-live="polite">Click "Initial Context" to copy it to your clipboard. Paste it into any chatbot, type your prompt, and hit Send.</span>
+    <button id="runBtn" type="button"><span class="label-full">Initial Context</span><span class="label-short">Context</span></button>
+    <button id="executeBtn" type="button" title='Run a "block-type: read" (cat/outline/grep/read-lines) or "block-type: write" (Search/Replace) block from the clipboard'><span class="label-full">Execute Block</span><span class="label-short">Execute</span></button>
+    <section class="section checkboxes">
+      <label class="checkbox">
+        <input type="checkbox" id="diffFormat" />
+        <span>AI instructions</span>
+      </label>
+      <label class="checkbox">
+        <input type="checkbox" id="structure" />
+        <span>Project structure</span>
+      </label>
+      <label class="checkbox">
+        <input type="checkbox" id="files" />
+        <span>Files</span>
+      </label>
+    </section>
     <span class="undo-redo-group">
       <button id="undoBtn" type="button" title="Undo the last applied diff" aria-label="Undo" disabled>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

@@ -54,9 +54,6 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
       hasWorkspace: !!rootDir,
       canUndo: !!rootDir && this.history.canUndo(rootDir),
       canRedo: !!rootDir && this.history.canRedo(rootDir),
-      showLabels: vscode.workspace
-        .getConfiguration("reptclip")
-        .get<boolean>("showLabels", true),
       showExcludeField: vscode.workspace
         .getConfiguration("reptclip")
         .get<boolean>("showExcludeField", false),
@@ -81,9 +78,6 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
             hasWorkspace: true,
             canUndo: this.history.canUndo(rootDir),
             canRedo: this.history.canRedo(rootDir),
-            showLabels: vscode.workspace
-              .getConfiguration("reptclip")
-              .get<boolean>("showLabels", true),
             showExcludeField: vscode.workspace
               .getConfiguration("reptclip")
               .get<boolean>("showExcludeField", false),

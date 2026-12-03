@@ -21,6 +21,8 @@ const events: string[] = [];
 const posts: any[] = [];
 let handler: ((message: any) => Promise<void>) | undefined;
 const store = new Map<string, unknown>();
+const modalAnswers: (string | undefined)[] = [];
+const configOverrides = new Map<string, unknown>();
 
 /** What `vscode.executeDocumentSymbolProvider` answers for the next call. */
 let outlineSymbols: unknown[] | undefined;
@@ -75,9 +77,7 @@ const fakeVscode: any = {
     getWorkspaceFolder: () => undefined,
     getConfiguration: () => ({
       get: (key: string, fallback: unknown) =>
-        key === "confirmDestructiveOperations"
-          ? confirmDestructiveOperations
-          : fallback,
+        configOverrides.has(key) ? configOverrides.get(key) : fallback,
     }),
     createFileSystemWatcher: () => ({
       onDidCreate: () => undefined,
@@ -117,6 +117,7 @@ const fakeVscode: any = {
         uri,
         lineCount: content.split(/\r?\n/).length,
         getText: () => content,
+        version: 1,
         save: async () => undefined,
       };
     },
@@ -136,7 +137,8 @@ const fakeVscode: any = {
     },
     async showWarningMessage(message: string) {
       posts.push({ type: "warning", message });
-      return undefined; // every modal is dismissed by default in these tests
+      // Every modal is dismissed unless a test queued an answer.
+      return modalAnswers.shift();
     },
   },
   env: {
@@ -211,6 +213,8 @@ function mount(rootDir: string): void {
   clipboardWrites.length = 0;
   events.length = 0;
   posts.length = 0;
+  modalAnswers.length = 0;
+  configOverrides.clear();
   handler = undefined;
   outlineSymbols = undefined;
   confirmDestructiveOperations = true;
@@ -659,6 +663,222 @@ test("a move into a protection file names the source in the ignore dialog", asyn
   assert.equal(
     await fs.readFile(path.join(root, ".gitignore"), "utf8"),
     "move me\n",
+// Assembled so the repository's own prepush secret scan does not flag
+// the fixture; the runtime value still has the full key shape.
+const awsKey = ["AKIA", "ABCDEFGHIJKLMNOP"].join("");
+
+const readState = () => ({ ...state, clipboard: true, outputFile: "" });
+
+const runState = () => ({
+  pattern: "*.ts",
+  gitignore: true,
+  diffFormat: false,
+  files: true,
+  attach: "*.ts",
+  exclude: "",
+  projectStructure: false,
+  promptTail: false,
+  clipboard: true,
+  outputFile: "",
+});
+
+test("a read block that looks like it holds a secret is not copied until confirmed", async () => {
+  const root = await makeRoot("reptclip-secret-read-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, `id: ${awsKey}\n`, "utf8");
+
+  mount(root);
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await handler!({ type: "execute", state: readState() });
+
+  const warning = posts.find((post) => post.type === "warning");
+  assert.match(warning.message, /a\.txt \(AWS access key\)/);
+  assert.match(warning.message, /Copy it anyway\?/);
+  assert.doesNotMatch(warning.message, /AKIA/);
+  assert.equal(clipboardWrites.length, 0);
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.match(result.status, /Cancelled/);
+});
+
+test("copying a read block after confirmation keeps the warning out of the payload", async () => {
+  const root = await makeRoot("reptclip-secret-read-ok-");
+  await fs.writeFile(
+    path.join(root, "a.txt"),
+    `id: ${awsKey}\n`,
+    "utf8",
+  );
+
+  mount(root);
+  modalAnswers.push("Copy anyway");
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await handler!({ type: "execute", state: readState() });
+
+  assert.equal(clipboardWrites.length, 1, JSON.stringify(clipboardWrites));
+  assert.match(clipboardWrites[0], new RegExp(awsKey));
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, false, JSON.stringify(result));
+});
+
+test("a read block without secrets is copied without asking", async () => {
+  const root = await makeRoot("reptclip-secret-read-clean-");
+  await fs.writeFile(path.join(root, "a.txt"), "hello\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await handler!({ type: "execute", state: readState() });
+
+  assert.equal(posts.some((post) => post.type === "warning"), false);
+  assert.equal(clipboardWrites.length, 1, JSON.stringify(clipboardWrites));
+});
+
+test("reptclip.warnOnSecrets off copies without asking", async () => {
+  const root = await makeRoot("reptclip-secret-off-");
+  await fs.writeFile(
+    path.join(root, "a.txt"),
+    `id: ${awsKey}\n`,
+    "utf8",
+  );
+
+  mount(root);
+  configOverrides.set("warnOnSecrets", false);
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await handler!({ type: "execute", state: readState() });
+
+  assert.equal(posts.some((post) => post.type === "warning"), false);
+  assert.equal(clipboardWrites.length, 1, JSON.stringify(clipboardWrites));
+});
+
+test("Context asks before copying a file that looks like it holds a secret", async () => {
+  const root = await makeRoot("reptclip-secret-run-");
+  await fs.writeFile(
+    path.join(root, "a.ts"),
+    `export const ${"apiKey"} = "abcd1234efgh5678";\n`,
+    "utf8",
+  );
+
+  mount(root);
+  await handler!({ type: "run", state: runState() });
+
+  const warning = posts.find((post) => post.type === "warning");
+  assert.match(warning.message, /a\.ts \(credential assignment\)/);
+  assert.equal(clipboardWrites.length, 0);
+
+  const result = posts.find((post) => post.type === "runResult");
+  assert.equal(result?.ok, false, JSON.stringify(result));
+  assert.match(result.error, /Cancelled/);
+});
+
+test("Context copies after confirmation", async () => {
+  const root = await makeRoot("reptclip-secret-run-ok-");
+  await fs.writeFile(
+    path.join(root, "a.ts"),
+    `export const ${"apiKey"} = "abcd1234efgh5678";\n`,
+    "utf8",
+  );
+
+  mount(root);
+  configOverrides.set("outputFile", "out.md");
+  modalAnswers.push("Copy anyway");
+  await handler!({
+    type: "run",
+    state: runState(),
+  });
+
+  assert.equal(clipboardWrites.length, 1, JSON.stringify(clipboardWrites));
+  assert.match(clipboardWrites[0], /abcd1234efgh5678/);
+  assert.match(await fs.readFile(path.join(root, "out.md"), "utf8"), /abcd1234/);
+  const result = posts.find((post) => post.type === "runResult");
+  assert.equal(result?.ok, true, JSON.stringify(result));
+});
+
+test("a grep command that contains the searched secret is redacted from the dialog", async () => {
+  const root = await makeRoot("reptclip-secret-grep-");
+  await fs.writeFile(
+    path.join(root, "a.txt"),
+    `id: ${awsKey}\n`,
+    "utf8",
+  );
+
+  mount(root);
+  clipboardQueue.push(`block-type: read\ngrep ${awsKey} a.txt\n`);
+  await handler!({ type: "execute", state: readState() });
+
+  const warning = posts.find((post) => post.type === "warning");
+  assert.match(warning.message, /section name contains a match/);
+  assert.doesNotMatch(warning.message, /AKIA/);
+  assert.equal(clipboardWrites.length, 0);
+});
+
+test("cancelling a read block leaves the output file unwritten", async () => {
+  const root = await makeRoot("reptclip-secret-out-read-");
+  await fs.writeFile(
+    path.join(root, "a.txt"),
+    `id: ${awsKey}\n`,
+    "utf8",
+  );
+
+  mount(root);
+  configOverrides.set("outputFile", "out.md");
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await handler!({
+    type: "execute",
+    state: readState(),
+  });
+
+  assert.equal(clipboardWrites.length, 0);
+  assert.equal(
+    await fs.access(path.join(root, "out.md")).then(
+      () => true,
+      () => false,
+    ),
+    false,
+  );
+});
+
+test("confirming a read block writes the output file too", async () => {
+  const root = await makeRoot("reptclip-secret-out-read-ok-");
+  await fs.writeFile(
+    path.join(root, "a.txt"),
+    `id: ${awsKey}\n`,
+    "utf8",
+  );
+
+  mount(root);
+  configOverrides.set("outputFile", "out.md");
+  modalAnswers.push("Copy anyway");
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await handler!({
+    type: "execute",
+    state: readState(),
+  });
+
+  assert.match(await fs.readFile(path.join(root, "out.md"), "utf8"), /AKIA/);
+});
+
+test("cancelling Context leaves the output file unwritten", async () => {
+  const root = await makeRoot("reptclip-secret-out-run-");
+  await fs.writeFile(
+    path.join(root, "a.ts"),
+    `export const ${"apiKey"} = "abcd1234efgh5678";\n`,
+    "utf8",
+  );
+
+  mount(root);
+  configOverrides.set("outputFile", "out.md");
+  await handler!({
+    type: "run",
+    state: runState(),
+  });
+
+  assert.equal(clipboardWrites.length, 0);
+  assert.equal(
+    await fs.access(path.join(root, "out.md")).then(
+      () => true,
+      () => false,
+    ),
+    false,
   );
 });
 

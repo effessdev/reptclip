@@ -24,6 +24,8 @@ body {
 }
 
 .content {
+  display: flex;
+  flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -73,7 +75,7 @@ body {
 }
 
 .pattern-pair {
-  --pattern-split: 66.666%;
+  --pattern-split: 50%;
   display: flex;
   align-items: stretch;
   gap: 0px;
@@ -82,9 +84,16 @@ body {
 }
 
 .pattern-column {
+  display: flex;
+  flex-direction: column;
   flex: 1 1 0;
   min-width: 0;
+  min-height: 0;
   margin-bottom: 0;
+}
+
+.pattern-column[hidden] {
+  display: none;
 }
 
 .pattern-column--attach {
@@ -133,7 +142,8 @@ body {
   font-weight: 600;
   font-size: 0.85em;
   opacity: 0.85;
-  margin-bottom: 4px;
+  margin: 0 0 4px 0;
+  padding: 0;
 }
 
 .pattern-column > label {
@@ -170,37 +180,119 @@ body.hide-exclude-field .pattern-column--attach {
   max-width: none;
 }
 
-@media (max-width: 700px) {
-  .pattern-pair {
-    flex-direction: column;
-    gap: 10px;
+/* Base layout for the status + attach/exclude row, applied at every
+   panel width including the sidebar: stacked in a column with the
+   pattern-pair (attach/exclude) on top and the status below it. */
+.top-row {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: 10px;
+  margin-bottom: 10px;
+  /* The top row fills the available height and never scrolls itself;
+     only the textareas and the status scroll internally. */
+  min-height: 0;
+  overflow: hidden;
+}
+
+.top-row .status {
+  order: 2;
+  margin-bottom: 0;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.top-row #pattern-pair {
+  order: 1;
+  margin-bottom: 0;
+  flex: 2 1 0;
+  min-height: 0;
+}
+
+/* Wide panels only: switch to a row, pattern-pair on the left and
+   status moved to the right. */
+@media (min-width: 481px) {
+  .top-row {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 14px;
   }
 
-  .pattern-column,
-  .pattern-column--attach,
-  .pattern-column--exclude {
-    flex-basis: auto;
-    max-width: none;
-    width: 100%;
+  /* Fixed width column for the status message alongside the pattern pair. */
+  .top-row .status {
+    flex: 0 0 200px;
   }
 
-  .pattern-divider {
-    display: none;
+  .top-row #pattern-pair {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  /* When "Files" is unchecked, main.js hides #pattern-pair (see the
+     [hidden] rule below), leaving the status message as the row's only
+     visible item. Without this, the 200px fixed width above would still
+     apply and leave the freed space empty instead of letting it fill it. */
+  .top-row:has(#pattern-pair[hidden]) .status {
+    flex: 1 1 auto;
   }
 }
 
-/* Sidebar / narrow-panel layout. The actions row (Context, Execute, status,
-   undo/redo) is a single nowrap flex row that only fits in a wide bottom
-   panel. Below this width — the range a sidebar view normally sits in —
-   reflow it into stacked rows instead of letting it overflow or clip.
-   `order` lets this happen without touching the DOM. */
+/* main.js toggles visibility of #pattern-pair (and its two sections) via
+   the `hidden` attribute when the "Files" checkbox is unchecked. Without
+   this rule, the flex/display rules above (.top-row #pattern-pair, at
+   both narrow and wide widths) win on specificity over the browser's
+   built-in `[hidden] { display: none }` rule, so the element kept its
+   flex slot and reserved space instead of actually disappearing. This
+   selector's specificity beats both of those rules at every width. */
+.top-row #pattern-pair[hidden] {
+  display: none;
+}
+
+/* Sidebar / narrow-panel layout. The actions row (Context, Execute,
+   checkboxes, undo/redo) is a single nowrap flex row that only fits in a
+   wide bottom panel. Below this width — the range a sidebar view normally
+   sits in — reflow it into stacked rows instead of letting it overflow or
+   clip. `order` lets this happen without touching the DOM. */
 @media (max-width: 480px) {
   body {
     padding: 8px 10px;
   }
 
-  .checkboxes .checkbox {
-    margin-right: 10px;
+  /* Sidebar layout: the attach/exclude fields stack vertically. The status
+     is content-sized (flex: 0 1 auto) and capped at 50% of the top row,
+     which is exactly the height of one of the two equal textarea columns,
+     so a short status leaves the leftover height to the textareas and a
+     long one scrolls internally instead of eating their space. */
+  .top-row .status {
+    flex: 0 1 auto;
+    max-height: 50%;
+  }
+
+  /* When "Files" is unchecked, #pattern-pair is hidden, so there are no
+     textareas to protect: drop the 50% cap and let the status fill the
+     whole height. */
+  .top-row:has(#pattern-pair[hidden]) .status {
+    flex: 1 1 0;
+    max-height: none;
+  }
+
+  .top-row #pattern-pair {
+    flex-direction: column;
+    flex: 1 1 0;
+    gap: 10px;
+    min-height: 0;
+  }
+
+  .top-row #pattern-pair .pattern-column {
+    flex: 1 1 0;
+    max-width: none;
+    min-height: 0;
+  }
+
+  /* The resize handle only makes sense for the side-by-side columns. */
+  .top-row #pattern-pair .pattern-divider {
+    display: none;
   }
 
   .actions {
@@ -208,28 +300,48 @@ body.hide-exclude-field .pattern-column--attach {
     row-gap: 8px;
   }
 
-  button#runBtn {
+  .actions button#runBtn {
     order: 1;
-    flex: 1 1 100%;
-  }
-
-  button#executeBtn {
-    order: 2;
-    flex: 1 1 100%;
+    flex: 1 1 0;
     white-space: normal;
     padding: 6px 8px;
     text-align: center;
   }
 
-  .status {
-    order: 3;
-    flex: 1 1 100%;
+  .actions button#executeBtn {
+    order: 2;
+    flex: 1 1 0;
+    white-space: normal;
+    padding: 6px 8px;
+    text-align: center;
   }
 
-  .undo-redo-group {
+  .actions .section.checkboxes {
+    order: 3;
+    flex: 1 1 100%;
+    margin-bottom: 0;
+  }
+
+  .actions .undo-redo-group {
     order: 4;
-    flex: 0 1 auto;
-    margin-left: auto;
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+
+  .actions .undo-redo-group button#undoBtn,
+  .actions .undo-redo-group button#redoBtn {
+    flex: 1 1 0;
+    width: auto;
+  }
+
+  button#runBtn .label-full,
+  button#executeBtn .label-full {
+    display: none;
+  }
+
+  button#runBtn .label-short,
+  button#executeBtn .label-short {
+    display: inline;
   }
 }
 
@@ -240,6 +352,10 @@ body.hide-exclude-field .pattern-column--attach {
    pixel-aligned (a mismatch causes the highlighted text to drift). */
 .pattern-editor {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
   background: var(--vscode-input-background);
   border: 1px solid var(--vscode-input-border, transparent);
   border-radius: 2px;
@@ -271,7 +387,9 @@ body.hide-exclude-field .pattern-column--attach {
   position: relative;
   display: block;
   width: 100%;
-  min-height: calc(2 * 1.5em + 8px);
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   background: transparent;
   color: transparent;
   caret-color: var(--vscode-input-foreground);
@@ -287,32 +405,65 @@ body.hide-exclude-field .pattern-column--attach {
 }
 
 /* Section 3: checkboxes flow like normal text instead of stacking as a
-   list, to save vertical space in a narrow bottom panel. */
+   list, to save vertical space in a narrow bottom panel. Spacing here is
+   fully explicit (not inherited line-height) so every checkbox label
+   lines up with the same margins/padding regardless of wrapping. */
 .checkboxes {
-  line-height: 1.9;
+  line-height: 1.5;
 }
 
 .checkboxes .checkbox {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin-right: 16px;
+  gap: 3px;
+  margin: 0 8px 2px 0;
+  padding: 0;
   font-weight: normal;
   white-space: nowrap;
   vertical-align: middle;
   user-select: none;
 }
 
-.checkboxes input[type="checkbox"] {
+.checkboxes .checkbox span {
   margin: 0;
+  padding: 0;
+}
+
+.checkboxes input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  padding: 0;
+  background: var(--vscode-checkbox-background, transparent);
+  border: 1px solid
+    var(--vscode-checkbox-border, var(--vscode-input-border, currentColor));
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.checkboxes input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 3px;
+  height: 7px;
+  border: solid var(--vscode-checkbox-foreground, currentColor);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.checkboxes input[type="checkbox"]:focus-visible {
+  border-color: var(--vscode-focusBorder, currentColor);
 }
 
 .checkboxes input[type="checkbox"]:focus {
   outline: none;
-}
-
-body.hide-labels .hideable-label {
-  display: none;
 }
 
 .actions {
@@ -326,14 +477,22 @@ body.hide-labels .hideable-label {
     var(--vscode-panel-border, var(--vscode-input-border, transparent));
 }
 
-/* Pushed to the far right of the actions row, past the status message,
+.actions .section.checkboxes {
+  margin-bottom: 0;
+}
+
+/* Pushed to the far right of the actions row, past the checkboxes,
    since the undo/redo pair is a secondary, out-of-the-way control. */
 .undo-redo-group {
   display: flex;
   align-items: center;
-  gap: 0;
+  gap: 10px;
   margin-left: auto;
   flex: 0 0 auto;
+}
+
+.label-short {
+  display: none;
 }
 
 button#runBtn,
@@ -390,14 +549,25 @@ button#redoBtn:hover {
 button#executeBtn,
 button#undoBtn,
 button#redoBtn {
-  background: var(--vscode-button-secondaryBackground, #3a3d41);
+  /* The theme's secondary background is often nearly the same color as the
+     panel in dark themes, so blend some of the foreground color into it to
+     get a subtle grey that stays visible. */
+  background: color-mix(
+    in srgb,
+    var(--vscode-button-secondaryBackground, #3a3d41) 82%,
+    var(--vscode-foreground, #cccccc)
+  );
   color: var(--vscode-button-secondaryForeground, #ffffff);
 }
 
 button#executeBtn:hover,
 button#undoBtn:hover,
 button#redoBtn:hover {
-  background: var(--vscode-button-secondaryHoverBackground, #45494e);
+  background: color-mix(
+    in srgb,
+    var(--vscode-button-secondaryHoverBackground, #45494e) 72%,
+    var(--vscode-foreground, #cccccc)
+  );
 }
 
 button#runBtn:disabled,
@@ -412,19 +582,12 @@ button#redoBtn:disabled {
   display: block;
   flex: 1 1 auto;
   min-width: 0;
-  max-height: 2.6em;
   overflow-y: auto;
   overflow-wrap: anywhere;
   word-break: break-word;
   white-space: normal;
   font-size: 0.85em;
   opacity: 0.85;
-  scrollbar-width: thin;
-  scrollbar-color: var(
-      --vscode-scrollbarSlider-background,
-      rgba(128, 128, 128, 0.6)
-    )
-    transparent;
 }
 
 .status::-webkit-scrollbar {
@@ -456,12 +619,15 @@ button#redoBtn:disabled {
   opacity: 1;
 }
 
-/* Autocomplete dropdown for the attach/exclude boxes. Absolutely positioned
-   relative to the document; main.js anchors it under the active textarea. */
+/* Autocomplete dropdown for the attach/exclude boxes. Fixed-positioned in
+   viewport coordinates; main.js places it next to the line being typed and
+   sizes it to the webview (see positionSuggestions). */
 .suggest {
-  position: absolute;
+  position: fixed;
   z-index: 10;
+  box-sizing: border-box;
   max-height: 220px;
+  overflow-x: hidden;
   overflow-y: auto;
   background: var(
     --vscode-editorWidget-background,
@@ -480,14 +646,56 @@ button#redoBtn:disabled {
   display: none;
 }
 
+/* Thin scrollbar matching .content and .status. */
+.suggest {
+  scrollbar-width: thin;
+  scrollbar-color: var(
+      --vscode-scrollbarSlider-background,
+      rgba(128, 128, 128, 0.6)
+    )
+    transparent;
+}
+
+.suggest::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.suggest::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.suggest::-webkit-scrollbar-thumb {
+  background: var(
+    --vscode-scrollbarSlider-background,
+    rgba(128, 128, 128, 0.6)
+  );
+  border-radius: 999px;
+}
+
+.suggest::-webkit-scrollbar-thumb:hover {
+  background: var(
+    --vscode-scrollbarSlider-hoverBackground,
+    rgba(128, 128, 128, 0.8)
+  );
+}
+
 .suggest .item {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   padding: 2px 6px;
   cursor: pointer;
-  white-space: nowrap;
+  white-space: normal;
   color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+}
+
+/* The label (dir + name) takes the remaining width and wraps. */
+.suggest .item > span:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-all;
 }
 
 .suggest .item.active,
@@ -503,6 +711,7 @@ button#redoBtn:disabled {
 }
 
 .suggest .item .kind {
+  flex: none;
   opacity: 0.7;
   font-size: 0.85em;
 }
