@@ -10,26 +10,20 @@ SPDX-License-Identifier: GPL-3.0-only
 
 Paste your project as clean Markdown context into any free Chatbot, and execute its read requests or apply its generated diffs in one click!
 
-[preview WebP]
+<img width="1920" alt="applying_edit_block_with_reptclip" src="https://github.com/user-attachments/assets/ee36af76-7a93-4394-ad74-c2065ff5488e" />
 
 ## Getting started
 
-Installing the extension adds a **ReptClip** tab to the bottom panel in VS Code. This is where everything happens:
+Installing the extension adds a **ReptClip** tab to the bottom panel in VS Code. You can move it anywhere you want (like the sidebar), and the ReptClip UI will adapt.
 
-<img width="1289" alt="image" src="https://github.com/user-attachments/assets/2e431c8b-7c8e-4915-800a-1d8981770a67" />
+### Step 1: Click the "Initial Context" button
 
-You can move it anywhere you want (like the sidebar), and the ReptClip UI will adapt!
-
-### Step 1: Copy initial context to clipboard
-
-By default, initial context consists of the following sections in this order, all in Markdown:
+It copies the initial context to the clipboard. It contains:
 
 1. **AI instructions**: For the chatbot.
 2. **Project structure**: A list of the relative paths to all un-ignored files along with a raw line count.
 
-Click the "Initial Context" button to copy it to your clipboard.
-
-### Step 2: Paste the initial context into your chatbot, type the prompt, and hit Send
+### Step 2: Paste it into your chatbot, type the prompt, and hit Send
 
 The chatbot will give you a single code block, and ask you to copy that block and click the "Execute Block" button.
 
@@ -40,7 +34,7 @@ Copy the code block, and click **Execute Block**. There are two types of blocks:
 1. **Read Blocks (starts with `block-type: read`)**: Reads files fully or partially and perform searches.
 2. **Edit Blocks (starts with `block-type: write`)**: To Edit, create, delete, move, or rename files.
 
-Clicking Execute will execute whatever that block was meant to do, and writes the output back to your clipboard. Paste it back to the chatbot to continue to your next task. Undo and Redo are available for applied changes.
+Clicking Execute will execute whatever that block was meant to do, and writes the output back to your clipboard. Paste it back to the chatbot to continue to your next task. Undo and Redo are available for applied Edit Blocks.
 
 ## Features
 
