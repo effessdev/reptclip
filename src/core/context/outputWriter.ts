@@ -51,6 +51,15 @@ export interface OutputWriteOptions {
   fromWorkspace?: boolean;
 }
 
+/** True when a path relative to the root leaves it. */
+function escapesRoot(relative: string): boolean {
+  return (
+    relative === ".." ||
+    relative.startsWith(".." + path.sep) ||
+    path.isAbsolute(relative)
+  );
+}
+
 /**
  * Writes `content` to `outputPath`. An empty/blank `outputPath` is treated
  * as "don't write a file".
@@ -85,11 +94,7 @@ export async function writeOutputFile(
 
   if (!options.allowOutside) {
     const relative = path.relative(root, resolved);
-    if (
-      relative === "" ||
-      relative.startsWith("..") ||
-      path.isAbsolute(relative)
-    ) {
+    if (relative === "" || escapesRoot(relative)) {
       throw new Error(outsideMessage);
     }
 
@@ -124,10 +129,24 @@ export async function writeOutputFile(
       }
       const target = trailing.length ? path.resolve(real, ...trailing) : real;
       const rel = path.relative(rootReal, target);
-      if (rel.startsWith("..") || path.isAbsolute(rel)) {
+      if (escapesRoot(rel)) {
         throw new Error(outsideMessage);
       }
       break;
+    }
+
+    // The final component may itself be a link: `out.md -> ../victim.md`
+    // passes the parent check, and `writeFile` would follow it. A dangling
+    // link is refused too — writing through it creates the target.
+    const fileInfo = await fs.lstat(resolved).catch(() => undefined);
+    if (fileInfo?.isSymbolicLink()) {
+      const target = await fs.realpath(resolved).catch(() => undefined);
+      if (
+        target === undefined ||
+        escapesRoot(path.relative(rootReal, target))
+      ) {
+        throw new Error(outsideMessage);
+      }
     }
   }
 

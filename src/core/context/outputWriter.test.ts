@@ -154,3 +154,54 @@ test("the policy trusts user values and refuses workspace overrides", () => {
     fromWorkspace: false,
   });
 });
+
+test("a two-dot name inside the project is not an escape", async () => {
+  const root = await makeRoot();
+
+  await writeOutputFile(root, "..cache.md", "a");
+  await writeOutputFile(root, "..notes/out.md", "b");
+
+  assert.equal(await fs.readFile(path.join(root, "..cache.md"), "utf8"), "a");
+  assert.equal(
+    await fs.readFile(path.join(root, "..notes", "out.md"), "utf8"),
+    "b",
+  );
+});
+
+test("a file link that points outside is not overwritten", async (t) => {
+  const root = await makeRoot();
+  const outside = await makeRoot();
+  const victim = path.join(outside, "victim.md");
+  await fs.writeFile(victim, "keep", "utf8");
+  try {
+    await fs.symlink(victim, path.join(root, "out.md"), "file");
+  } catch {
+    t.skip("file links are not supported in this environment");
+    return;
+  }
+
+  await assert.rejects(
+    () => writeOutputFile(root, "out.md", "x"),
+    /must stay inside the workspace/,
+  );
+  assert.equal(await fs.readFile(victim, "utf8"), "keep");
+});
+
+test("a dangling file link is refused", async (t) => {
+  const root = await makeRoot();
+  try {
+    await fs.symlink(
+      path.join(root, "missing-target.md"),
+      path.join(root, "out.md"),
+      "file",
+    );
+  } catch {
+    t.skip("file links are not supported in this environment");
+    return;
+  }
+
+  await assert.rejects(
+    () => writeOutputFile(root, "out.md", "x"),
+    /must stay inside the workspace/,
+  );
+});
