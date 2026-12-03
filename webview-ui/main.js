@@ -156,59 +156,6 @@
     };
   }
 
-  function isSideBySideLayout() {
-    return !window.matchMedia("(max-width: 700px)").matches;
-  }
-
-  function getPatternFieldMinHeight(field) {
-    const styles = window.getComputedStyle(field);
-    const lineHeight =
-      parseFloat(styles.lineHeight) || parseFloat(styles.fontSize) * 1.5;
-    const paddingTop = parseFloat(styles.paddingTop) || 0;
-    const paddingBottom = parseFloat(styles.paddingBottom) || 0;
-    const borderTop = parseFloat(styles.borderTopWidth) || 0;
-    const borderBottom = parseFloat(styles.borderBottomWidth) || 0;
-
-    return Math.ceil(
-      lineHeight * 2 + paddingTop + paddingBottom + borderTop + borderBottom,
-    );
-  }
-
-  function resizePatternField(field) {
-    if (!field) {
-      return;
-    }
-
-    field.style.height = "auto";
-    const minHeight = getPatternFieldMinHeight(field);
-    const nextHeight = Math.max(minHeight, field.scrollHeight);
-    field.style.height = `${nextHeight}px`;
-  }
-
-  function syncPatternFieldHeights() {
-    if (!els.attach || !els.exclude) {
-      return;
-    }
-
-    els.attach.style.height = "auto";
-    els.exclude.style.height = "auto";
-
-    if (isSideBySideLayout()) {
-      const sharedHeight = Math.max(
-        getPatternFieldMinHeight(els.attach),
-        els.attach.scrollHeight,
-        getPatternFieldMinHeight(els.exclude),
-        els.exclude.scrollHeight,
-      );
-      els.attach.style.height = `${sharedHeight}px`;
-      els.exclude.style.height = `${sharedHeight}px`;
-      return;
-    }
-
-    resizePatternField(els.attach);
-    resizePatternField(els.exclude);
-  }
-
   function debounce(fn, waitMs) {
     let timer;
     const wrapped = (...args) => {
@@ -427,7 +374,6 @@
     persist();
     hideSuggestions();
     renderBackdrop(editors.get(el));
-    syncPatternFieldHeights();
     requestHighlightDebounced();
 
     // Choosing a folder should immediately offer its contents; files add a
@@ -444,7 +390,6 @@
       persistDebounced();
       requestSuggestionsDebounced(el);
       renderBackdrop(editors.get(el));
-      syncPatternFieldHeights();
       requestHighlightDebounced();
     });
 
@@ -530,8 +475,6 @@
     isResizing = false;
   });
 
-  window.addEventListener("resize", syncPatternFieldHeights);
-
   [els.structure, els.diffFormat, els.files].forEach((el) => {
     el.addEventListener("change", persist);
   });
@@ -567,7 +510,6 @@
       document.body.classList.toggle("hide-labels", !message.showLabels);
       showExcludeField = !!message.showExcludeField;
       updateFileControlsVisibility();
-      syncPatternFieldHeights();
       els.warning.hidden = message.hasWorkspace;
       els.runBtn.disabled = !message.hasWorkspace;
       els.executeBtn.disabled = !message.hasWorkspace;

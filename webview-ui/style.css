@@ -335,7 +335,8 @@ body.hide-exclude-field .pattern-column--attach {
   position: relative;
   display: block;
   width: 100%;
-  min-height: calc(2 * 1.5em + 8px);
+  height: calc(2 * 1.5em + 8px);
+  overflow-y: auto;
   background: transparent;
   color: transparent;
   caret-color: var(--vscode-input-foreground);
