@@ -90,12 +90,19 @@ export async function handleExecute(
   if (parsed.blockType === "read") {
     let outcome: Awaited<ReturnType<typeof runReadBlock>>;
     try {
-      outcome = await runReadBlock(rootDir, parsed.body, message.state, post);
+      outcome = await runReadBlock(
+        rootDir,
+        parsed.body,
+        message.state,
+        post,
+        (text) => rememberExecution(rootDir, blockText, text),
+      );
     } catch (err) {
+      clearExecution(rootDir, seenAtClick);
       postUnreportedFailure(post, err);
       return;
     }
-    recordExecution(rootDir, blockText, outcome.copiedText, seenAtClick);
+    recordExecution(rootDir, outcome.copiedText, seenAtClick);
     post({
       type: "executeResult",
       status: outcome.statusText,
@@ -106,12 +113,19 @@ export async function handleExecute(
 
   let outcome: Awaited<ReturnType<typeof runWriteBlock>>;
   try {
-    outcome = await runWriteBlock(rootDir, parsed.body, context, history);
+    outcome = await runWriteBlock(
+      rootDir,
+      parsed.body,
+      context,
+      history,
+      (text) => rememberExecution(rootDir, blockText, text),
+    );
   } catch (err) {
+    clearExecution(rootDir, seenAtClick);
     postUnreportedFailure(post, err);
     return;
   }
-  recordExecution(rootDir, blockText, outcome.copiedText, seenAtClick);
+  recordExecution(rootDir, outcome.copiedText, seenAtClick);
   post({
     type: "executeResult",
     status: outcome.statusText,
@@ -143,13 +157,13 @@ function postUnreportedFailure(post: Post, err: unknown): void {
  */
 function recordExecution(
   rootDir: string,
-  block: string,
   copiedText: string | undefined,
   seenAtClick: LastExecution | undefined,
 ): void {
   if (copiedText === undefined) {
     clearExecution(rootDir, seenAtClick);
-  } else {
-    rememberExecution(rootDir, block, copiedText);
   }
+  // A successful copy was recorded by `onCopied` at the moment it reached the
+  // clipboard, so a concurrent click's newer record cannot be overwritten by
+  // this run's later awaits (such as the output file write).
 }

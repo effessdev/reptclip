@@ -33,6 +33,8 @@ export async function runWriteBlock(
   body: string,
   context: vscode.ExtensionContext,
   history: CheckpointHistory,
+  /** See `runReadBlock`: record the text the moment it reaches the clipboard. */
+  onCopied?: (text: string) => void,
 ): Promise<{ success: boolean; statusText: string; copiedText?: string }> {
   // Set as soon as the edit lands, before the bookkeeping that can still
   // throw. Once it is set, "No files were changed" would be a lie.
@@ -121,6 +123,7 @@ export async function runWriteBlock(
 
     try {
       await copyToClipboard(base);
+      onCopied?.(base);
     } catch (err) {
       // The edit is already on disk; only the copy failed, so do not claim
       // that nothing was applied.
@@ -148,6 +151,7 @@ export async function runWriteBlock(
     }
     const copiedText = `Not applied. No files were changed. ${message_}`;
     await copyToClipboard(copiedText);
+    onCopied?.(copiedText);
     return {
       success: false,
       statusText: `Error copied to clipboard. ${copiedText}`,

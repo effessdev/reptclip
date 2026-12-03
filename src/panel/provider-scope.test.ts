@@ -1299,3 +1299,28 @@ test("a fingerprint failure after a write reports the edit, not 'nothing changed
   assert.doesNotMatch(result.status, /No files were changed/);
   assert.equal(await fs.readFile(file, "utf8"), "two\n");
 });
+
+test("a rejected run clears the record it saw", async () => {
+  const root = await makeRoot("reptclip-retry-rejected-");
+  await fs.writeFile(path.join(root, "a.txt"), "one\n", "utf8");
+  await fs.writeFile(path.join(root, "b.txt"), "two\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await executeRead();
+  const firstOutput = clipboardWrites.at(-1) ?? "";
+
+  // A second read succeeds but every clipboard write fails, so the run rejects
+  // without returning copiedText — nothing was recorded for it.
+  clipboardWriteError = "clipboard busy";
+  clipboardQueue.push("block-type: read\ncat b.txt\n");
+  await execute();
+  clipboardWriteError = undefined;
+
+  // The record must be gone: the old output is parsed as a block, not replayed.
+  clipboardQueue.push(firstOutput);
+  await execute();
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.match(result.status, /must start with "block-type: read"/);
+});
