@@ -175,7 +175,7 @@ Status messages and errors wrap automatically instead of overflowing their conta
 
 You can dock the ReptClip tab in the bottom panel, the sidebar, or right below the Explorer, keeping ReptClip, your files, and the terminal all in view at the same time. The ReptClip UI will adapt to fit the location.
 
-## Safety measures
+## Safety features
 
 ### ReptClip only touches the files tracked by Git
 
