@@ -107,14 +107,24 @@ child.stderr.on("data", (chunk) => {
   stderr += chunk;
 });
 
-child.on("close", (code) => {
+child.on("close", (code, signal) => {
   process.stdout.write(stdout);
   process.stderr.write(stderr);
+
+  // A runner killed by a signal (OOM, a step timeout) produces a truncated TAP
+  // stream and no failing test, which looks like a mysterious exit 1. Name it.
+  if (signal) {
+    console.error(
+      `the test runner was killed by ${signal} (exit code ${code ?? "null"}). ` +
+        "This is not a test failure; check the runner's memory and time limits.",
+    );
+  }
 
   const plan = /^1\.\.(\d+)\s*$/m.exec(stdout);
   if (plan === null) {
     console.error(
-      "no TAP plan in the runner output: the test command found no tests. " +
+      `no TAP plan in the runner output: the test command found no tests or ` +
+        `was interrupted (exit code ${code ?? "null"}${signal ? `, signal ${signal}` : ""}). ` +
         "This is not a pass.",
     );
     process.exit(1);
