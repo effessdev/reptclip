@@ -5,12 +5,23 @@
 import * as vscode from "vscode";
 import { copyToClipboard } from "../clipboard";
 import { generateContext } from "../../core/context/generateContext";
-import { writeOutputFile } from "../../core/context/outputWriter";
+import { outputWritePolicy, writeOutputFile } from "../../core/context/outputWriter";
 import { saveProjectState } from "../projectStorage";
 import { confirmCopy } from "./secrets";
 import { createOutlineProvider } from "./outline";
 import type { UiState, WebviewToHostMessage } from "../../core/types";
 import type { Post } from "./history";
+
+/**
+ * `WorkspaceConfiguration.inspect` exists in the editor, but a test host or a
+ * minimal stand-in may not implement it. Without it the value is treated as
+ * user-provided, which is the pre-existing behavior.
+ */
+function inspectOutputFile(config: vscode.WorkspaceConfiguration) {
+  return typeof config.inspect === "function"
+    ? config.inspect<string>("outputFile")
+    : undefined;
+}
 
 /**
  * Outlines answered so far, keyed by absolute path. Kept per extension host
@@ -69,6 +80,10 @@ export async function handleRun(
     const outputFileSetting = vscode.workspace
       .getConfiguration("reptclip")
       .get<string>("outputFile", "");
+    const outputPolicy = outputWritePolicy(
+      outputFileSetting,
+      inspectOutputFile(vscode.workspace.getConfiguration("reptclip")),
+    );
     const includePromptSection = vscode.workspace
       .getConfiguration("reptclip")
       .get<boolean>("includePromptSection", true);
@@ -95,7 +110,10 @@ export async function handleRun(
       await copyToClipboard(result.markdown);
     }
     if (outputFileSetting.trim()) {
-      await writeOutputFile(rootDir, outputFileSetting, result.markdown);
+      await writeOutputFile(rootDir, outputFileSetting, result.markdown, {
+        allowOutside: outputPolicy.allowOutside,
+        fromWorkspace: outputPolicy.fromWorkspace,
+      });
     }
 
     post({
@@ -169,6 +187,10 @@ export async function runReadBlock(
 
     const copyToClipboardEnabled = config.get<boolean>("copyToClipboard", true);
     const outputFileSetting = config.get<string>("outputFile", "");
+    const outputPolicy = outputWritePolicy(
+      outputFileSetting,
+      inspectOutputFile(config),
+    );
 
     let copiedText: string | undefined;
     if (copyToClipboardEnabled) {
@@ -184,7 +206,10 @@ export async function runReadBlock(
       onCopied?.(result.markdown);
     }
     if (outputFileSetting.trim()) {
-      await writeOutputFile(rootDir, outputFileSetting, result.markdown);
+      await writeOutputFile(rootDir, outputFileSetting, result.markdown, {
+        allowOutside: outputPolicy.allowOutside,
+        fromWorkspace: outputPolicy.fromWorkspace,
+      });
     }
 
     const destinationStatus =

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { writeOutputFile } from "./outputWriter";
+import { outputWritePolicy, writeOutputFile } from "./outputWriter";
 
 async function makeRoot(): Promise<string> {
   return fs.mkdtemp(path.join(os.tmpdir(), "reptclip-output-"));
@@ -97,4 +97,60 @@ test("a directory link that points outside the project is refused", async (t) =>
       .catch(() => false),
     false,
   );
+});
+
+test("a user-chosen path outside the project is written", async () => {
+  const root = await makeRoot();
+  const outside = path.join(
+    path.dirname(root),
+    `user-${path.basename(root)}.md`,
+  );
+
+  await writeOutputFile(root, outside, "ok", { allowOutside: true });
+
+  assert.equal(await fs.readFile(outside, "utf8"), "ok");
+  await fs.rm(outside, { force: true });
+});
+
+test("a workspace-chosen outside path says where to move the setting", async () => {
+  const root = await makeRoot();
+  const outside = path.join(
+    path.dirname(root),
+    `workspace-${path.basename(root)}.md`,
+  );
+
+  await assert.rejects(
+    () =>
+      writeOutputFile(root, outside, "x", {
+        allowOutside: false,
+        fromWorkspace: true,
+      }),
+    /set by workspace settings.*user settings/,
+  );
+});
+
+test("the policy trusts user values and refuses workspace overrides", () => {
+  assert.deepEqual(outputWritePolicy("out.md", undefined), {
+    allowOutside: true,
+    fromWorkspace: false,
+  });
+  assert.deepEqual(
+    outputWritePolicy("out.md", { globalValue: "out.md", workspaceValue: "out.md" }),
+    { allowOutside: true, fromWorkspace: false },
+  );
+  assert.deepEqual(
+    outputWritePolicy("../out.md", { workspaceValue: "../out.md" }),
+    { allowOutside: false, fromWorkspace: true },
+  );
+  assert.deepEqual(
+    outputWritePolicy("../out.md", {
+      globalValue: "out.md",
+      workspaceFolderValue: "../out.md",
+    }),
+    { allowOutside: false, fromWorkspace: true },
+  );
+  assert.deepEqual(outputWritePolicy("   ", undefined), {
+    allowOutside: false,
+    fromWorkspace: false,
+  });
 });

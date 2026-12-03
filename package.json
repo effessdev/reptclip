@@ -101,7 +101,7 @@
         "reptclip.outputFile": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Workspace-relative path to also write the generated context to, e.g. `out.md`. Leave empty to not write a file."
+          "markdownDescription": "Path to also write the generated context to, e.g. `out.md`. A relative path is resolved against the workspace. A path outside the workspace is allowed only when the setting comes from user settings; a workspace setting is limited to the workspace, so a repository cannot redirect the write into your home folder. Leave empty to not write a file."
         },
         "reptclip.showLineCounts": {
           "type": "boolean",
