@@ -269,6 +269,14 @@ body.hide-exclude-field .pattern-column--attach {
     max-height: 50%;
   }
 
+  /* When "Files" is unchecked, #pattern-pair is hidden, so there are no
+     textareas to protect: drop the 50% cap and let the status fill the
+     whole height. */
+  .top-row:has(#pattern-pair[hidden]) .status {
+    flex: 1 1 0;
+    max-height: none;
+  }
+
   .top-row #pattern-pair {
     flex-direction: column;
     flex: 1 1 0;
