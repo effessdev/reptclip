@@ -49,14 +49,13 @@ export function getHtml(
       <div class="pattern-divider" aria-hidden="true" title="Drag to resize attach/exclude columns"></div>
 
       <section id="exclude-section" class="section pattern-column pattern-column--exclude">
-        <label for="exclude" class="hideable-label">Files to exclude from attached files</label>
         <div class="pattern-editor">
           <div id="exclude-backdrop" class="pattern-backdrop" aria-hidden="true"></div>
           <textarea
             id="exclude"
             rows="1"
             spellcheck="false"
-            placeholder="src/secret.py"
+            placeholder="Files to exclude from attached files."
           ></textarea>
         </div>
       </section>
