@@ -111,6 +111,14 @@ child.on("close", (code, signal) => {
   process.stdout.write(stdout);
   process.stderr.write(stderr);
 
+  // Set the exit code instead of calling process.exit: stdout is written
+  // asynchronously, and exiting here truncates the TAP tail (the plan and the
+  // summary) exactly when the gate needs it.
+  const fail = (message) => {
+    console.error(message);
+    process.exitCode = 1;
+  };
+
   // A runner killed by a signal (OOM, a step timeout) produces a truncated TAP
   // stream and no failing test, which looks like a mysterious exit 1. Name it.
   if (signal) {
@@ -122,40 +130,55 @@ child.on("close", (code, signal) => {
 
   const plan = /^1\.\.(\d+)\s*$/m.exec(stdout);
   if (plan === null) {
-    console.error(
+    fail(
       `no TAP plan in the runner output: the test command found no tests or ` +
         `was interrupted (exit code ${code ?? "null"}${signal ? `, signal ${signal}` : ""}). ` +
         "This is not a pass.",
     );
-    process.exit(1);
+    return;
   }
 
   const total = Number(plan[1]);
   if (!Number.isFinite(total) || total < MIN_TESTS) {
-    console.error(
+    fail(
       `only ${total} tests ran, the suite expects at least ${MIN_TESTS}. ` +
         "If tests were removed on purpose, lower MIN_TESTS in this file.",
     );
-    process.exit(1);
+    return;
   }
 
   const failed = /^# fail (\d+)\s*$/m.exec(stdout);
   if (failed !== null && Number(failed[1]) > 0) {
-    console.error(`${failed[1]} test(s) failed`);
-    process.exit(1);
+    fail(`${failed[1]} test(s) failed`);
+    return;
+  }
+
+  const cancelled = /^# cancelled (\d+)\s*$/m.exec(stdout);
+  if (cancelled !== null && Number(cancelled[1]) > 0) {
+    fail(
+      `${cancelled[1]} test(s) were cancelled: a test or its parent did not ` +
+        "finish. The runner exits 1 for this even with `# fail 0`.",
+    );
+    return;
   }
 
   const skipped = /^# skipped (\d+)\s*$/m.exec(stdout);
   if (skipped !== null && Number(skipped[1]) > MAX_SKIPPED) {
-    console.error(
+    fail(
       `${skipped[1]} tests skipped, at most ${MAX_SKIPPED} are expected from ` +
         "platform gates. Skipped tests do not prove anything.",
     );
-    process.exit(1);
+    return;
   }
 
   console.log(
     `TAP plan: ${total} tests, ${skipped === null ? 0 : skipped[1]} skipped, none failed (floor ${MIN_TESTS})`,
   );
-  process.exit(code ?? 1);
+  if ((code ?? 0) !== 0) {
+    console.error(
+      `the test runner exited ${code} although the TAP summary has no failing ` +
+        "or cancelled test; the child's stderr above is the only clue.",
+    );
+  }
+  process.exitCode = code ?? 1;
 });
