@@ -5,14 +5,17 @@
 import { commitPlans } from "./commit";
 import { assertWritableTarget, readCurrentContent } from "./files";
 import { parseDiffBlocks } from "./parser";
-import { resolveFile } from "./paths";
+import { isProtectionFile, resolveFile } from "./paths";
 import { buildFilePlans, createCheckpoint } from "./plans";
 import type {
   ApplyOptions,
   ApplyResult,
   ApplySummary,
+  DestructiveOperation,
+  DiffBlock,
   FilePlan,
   FileSnapshot,
+  ResolvedPath,
   SnapshotOptions,
 } from "./types";
 import {
@@ -30,6 +33,7 @@ export type {
   ApplyResult,
   ApplySummary,
   Checkpoint,
+  DestructiveOperation,
   FileSnapshot,
   SnapshotOptions,
 } from "./types";
@@ -40,6 +44,68 @@ export { fingerprintDiff, parseDiffBlocks } from "./parser";
 // ============================================================================
 // Public API: applying diffs
 // ============================================================================
+
+/**
+ * Deletes and moves remove the old path, so they need their own confirmation
+ * even though clicking Execute is already a deliberate act. Protection files
+ * are excluded: `confirmGitignoreEdits` asks about those, and asking twice for
+ * one file is noise.
+ */
+function collectDestructiveOperations(
+  blocks: DiffBlock[],
+  targets: ResolvedPath[],
+  destinations: (ResolvedPath | undefined)[],
+  protectedBlocks: Set<number>,
+): Array<{
+  operation: DestructiveOperation;
+  absPath: string;
+  destinationAbsPath?: string;
+}> {
+  const operations: Array<{
+    operation: DestructiveOperation;
+    absPath: string;
+    destinationAbsPath?: string;
+  }> = [];
+  for (let index = 0; index < blocks.length; index += 1) {
+    if (protectedBlocks.has(index)) {
+      continue;
+    }
+    const block = blocks[index];
+    const absPath = targets[index].absPath;
+    if (block.kind === "delete" && !isProtectionFile(block.file)) {
+      operations.push({ operation: { kind: "delete", path: block.file }, absPath });
+    }
+    if (
+      block.kind === "move" &&
+      !isProtectionFile(block.file) &&
+      !isProtectionFile(block.destination ?? "")
+    ) {
+      operations.push({
+        operation: {
+          kind: "move",
+          path: block.file,
+          destination: block.destination ?? "",
+        },
+        absPath,
+        destinationAbsPath: destinations[index]?.absPath,
+      });
+    }
+  }
+  return operations;
+}
+
+/** One line per operation, used by the dialog and by error messages. */
+export function formatDestructiveOperation(
+  operation: DestructiveOperation,
+): string {
+  return operation.kind === "delete"
+    ? `delete ${operation.path}`
+    : `move ${operation.path} -> ${operation.destination}`;
+}
+
+function describeDestructive(operations: DestructiveOperation[]): string {
+  return operations.map(formatDestructiveOperation).join(", ");
+}
 
 /**
  * Applies Search/Replace diff blocks copied from an LLM chat.
@@ -79,9 +145,17 @@ export async function applyDiffs(
   );
 
   // 3. Confirm potentially dangerous .gitignore changes.
-  await validateGitignoreEdits(blocks, targets, destinations, options);
+  const protectedBlocks = await validateGitignoreEdits(
+    blocks,
+    targets,
+    destinations,
+    options,
+  );
 
-  // 4. Simulate all operations without modifying files.
+  // 4. Simulate all operations without modifying files. Doing this before the
+  //    destructive confirmation means specific problems (a case-only rename,
+  //    an edit to a deleted file) are reported as themselves, not hidden
+  //    behind a generic dialog.
   const { plans, fuzzy } = await buildFilePlans(
     rootDir,
     blocks,
@@ -90,16 +164,67 @@ export async function applyDiffs(
     options,
   );
 
-  // 5. Capture undo/redo information before committing.
+  // 5. Delete and move remove the old path; ask before doing that. Without a
+  //    host hook the apply refuses rather than deleting silently.
+  const destructive = collectDestructiveOperations(
+    blocks,
+    targets,
+    destinations,
+    protectedBlocks,
+  );
+  if (destructive.length > 0) {
+    const summary = describeDestructive(
+      destructive.map((entry) => entry.operation),
+    );
+    if (!options.confirmDestructive) {
+      throw new Error(
+        `Destructive file operations require confirmation: ${summary}. Nothing was applied.`,
+      );
+    }
+    const confirmed = await options.confirmDestructive(
+      destructive.map((entry) => entry.operation),
+    );
+    if (!confirmed) {
+      throw new Error(`Cancelled: ${summary}. Nothing was applied.`);
+    }
+    // The dialog is time for something else to change the files, and the plans
+    // were built before it. Refuse if a source changed or a move destination
+    // appeared under us.
+    const changed = new Set<string>();
+    for (const { absPath, destinationAbsPath, operation } of destructive) {
+      const plan = plans.get(absPath);
+      const current = await readCurrentContent(absPath, options.bufferOverrides);
+      if (!plan || current !== plan.original) {
+        changed.add(formatDestructiveOperation(operation));
+      }
+      if (destinationAbsPath !== undefined) {
+        const destinationCurrent = await readCurrentContent(
+          destinationAbsPath,
+          options.bufferOverrides,
+        );
+        if (destinationCurrent !== undefined) {
+          changed.add(formatDestructiveOperation(operation));
+        }
+      }
+    }
+    if (changed.size > 0) {
+      throw new Error(
+        `Files changed while the confirmation was open: ${[...changed].join(", ")}. Nothing was applied.`,
+      );
+    }
+  }
+
+  // 6. Capture undo/redo information before committing.
   const snapshot = createCheckpoint(plans.values());
 
-  // 6. Commit the plans.
+  // 7. Commit the plans.
   options.assertBuffersCurrent?.();
 
   const { modified, created, deleted } = await commitPlans(
     rootDir,
     plans.values(),
     options.assertBuffersCurrent,
+    options.bufferOverrides,
   );
 
   return {
@@ -208,6 +333,8 @@ export async function applySnapshot(
     rootDir,
     plans,
     options.assertBuffersCurrent,
+    options.bufferOverrides,
+    false,
   );
 
   return { modified, created, deleted, fuzzy: 0 };

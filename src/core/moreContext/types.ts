@@ -110,6 +110,8 @@ export interface MoreContextOptions {
    * `read-lines` later reads a file whose content no longer matches, its
    * section carries a note that the line numbers may be stale. Callers that
    * keep the map across Execute clicks get the warning; a per-call map cannot.
+   * Core only writes to it after a whole batch has rendered, so a failed batch
+   * leaves no fingerprint for a map the reader never received.
    */
   outlineHashes?: Map<string, string>;
   /**

@@ -28,7 +28,7 @@ test("buildMarkdown omits file sections when includeFiles is false", () => {
   });
 
   assert.ok(markdown.includes("# Project structure"));
-  assert.ok(!markdown.includes("# Files"));
+  assert.ok(!markdown.includes("# Attached files"));
   assert.ok(!markdown.includes("## src/a.ts"));
 });
 
@@ -45,7 +45,7 @@ test("buildMarkdown includes the enabled sections and omits the disabled ones", 
 
   assert.ok(markdown.includes("# Project structure"));
   assert.ok(markdown.includes("# AI instructions"));
-  assert.ok(markdown.includes("# Files"));
+  assert.ok(markdown.includes("# Attached files"));
   assert.ok(markdown.includes("## src/a.ts"));
   assert.ok(markdown.includes("# Prompt"));
 
@@ -61,7 +61,7 @@ test("buildMarkdown includes the enabled sections and omits the disabled ones", 
 
   assert.ok(!trimmed.includes("# Project structure"));
   assert.ok(!trimmed.includes("# AI instructions"));
-  assert.ok(!trimmed.includes("# Files"));
+  assert.ok(!trimmed.includes("# Attached files"));
   assert.ok(!trimmed.includes("## src/a.ts"));
   assert.ok(!trimmed.includes("# Prompt"));
 });
@@ -77,7 +77,7 @@ test("buildMarkdown shows a message when no files are attached", () => {
     includePromptTail: false,
   });
 
-  assert.equal(markdown, "# Files\n\nNo files attached.\n");
+  assert.equal(markdown, "# Attached files\n\nNo files attached.\n");
 });
 
 test("buildMarkdown appends per-file line counts and the explanation when lineCounts is provided", () => {
@@ -152,7 +152,7 @@ test("buildMarkdown grows the fence so file content cannot close it", () => {
       outsideHeadings.push(line);
     }
   }
-  assert.deepEqual(outsideHeadings, ["# Files", "# Prompt"]);
+  assert.deepEqual(outsideHeadings, ["# Attached files", "# Prompt"]);
 });
 
 test("buildMarkdown sizes the fence for the longest backtick run, not just ```", () => {

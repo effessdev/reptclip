@@ -156,59 +156,6 @@
     };
   }
 
-  function isSideBySideLayout() {
-    return !window.matchMedia("(max-width: 480px)").matches;
-  }
-
-  function getPatternFieldMinHeight(field) {
-    const styles = window.getComputedStyle(field);
-    const lineHeight =
-      parseFloat(styles.lineHeight) || parseFloat(styles.fontSize) * 1.5;
-    const paddingTop = parseFloat(styles.paddingTop) || 0;
-    const paddingBottom = parseFloat(styles.paddingBottom) || 0;
-    const borderTop = parseFloat(styles.borderTopWidth) || 0;
-    const borderBottom = parseFloat(styles.borderBottomWidth) || 0;
-
-    return Math.ceil(
-      lineHeight * 2 + paddingTop + paddingBottom + borderTop + borderBottom,
-    );
-  }
-
-  function resizePatternField(field) {
-    if (!field) {
-      return;
-    }
-
-    field.style.height = "auto";
-    const minHeight = getPatternFieldMinHeight(field);
-    const nextHeight = Math.max(minHeight, field.scrollHeight);
-    field.style.height = `${nextHeight}px`;
-  }
-
-  function syncPatternFieldHeights() {
-    if (!els.attach || !els.exclude) {
-      return;
-    }
-
-    els.attach.style.height = "auto";
-    els.exclude.style.height = "auto";
-
-    if (isSideBySideLayout()) {
-      const sharedHeight = Math.max(
-        getPatternFieldMinHeight(els.attach),
-        els.attach.scrollHeight,
-        getPatternFieldMinHeight(els.exclude),
-        els.exclude.scrollHeight,
-      );
-      els.attach.style.height = `${sharedHeight}px`;
-      els.exclude.style.height = `${sharedHeight}px`;
-      return;
-    }
-
-    resizePatternField(els.attach);
-    resizePatternField(els.exclude);
-  }
-
   function debounce(fn, waitMs) {
     let timer;
     const wrapped = (...args) => {
@@ -382,16 +329,100 @@
       return;
     }
 
-    positionSuggestions(el);
+    // Unhide first so the box can be measured before it is positioned.
     els.suggest.hidden = false;
+    positionSuggestions(el);
   }
 
-  function positionSuggestions(el) {
-    const rect = el.getBoundingClientRect();
-    els.suggest.style.left = `${rect.left + window.scrollX}px`;
-    els.suggest.style.top = `${rect.bottom + window.scrollY + 2}px`;
-    els.suggest.style.width = `${rect.width}px`;
+  // Pixel position of the character at `pos` inside a textarea, relative to
+  // the textarea's own top-left (before subtracting its scroll offset). Uses
+  // an off-screen mirror element with identical text metrics.
+  function caretPosition(el, pos) {
+    const cs = getComputedStyle(el);
+    const mirror = document.createElement("div");
+    [
+      "fontFamily",
+      "fontSize",
+      "fontWeight",
+      "fontStyle",
+      "letterSpacing",
+      "lineHeight",
+      "textTransform",
+      "tabSize",
+      "whiteSpace",
+      "overflowWrap",
+      "wordBreak",
+      "paddingTop",
+      "paddingRight",
+      "paddingBottom",
+      "paddingLeft",
+    ].forEach((prop) => {
+      mirror.style[prop] = cs[prop];
+    });
+    mirror.style.position = "absolute";
+    mirror.style.visibility = "hidden";
+    mirror.style.top = "0";
+    mirror.style.left = "0";
+    mirror.style.boxSizing = "border-box";
+    mirror.style.width = `${el.clientWidth}px`;
+    mirror.textContent = el.value.slice(0, pos);
+
+    const marker = document.createElement("span");
+    marker.textContent = "\u200b";
+    mirror.appendChild(marker);
+    document.body.appendChild(mirror);
+
+    const lineHeight =
+      parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.5;
+    const result = {
+      left: marker.offsetLeft,
+      top: marker.offsetTop,
+      height: lineHeight,
+    };
+    document.body.removeChild(mirror);
+    return result;
   }
+
+  // Places the dropdown (position: fixed, viewport coordinates) next to the
+  // line being typed: below it when there is room, otherwise above it. Rows
+  // wrap, so the box never needs to be wider than the webview; it is clamped
+  // inside the webview on every side.
+  function positionSuggestions(el) {
+    const box = els.suggest;
+    const margin = 4;
+    const gap = 2;
+    const vw = document.documentElement.clientWidth;
+    const vh = document.documentElement.clientHeight;
+
+    const rect = el.getBoundingClientRect();
+    const caret = caretPosition(el, completion.start);
+    const lineTop = Math.min(
+      Math.max(rect.top + caret.top - el.scrollTop, rect.top),
+      rect.bottom - caret.height,
+    );
+    const lineBottom = lineTop + caret.height;
+
+    const width = Math.min(vw - 2 * margin, Math.max(rect.width, 260));
+    const anchorLeft = rect.left + caret.left - el.scrollLeft;
+    const left = Math.max(margin, Math.min(anchorLeft, vw - margin - width));
+
+    box.style.width = `${width}px`;
+    box.style.left = `${left}px`;
+    box.style.maxHeight = "";
+    const natural = box.offsetHeight;
+
+    const below = vh - lineBottom - gap - margin;
+    const above = lineTop - gap - margin;
+    const placeBelow = below >= natural || below >= above;
+    const available = placeBelow ? below : above;
+    box.style.maxHeight = `${Math.max(48, Math.min(220, available))}px`;
+
+    const height = box.offsetHeight;
+    const top = placeBelow ? lineBottom + gap : lineTop - gap - height;
+    box.style.top = `${Math.max(margin, top)}px`;
+  }
+
+  window.addEventListener("resize", hideSuggestions);
 
   function highlight(index) {
     const rows = els.suggest.querySelectorAll(".item");
@@ -427,7 +458,6 @@
     persist();
     hideSuggestions();
     renderBackdrop(editors.get(el));
-    syncPatternFieldHeights();
     requestHighlightDebounced();
 
     // Choosing a folder should immediately offer its contents; files add a
@@ -444,7 +474,6 @@
       persistDebounced();
       requestSuggestionsDebounced(el);
       renderBackdrop(editors.get(el));
-      syncPatternFieldHeights();
       requestHighlightDebounced();
     });
 
@@ -503,7 +532,7 @@
 
   if (divider) {
     divider.addEventListener("pointerdown", (event) => {
-      if (window.matchMedia("(max-width: 480px)").matches) {
+      if (window.matchMedia("(max-width: 700px)").matches) {
         return;
       }
       isResizing = true;
@@ -529,8 +558,6 @@
   window.addEventListener("pointerup", () => {
     isResizing = false;
   });
-
-  window.addEventListener("resize", syncPatternFieldHeights);
 
   [els.structure, els.diffFormat, els.files].forEach((el) => {
     el.addEventListener("change", persist);
@@ -564,10 +591,8 @@
       els.structure.checked = !!s.projectStructure;
       els.diffFormat.checked = !!s.diffFormat;
       els.files.checked = s.files !== undefined ? !!s.files : true;
-      document.body.classList.toggle("hide-labels", !message.showLabels);
       showExcludeField = !!message.showExcludeField;
       updateFileControlsVisibility();
-      syncPatternFieldHeights();
       els.warning.hidden = message.hasWorkspace;
       els.runBtn.disabled = !message.hasWorkspace;
       els.executeBtn.disabled = !message.hasWorkspace;
