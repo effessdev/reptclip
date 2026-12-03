@@ -9,7 +9,10 @@
  * so folding them would orphan state saved by an earlier version.
  */
 export function projectKey(rootDir: string): string {
-  const trimmed = rootDir.replace(/[\\/]+$/, "");
+  // A backslash is a separator only on Windows; on POSIX it is a filename
+  // character, so trimming it there would merge two different folders.
+  const trailing = process.platform === "win32" ? /[\\/]+$/ : /\/+$/;
+  const trimmed = rootDir.replace(trailing, "");
   // A volume root ("C:\") and a POSIX root ("/") lose their meaning when the
   // trailing separator is dropped: "C:" is a drive-relative path.
   const stable =

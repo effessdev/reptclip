@@ -51,22 +51,21 @@ export function rememberExecution(
 }
 
 /**
- * The block to run for this click: the remembered one (and the record it came
- * from) when the clipboard still holds what the last click copied, otherwise
- * the clipboard itself.
+ * The block to run for this click: the remembered one when the clipboard still
+ * holds what the last click copied, otherwise the clipboard itself.
  */
 export function resolveExecution(
   rootDir: string,
   clipboardText: string,
-): { block: string; record?: LastExecution } {
+): string {
   const record = peekExecution(rootDir);
   if (
     record &&
     normalizeClipboardText(clipboardText) === normalizeClipboardText(record.output)
   ) {
-    return { block: record.block, record };
+    return record.block;
   }
-  return { block: clipboardText };
+  return clipboardText;
 }
 
 /**
