@@ -19,6 +19,7 @@ const clipboardQueue: string[] = [];
 const clipboardWrites: string[] = [];
 let clipboardReadError: string | undefined;
 let clipboardWriteError: string | undefined;
+let globalStateUpdateError: string | undefined;
 const events: string[] = [];
 const posts: any[] = [];
 let handler: ((message: any) => Promise<void>) | undefined;
@@ -201,6 +202,12 @@ const context = {
     get: (key: string, fallback: unknown) =>
       store.has(key) ? store.get(key) : fallback,
     update: async (key: string, value: unknown) => {
+      if (
+        globalStateUpdateError !== undefined &&
+        key === "reptclip.lastAppliedDiffs"
+      ) {
+        throw new Error(globalStateUpdateError);
+      }
       store.set(key, value);
     },
   },
@@ -229,6 +236,7 @@ function mount(rootDir: string): void {
   clipboardWrites.length = 0;
   clipboardReadError = undefined;
   clipboardWriteError = undefined;
+  globalStateUpdateError = undefined;
   events.length = 0;
   posts.length = 0;
   modalAnswers.length = 0;
@@ -1253,4 +1261,41 @@ test("a clipboard write failure still reports a result", async () => {
   const result = posts.filter((post) => post.type === "executeResult").at(-1);
   assert.equal(result?.isError, true, JSON.stringify(result));
   assert.match(result.status, /could not be delivered/);
+});
+
+test("a copy failure after a successful write does not deny the write", async () => {
+  const root = await makeRoot("reptclip-apply-copy-error-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+  mount(root);
+  clipboardQueue.push(writeBlock("a.txt", "one", "two"));
+  clipboardWriteError = "clipboard busy";
+
+  await execute();
+  clipboardWriteError = undefined;
+
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, false, JSON.stringify(result));
+  assert.match(result.status, /Applied: 1 modified/);
+  assert.match(result.status, /could not be copied/);
+  assert.equal(await fs.readFile(file, "utf8"), "two\n");
+});
+
+test("a fingerprint failure after a write reports the edit, not 'nothing changed'", async () => {
+  const root = await makeRoot("reptclip-apply-fingerprint-error-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+  mount(root);
+  clipboardQueue.push(writeBlock("a.txt", "one", "two"));
+  globalStateUpdateError = "state is read-only";
+
+  await execute();
+  globalStateUpdateError = undefined;
+
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, false, JSON.stringify(result));
+  assert.match(result.status, /Applied: 1 modified/);
+  assert.match(result.status, /could not be recorded/);
+  assert.doesNotMatch(result.status, /No files were changed/);
+  assert.equal(await fs.readFile(file, "utf8"), "two\n");
 });
