@@ -323,15 +323,14 @@ body.hide-exclude-field .pattern-column--attach {
     text-align: center;
   }
 
-  .actions .section.checkboxes {
+  .actions .actions-tools {
     order: 3;
     flex: 1 1 100%;
-    margin-bottom: 0;
+    margin-left: 0;
   }
 
-  .actions .undo-redo-group {
-    order: 4;
-    flex: 0 0 auto;
+  .actions .section.checkboxes {
+    margin-bottom: 0;
   }
 
   button#runBtn .label-full,
@@ -342,6 +341,23 @@ body.hide-exclude-field .pattern-column--attach {
   button#runBtn .label-short,
   button#executeBtn .label-short {
     display: inline;
+  }
+}
+
+/* Independent breakpoint for the tools group (checkboxes + undo/redo).
+   Before this width they sit side by side horizontally on the right of the
+   actions row; below it they stack vertically on their own full-width row.
+   This is intentionally separate from the 600px actions-row breakpoint so
+   the two can be tuned independently. Adjust the 700px value here. */
+@media (max-width: 350px) {
+  .actions .actions-tools {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .actions .undo-redo-group {
+    margin-left: 0;
+    justify-content: flex-end;
   }
 }
 
@@ -481,8 +497,18 @@ body.hide-exclude-field .pattern-column--attach {
   margin-bottom: 0;
 }
 
-/* Pushed to the far right of the actions row, past the checkboxes,
-   since the undo/redo pair is a secondary, out-of-the-way control. */
+/* Groups the checkboxes and the undo/redo pair. At wide widths it sits on
+   the far right of the actions row (checkboxes and undo/redo side by side,
+   horizontally); below the bottom-bar breakpoint it stacks them vertically
+   (see the max-width query below). */
+.actions-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
 .undo-redo-group {
   display: flex;
   align-items: center;

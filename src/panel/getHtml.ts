@@ -67,34 +67,36 @@ export function getHtml(
   <div class="actions">
     <button id="runBtn" type="button"><span class="label-full">Initial Context</span><span class="label-short">Context</span></button>
     <button id="executeBtn" type="button" title='Run a "block-type: read" (cat/outline/grep/read-lines) or "block-type: write" (Search/Replace) block from the clipboard'><span class="label-full">Execute Block</span><span class="label-short">Execute</span></button>
-    <section class="section checkboxes">
-      <label class="checkbox">
-        <input type="checkbox" id="diffFormat" />
-        <span>AI instructions</span>
-      </label>
-      <label class="checkbox">
-        <input type="checkbox" id="structure" />
-        <span>Project structure</span>
-      </label>
-      <label class="checkbox">
-        <input type="checkbox" id="files" />
-        <span>Files</span>
-      </label>
-    </section>
-    <span class="undo-redo-group">
-      <button id="undoBtn" type="button" title="Undo the last applied diff" aria-label="Undo" disabled>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="1 4 1 10 7 10"></polyline>
-          <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
-        </svg>
-      </button>
-      <button id="redoBtn" type="button" title="Redo the last undone diff" aria-label="Redo" disabled>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="23 4 23 10 17 10"></polyline>
-          <path d="M20.49 15a9 9 0 1 1-2.13-9.36L23 10"></path>
-        </svg>
-      </button>
-    </span>
+    <div class="actions-tools">
+      <section class="section checkboxes">
+        <label class="checkbox">
+          <input type="checkbox" id="diffFormat" />
+          <span>AI instructions</span>
+        </label>
+        <label class="checkbox">
+          <input type="checkbox" id="structure" />
+          <span>Project structure</span>
+        </label>
+        <label class="checkbox">
+          <input type="checkbox" id="files" />
+          <span>Files</span>
+        </label>
+      </section>
+      <span class="undo-redo-group">
+        <button id="undoBtn" type="button" title="Undo the last applied diff" aria-label="Undo" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="1 4 1 10 7 10"></polyline>
+            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+          </svg>
+        </button>
+        <button id="redoBtn" type="button" title="Redo the last undone diff" aria-label="Redo" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <path d="M20.49 15a9 9 0 1 1-2.13-9.36L23 10"></path>
+          </svg>
+        </button>
+      </span>
+    </div>
   </div>
 
   <div id="suggest" class="suggest" role="listbox" hidden></div>
