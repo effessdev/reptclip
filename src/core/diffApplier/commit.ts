@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import * as vscode from "vscode";
+import * as fs from "fs/promises";
 import { createEmbeddingGuard } from "../gitignoreScanner";
-import { assertWritableTarget } from "./files";
+import { assertWritableTarget, readCurrentContent } from "./files";
 import { resolveFile } from "./paths";
 import type { FilePlan } from "./types";
 
@@ -18,6 +19,8 @@ export async function commitPlans(
   rootDir: string,
   plans: Iterable<FilePlan>,
   assertBuffersCurrent?: () => void,
+  bufferOverrides?: Map<string, string>,
+  enforceEditLimit: boolean = true,
 ): Promise<{ modified: number; created: number; deleted: number }> {
   const items = Array.from(plans);
   const edit = new vscode.WorkspaceEdit();
@@ -81,9 +84,97 @@ export async function commitPlans(
     }
   }
 
-  // Buffers last: every await above can let an editor change under us, and
-  // VS Code captures document versions when the edit is applied, so a check
-  // made before the loop would not see that change.
+  // The plans were built before every confirmation dialog. Re-check the paths
+  // themselves last: a file that appeared where a create is about to write, or
+  // changed after a plan captured its content, must fail the whole apply
+  // instead of overwriting the newer data.
+  const changed: string[] = [];
+  for (const plan of items) {
+    const current = await readCurrentContent(
+      plan.absPath,
+      bufferOverrides,
+      enforceEditLimit,
+    );
+    const unchanged = plan.existed
+      ? current === plan.original
+      : current === undefined;
+    if (!unchanged) {
+      changed.push(plan.relPath);
+    }
+  }
+  if (changed.length > 0) {
+    throw new Error(
+      `Files changed while the diff was being prepared: ${changed.join(", ")}. Nothing was applied.`,
+    );
+  }
+
+  // A document opened after the buffer snapshot is not in its version map, so
+  // `assertBuffersCurrent` cannot see it. If it is dirty, the full-range
+  // replace below would overwrite unsaved text; refuse unless its text is
+  // exactly what the plan was built from.
+  //
+  // Match by file identity, not by spelling: a document may be open through a
+  // junction/symlink or with different casing, and the diff path is written
+  // as-is. Every document that resolves to the planned file is checked, not
+  // just the first one.
+  const openDocuments = (vscode.workspace.textDocuments ?? []).filter(
+    (candidate) => candidate.uri.scheme === "file" && candidate.isDirty,
+  );
+  const identityOf = async (absPath: string): Promise<string | undefined> => {
+    try {
+      const stat = await fs.stat(absPath, { bigint: true });
+      return stat.ino !== 0n ? `${stat.dev}:${stat.ino}` : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const byPath = new Map<string, typeof openDocuments>();
+  const byIdentity = new Map<string, typeof openDocuments>();
+  for (const document of openDocuments) {
+    const samePath = byPath.get(document.uri.fsPath);
+    if (samePath === undefined) {
+      byPath.set(document.uri.fsPath, [document]);
+    } else {
+      samePath.push(document);
+    }
+    const identity = await identityOf(document.uri.fsPath);
+    if (identity !== undefined) {
+      const sameIdentity = byIdentity.get(identity);
+      if (sameIdentity === undefined) {
+        byIdentity.set(identity, [document]);
+      } else {
+        sameIdentity.push(document);
+      }
+    }
+  }
+
+  const unsaved: string[] = [];
+  for (const plan of items) {
+    const documents = new Set(byPath.get(plan.absPath) ?? []);
+    const identity = await identityOf(plan.absPath);
+    if (identity !== undefined) {
+      for (const document of byIdentity.get(identity) ?? []) {
+        documents.add(document);
+      }
+    }
+    if (documents.size === 0) {
+      continue;
+    }
+    const expected = plan.existed ? plan.original : undefined;
+    if ([...documents].some((document) => document.getText() !== expected)) {
+      unsaved.push(plan.relPath);
+    }
+  }
+  if (unsaved.length > 0) {
+    throw new Error(
+      `Documents have unsaved changes that are not part of this operation: ${unsaved.join(", ")}. Nothing was applied.`,
+    );
+  }
+
+  // Buffers last: the reread above is another await, and a clean document that
+  // was edited meanwhile has no override to compare against. VS Code captures
+  // document versions when the edit is applied, and nothing awaits between this
+  // check and `applyEdit`.
   assertBuffersCurrent?.();
 
   const applied = await vscode.workspace.applyEdit(edit);

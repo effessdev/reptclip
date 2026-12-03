@@ -235,6 +235,8 @@ Execute acts on the entire block that was on the clipboard at that moment, inclu
 
 If any SEARCH block fails to validate (no match, not unique, edits a deleted file, etc.), the entire Edit Block isn't applied, and you get an error message stating the reason.
 
+Deleting or moving ordinary files asks for confirmation first, and the dialog lists the affected paths (up to eight, then a count). Set **ReptClip: Confirm Destructive Operations** (`reptclip.confirmDestructiveOperations`) to `false` to silence this ordinary delete/move/rename confirmation. If one of those files changes while confirmation is open, the whole diff is cancelled instead of applying a stale plan. A move into or out of an ignore file is always confirmed by the ignore-file dialog instead, and its contents are read after that dialog.
+
 ### SEARCH blocks support fuzzy matching
 
 They try an exact match first and only then fall back to tolerant matching: line-ending differences (CRLF/LF), trailing whitespace, shifted indentation, and tabs-vs-spaces.

@@ -186,7 +186,9 @@ test("E16 reports a case-only rename instead of calling it the same path", async
     return;
   }
 
-  const result = await applyDiffs(root, "foo.ts\nto\nFoo.ts");
+  const result = await applyDiffs(root, "foo.ts\nto\nFoo.ts", {
+    confirmDestructive: async () => true,
+  });
   assert.equal(result.created, 1);
   assert.deepEqual(await fs.readdir(root), ["Foo.ts"]);
 });
