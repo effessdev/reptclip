@@ -259,11 +259,19 @@ body.hide-exclude-field .pattern-column--attach {
     padding: 8px 10px;
   }
 
-  /* Sidebar layout: the attach/exclude fields stack vertically and, together
-     with the status, split the available height into equal thirds. */
+  /* Sidebar layout: the attach/exclude fields stack vertically. The status
+     is content-sized (flex: 0 1 auto) and capped at 50% of the top row,
+     which is exactly the height of one of the two equal textarea columns,
+     so a short status leaves the leftover height to the textareas and a
+     long one scrolls internally instead of eating their space. */
+  .top-row .status {
+    flex: 0 1 auto;
+    max-height: 50%;
+  }
+
   .top-row #pattern-pair {
     flex-direction: column;
-    flex: 2 1 0;
+    flex: 1 1 0;
     gap: 10px;
     min-height: 0;
   }
@@ -277,12 +285,6 @@ body.hide-exclude-field .pattern-column--attach {
   /* The resize handle only makes sense for the side-by-side columns. */
   .top-row #pattern-pair .pattern-divider {
     display: none;
-  }
-
-  /* When the exclude field is hidden, the attach field and status split the
-     height evenly instead of the attach field taking the pair's 2/3 share. */
-  .top-row #pattern-pair:has(.pattern-column[hidden]) {
-    flex: 1 1 0;
   }
 
   .actions {
