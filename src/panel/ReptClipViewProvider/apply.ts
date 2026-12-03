@@ -111,7 +111,7 @@ export async function runWriteBlock(
       });
       applied = result;
       await saveLastAppliedFingerprint(context, rootDir, fingerprint);
-      history.pushUndo(rootDir, result.checkpoint);
+      history.pushUndo(rootDir, result.checkpoint, fingerprint);
       history.clearRedo(rootDir);
       return { kind: "applied" as const, result };
     });
