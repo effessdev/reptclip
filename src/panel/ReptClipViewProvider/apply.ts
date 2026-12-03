@@ -29,7 +29,7 @@ export async function runWriteBlock(
   body: string,
   context: vscode.ExtensionContext,
   history: CheckpointHistory,
-): Promise<{ success: boolean; statusText: string }> {
+): Promise<{ success: boolean; statusText: string; copiedText?: string }> {
   try {
     const outcome = await withLock(rootDir, async () => {
       if (!body.trim()) {
@@ -86,13 +86,19 @@ export async function runWriteBlock(
         : `Applied: ${outcome.result.modified} modified, ${outcome.result.created} created, ${outcome.result.deleted} deleted${outcome.result.fuzzy ? `, ${outcome.result.fuzzy} fuzzy` : ""}.`;
 
     await copyToClipboard(base);
-    return { success: true, statusText: `${base} Copied to clipboard.` };
+    return {
+      success: true,
+      statusText: `${base} Copied to clipboard.`,
+      copiedText: base,
+    };
   } catch (err) {
     const message_ = err instanceof Error ? err.message : String(err);
-    await copyToClipboard(`Not applied. No files were changed. ${message_}`);
+    const copiedText = `Not applied. No files were changed. ${message_}`;
+    await copyToClipboard(copiedText);
     return {
       success: false,
-      statusText: `Error copied to clipboard. Not applied. No files were changed. ${message_}`,
+      statusText: `Error copied to clipboard. ${copiedText}`,
+      copiedText,
     };
   }
 }

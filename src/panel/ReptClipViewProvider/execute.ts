@@ -9,6 +9,11 @@ import { saveProjectState } from "../projectStorage";
 import type { WebviewToHostMessage } from "../../core/types";
 import { runReadBlock } from "./generate";
 import { runWriteBlock } from "./apply";
+import {
+  clearExecution,
+  rememberExecution,
+  resolveExecution,
+} from "./lastExecution";
 import type { CheckpointHistory, Post } from "./history";
 
 /**
@@ -42,10 +47,17 @@ export async function handleExecute(
   await saveProjectState(context, rootDir, message.state);
 
   const clipboardText = await clipboardTextPromise;
+  // Clicking Execute twice is a retry, not a request to parse our own status
+  // text: when the clipboard still holds exactly what the last click copied,
+  // run the block that produced it instead.
+  const blockText = resolveExecution(rootDir, clipboardText);
   let parsed;
   try {
-    parsed = parseExecuteBlock(clipboardText);
+    parsed = parseExecuteBlock(blockText);
   } catch (err) {
+    // Neither a block nor our last output (or an output from another project):
+    // forget the retry so a later click cannot revive an older block.
+    clearExecution(rootDir);
     const message_ = err instanceof Error ? err.message : String(err);
     await copyToClipboard(message_);
     post({
@@ -63,6 +75,7 @@ export async function handleExecute(
       message.state,
       post,
     );
+    recordExecution(rootDir, blockText, outcome.copiedText);
     post({
       type: "executeResult",
       status: outcome.statusText,
@@ -72,6 +85,7 @@ export async function handleExecute(
   }
 
   const outcome = await runWriteBlock(rootDir, parsed.body, context, history);
+  recordExecution(rootDir, blockText, outcome.copiedText);
   post({
     type: "executeResult",
     status: outcome.statusText,
@@ -79,5 +93,22 @@ export async function handleExecute(
   });
   if (outcome.success) {
     history.sendState(rootDir, post);
+  }
+}
+
+/**
+ * A run that copied nothing (Copy to clipboard is off and no output file) has
+ * no output a later click could match, so its record is dropped rather than
+ * left to match a coincidentally identical clipboard text.
+ */
+function recordExecution(
+  rootDir: string,
+  block: string,
+  copiedText: string | undefined,
+): void {
+  if (copiedText === undefined) {
+    clearExecution(rootDir);
+  } else {
+    rememberExecution(rootDir, block, copiedText);
   }
 }

@@ -547,3 +547,121 @@ test("a read-lines in a later click notices the file moved since its outline", a
     /> NOTE: this file changed since its outline/,
   );
 });
+
+
+test("a second Execute click retries the block after an error", async () => {
+  const root = await makeRoot("reptclip-retry-error-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "x\n", "utf8");
+
+  mount(root);
+  // The SEARCH text is absent, so the write fails and the error goes to the
+  // clipboard — the state a second click used to choke on.
+  clipboardQueue.push(writeBlock("a.txt", "one", "two"));
+  await execute();
+
+  const failed = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(failed?.isError, true, JSON.stringify(failed));
+  const errorText = clipboardWrites.at(-1) ?? "";
+  assert.match(errorText, /^Not applied\. No files were changed\./);
+
+  // The user fixes the file and clicks Execute again without touching the
+  // clipboard: the remembered block runs instead of the error being parsed.
+  await fs.writeFile(file, "one\n", "utf8");
+  clipboardQueue.push(errorText);
+  await execute();
+
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, false, JSON.stringify(result));
+  assert.equal(await fs.readFile(file, "utf8"), "two\n");
+});
+
+test("a different clipboard runs the new block, not the remembered one", async () => {
+  const root = await makeRoot("reptclip-retry-new-block-");
+  const first = path.join(root, "a.txt");
+  const second = path.join(root, "b.txt");
+  await fs.writeFile(first, "one\n", "utf8");
+  await fs.writeFile(second, "one\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push(writeBlock("a.txt", "one", "two"));
+  await execute();
+  clipboardQueue.push(writeBlock("b.txt", "one", "two"));
+  await execute();
+
+  assert.equal(await fs.readFile(first, "utf8"), "two\n");
+  assert.equal(await fs.readFile(second, "utf8"), "two\n");
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, false, JSON.stringify(result));
+});
+
+test("a parse error forgets the retry instead of reviving an older block", async () => {
+  const root = await makeRoot("reptclip-retry-cleared-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await executeRead();
+  const contextOutput = clipboardWrites.at(-1) ?? "";
+
+  // Something that is neither a block nor our last output clears the record.
+  clipboardQueue.push("not a block");
+  await execute();
+  assert.match(
+    clipboardWrites.at(-1) ?? "",
+    /must start with "block-type: read"/,
+  );
+
+  // The old output is in the clipboard again. Without the clear it would match
+  // and replay the cat block; it must be parsed as a block and fail.
+  clipboardQueue.push(contextOutput);
+  await execute();
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.match(result.status, /must start with "block-type: read"/);
+});
+
+test("re-running a successful write still asks before applying again", async () => {
+  const root = await makeRoot("reptclip-retry-write-guard-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "one\ntwo\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push(writeBlock("a.txt", "one", "ONE"));
+  await execute();
+  assert.equal(await fs.readFile(file, "utf8"), "ONE\ntwo\n");
+
+  // The summary is now on the clipboard; a second click is a retry, but the
+  // diff was already applied, so the existing guard must speak first.
+  clipboardQueue.push(clipboardWrites.at(-1) ?? "");
+  await execute();
+
+  const warning = posts.find((post) => post.type === "warning");
+  assert.match(warning?.message ?? "", /same diff as the last one/);
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.match(result.status, /already applied/);
+  assert.equal(await fs.readFile(file, "utf8"), "ONE\ntwo\n");
+});
+
+test("a retry never crosses projects", async () => {
+  const firstRoot = await makeRoot("reptclip-retry-project-a-");
+  const secondRoot = await makeRoot("reptclip-retry-project-b-");
+  await fs.writeFile(path.join(firstRoot, "a.txt"), "one\n", "utf8");
+  await fs.writeFile(path.join(secondRoot, "b.txt"), "one\n", "utf8");
+
+  mount(firstRoot);
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await executeRead();
+  const firstOutput = clipboardWrites.at(-1) ?? "";
+
+  mount(secondRoot);
+  clipboardQueue.push(firstOutput);
+  await execute();
+
+  // The first project's output is not a block in the second project, and the
+  // first project's block must not run here.
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.match(result.status, /must start with "block-type: read"/);
+});

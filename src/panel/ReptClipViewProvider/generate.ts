@@ -114,7 +114,7 @@ export async function runReadBlock(
   body: string,
   state: UiState,
   post: Post,
-): Promise<{ success: boolean; statusText: string }> {
+): Promise<{ success: boolean; statusText: string; copiedText?: string }> {
   try {
     if (!body.trim()) {
       throw new Error(
@@ -153,8 +153,10 @@ export async function runReadBlock(
     const copyToClipboardEnabled = config.get<boolean>("copyToClipboard", true);
     const outputFileSetting = config.get<string>("outputFile", "");
 
+    let copiedText: string | undefined;
     if (copyToClipboardEnabled) {
       await copyToClipboard(result.markdown);
+      copiedText = result.markdown;
     }
     if (outputFileSetting.trim()) {
       await writeOutputFile(rootDir, outputFileSetting, result.markdown);
@@ -174,13 +176,14 @@ export async function runReadBlock(
       `${result.searchCount} search(es) run, ${result.searchResultCount} result(s) found. ` +
       `~${formatTokenCount(result.tokenCount)} token(s).`;
 
-    return { success: true, statusText };
+    return { success: true, statusText, copiedText };
   } catch (err) {
     const message_ = err instanceof Error ? err.message : String(err);
     await copyToClipboard(message_);
     return {
       success: false,
       statusText: `Error copied to clipboard. ${message_}`,
+      copiedText: message_,
     };
   }
 }
