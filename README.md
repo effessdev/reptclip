@@ -10,9 +10,7 @@ SPDX-License-Identifier: GPL-3.0-only
 
 Paste your project as clean Markdown context into any free Chatbot, and execute its read requests or apply its generated diffs in one click!
 
-Watch the video demo below to see it in action (fullscreen recommended):
-
-https://github.com/user-attachments/assets/7511352d-5db7-4e2f-8182-970405924406
+[preview WebP]
 
 ## Getting started
 
@@ -46,13 +44,17 @@ Clicking Execute will execute whatever that block was meant to do, and writes th
 
 ## Features
 
+### Attach files to the context
+
+Turn on the "Files" checkbox to show the inputs to attach files. Enter the relative path to the file you want to attach, or type a glob pattern to match multiple files (e.g., `**/*.py` matches all Python files).
+
 ### Zero runtime dependencies
 
 ReptClip has no runtime dependencies of its own: it doesn't need Git, `grep`, or anything else installed, and it works even without a `.git` folder (though without one there's nothing to scope the project to or revert to). All ignore-rule parsing, searching, and applying Edit Blocks happen in-process.
 
 ### UI state is stored project-wise
 
-Every box, checkbox, and output path is remembered per project, so returning to a project restores exactly how you left it, and nothing bleeds across projects.
+Every checkbox and input is remembered per project, so returning to a project restores exactly how you left it, and nothing bleeds across projects.
 
 ### Context customization
 
@@ -100,10 +102,6 @@ Do not make mistakes.
 You can type your prompt in the `# Prompt` section. It's left empty.
 
 To view the full contents of the "AI instructions" section, see [ai-instructions.md](./src/core/ai-instructions.md).
-
-### Attach files to the context
-
-Turn on the "Files" checkbox to show the input to attach files. Enter the relative path to the file you want to attach, or type a glob pattern to match multiple files (e.g., `**/*.py` matches all Python files).
 
 ### Exclude certain files from attached files
 
@@ -159,21 +157,9 @@ If the chatbot needs to see more of the project mid-conversation, whether that's
 
 Copy the entire block, including its header, and click **Execute**. ReptClip validates the block up front (so a bad path or unsupported option is reported before anything runs), then routes its body through the cat/outline/grep/read-lines pipeline. The result is put back on the clipboard and/or written to the "Output file", ready to paste back to the chatbot. While a search is running, the status area shows live progress as a percentage. Once finished, it reports how many files were read and how many searches matched, along with a rough token estimate.
 
-### Side-by-side text areas
-
-When the **Files to exclude** box is enabled via `reptclip.showExcludeField`, the "Files to attach" and "Files to exclude" text areas are displayed side by side to make efficient use of screen space. When the available width is insufficient, they automatically switch to a vertical layout. You can drag the divider between them to adjust their relative widths. Both text areas automatically expand as you type and maintain the same height, eliminating the need for manual resizing.
-
-### Always-visible controls
-
-The "Context" and "Execute" buttons, along with the status area and undo/redo buttons, remain visible at all times. When the available space is limited, the rest of the content becomes scrollable instead. This keeps the most important controls accessible without requiring you to scroll.
-
-### Overflow-free status area
-
-Status messages and errors wrap automatically instead of overflowing their container. If the content exceeds the available space, the status area becomes scrollable. This is rarely necessary, as there is usually enough room to display the messages.
-
 ### Adaptive UI
 
-You can dock the ReptClip tab in the bottom panel, the sidebar, or right below the Explorer, keeping ReptClip, your files, and the terminal all in view at the same time. The ReptClip UI will adapt to fit the location.
+You can dock the ReptClip tab in the bottom panel, the sidebar, or right below the Explorer, keeping ReptClip, your files, and the terminal all in view at the same time. The ReptClip UI will adapt to fit the location. It takes a very minimal amount of space, especially when Files is turned off.
 
 ## Safety features
 
@@ -366,15 +352,15 @@ The UI consists of the following sections:
   - **Files to attach:** Specify which files you want to include in the context. Enter relative file paths or glob patterns to match multiple files. Syntax highlighting and suggestions are supported!
   - **Files to exclude (hidden by default):** Specify which files to exclude from the attached files. Enable it with the `reptclip.showExcludeField` setting.
 
+- **Status:** Displays status messages and errors, like the number of files attached or in the project structure, rough token count, etc.
+
 - **Buttons:**
   - **Initial Context:** Clicking this button copies the project context to your clipboard.
   - **Execute Block:** Reads the entire block from your clipboard, including its `block-type: read` or `block-type: write` header, and routes the body through the corresponding pipeline. Read results are copied to the clipboard and/or written to the output file; write blocks apply their changes.
   - **Button with a counterclockwise arrow icon:** Undoes the last Edit Block (supports up to the last 10 Edit Blocks).
   - **Button with a clockwise arrow icon:** Redoes the last undone Edit Block.
 
-The space between the **Execute Block** button and the undo button is used to display status messages and errors, including a rough estimate of the generated context's token count (e.g., `~1.2K token(s)` or `~1.2M token(s)`), shown after "Context" or a read-block execution finishes.
-
-The "Initial Context" button turns to "Context" and "Execute Block" button turns to "Execute" when you dock ReptClip in the sidebar. This is to save space.
+The "Initial Context" button turns to "Context" and "Execute Block" button turns to "Execute" when you dock ReptClip in the sidebar to save space.
 
 ## Settings
 
