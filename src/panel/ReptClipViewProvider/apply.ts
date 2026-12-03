@@ -82,16 +82,22 @@ export async function runWriteBlock(
           return choice === "Apply anyway";
         },
         confirmDestructive: async (operations) => {
+          const config = vscode.workspace.getConfiguration(
+            "reptclip",
+            vscode.Uri.file(rootDir),
+          );
+          if (!config.get<boolean>("confirmDestructiveOperations", true)) {
+            return true;
+          }
+
           const preview = operations
             .slice(0, 8)
             .map(formatDestructiveOperation)
             .join("\n");
           const more =
-            operations.length > 8
-              ? `\nand ${operations.length - 8} more`
-              : "";
+            operations.length > 8 ? `\nand ${operations.length - 8} more` : "";
           const choice = await vscode.window.showWarningMessage(
-            `This block removes ${operations.length} file(s):\n\n${preview}${more}\n\nNothing has been changed yet. Apply anyway?`,
+            `This block removes ${operations.length} file(s):\n\n${preview}${more}\n\nNothing has been changed yet. Apply anyway?\n\nYou can silence this confirmation in VS Code Settings: "ReptClip: Confirm Destructive Operations" (reptclip.confirmDestructiveOperations).`,
             { modal: true },
             "Apply changes",
           );

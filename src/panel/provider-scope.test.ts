@@ -24,6 +24,7 @@ const store = new Map<string, unknown>();
 
 /** What `vscode.executeDocumentSymbolProvider` answers for the next call. */
 let outlineSymbols: unknown[] | undefined;
+let confirmDestructiveOperations = true;
 
 const originalLoad = (Module as any)._load;
 const fakeVscode: any = {
@@ -73,7 +74,10 @@ const fakeVscode: any = {
     textDocuments: [] as any[],
     getWorkspaceFolder: () => undefined,
     getConfiguration: () => ({
-      get: (_k: string, fallback: unknown) => fallback,
+      get: (key: string, fallback: unknown) =>
+        key === "confirmDestructiveOperations"
+          ? confirmDestructiveOperations
+          : fallback,
     }),
     createFileSystemWatcher: () => ({
       onDidCreate: () => undefined,
@@ -209,6 +213,7 @@ function mount(rootDir: string): void {
   posts.length = 0;
   handler = undefined;
   outlineSymbols = undefined;
+  confirmDestructiveOperations = true;
   fakeVscode.workspace.workspaceFolders = [{ uri: { fsPath: rootDir } }];
 
   const provider = new ReptclipViewProvider(
@@ -503,7 +508,10 @@ test("a write block that deletes asks first and changes nothing when dismissed",
   );
   const result = posts.find((post) => post.type === "executeResult");
   assert.equal(result?.isError, true, JSON.stringify(result));
-  assert.match(result.status, /Cancelled: delete a\.txt\. Nothing was applied\./);
+  assert.match(
+    result.status,
+    /Cancelled: delete a\.txt\. Nothing was applied\./,
+  );
   assert.equal(await fs.readFile(file, "utf8"), "keep\n");
 });
 
@@ -525,10 +533,60 @@ test("a write block that deletes applies after the confirmation", async () => {
   const result = posts.find((post) => post.type === "executeResult");
   assert.equal(result?.isError, false, JSON.stringify(result));
   assert.equal(
-    await fs.access(file).then(() => true, () => false),
+    await fs.access(file).then(
+      () => true,
+      () => false,
+    ),
     false,
   );
-  assert.match(clipboardWrites[0], /^Applied: 0 modified, 0 created, 1 deleted\./);
+  assert.match(
+    clipboardWrites[0],
+    /^Applied: 0 modified, 0 created, 1 deleted\./,
+  );
+});
+
+test("the destructive confirmation setting can silence delete warnings", async () => {
+  const root = await makeRoot("reptclip-destructive-silent-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "bye\n", "utf8");
+
+  mount(root);
+  confirmDestructiveOperations = false;
+  clipboardQueue.push("block-type: write\na.txt\ndelete\n");
+  await execute();
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, false, JSON.stringify(result));
+  assert.equal(
+    await fs.access(file).then(
+      () => true,
+      () => false,
+    ),
+    false,
+  );
+  assert.equal(
+    posts.some(
+      (post) =>
+        post.type === "warning" && /removes 1 file\(s\)/.test(post.message),
+    ),
+    false,
+  );
+});
+
+test("the destructive warning says how to silence it", async () => {
+  const root = await makeRoot("reptclip-destructive-setting-message-");
+  await fs.writeFile(path.join(root, "a.txt"), "bye\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push("block-type: write\na.txt\ndelete\n");
+  await execute();
+
+  const warning = posts.find((post) => post.type === "warning");
+  assert.match(warning?.message ?? "", /silence this confirmation/i);
+  assert.match(
+    warning?.message ?? "",
+    /reptclip\.confirmDestructiveOperations/,
+  );
 });
 
 test("a move lists both paths in the confirmation", async () => {
@@ -550,7 +608,10 @@ test("a move lists both paths in the confirmation", async () => {
 
   const warning = posts.find((post) => post.type === "warning");
   assert.match(warning?.message ?? "", /move a\.txt -> b\.txt/);
-  assert.equal(await fs.readFile(path.join(root, "b.txt"), "utf8"), "move me\n");
+  assert.equal(
+    await fs.readFile(path.join(root, "b.txt"), "utf8"),
+    "move me\n",
+  );
 });
 
 test("the destructive dialog caps the list and reports the remainder", async () => {
@@ -595,7 +656,10 @@ test("a move into a protection file names the source in the ignore dialog", asyn
     warning?.message ?? "",
     /modifies an ignore file \(\.gitignore\)[\s\S]*moves a\.txt -> \.gitignore/,
   );
-  assert.equal(await fs.readFile(path.join(root, ".gitignore"), "utf8"), "move me\n");
+  assert.equal(
+    await fs.readFile(path.join(root, ".gitignore"), "utf8"),
+    "move me\n",
+  );
 });
 
 test("an outline block copies the symbol map instead of the file", async () => {

@@ -135,6 +135,12 @@
           "default": false,
           "scope": "resource",
           "markdownDescription": "Let `.reptclipignore` negations (`!`) re-include files that `.gitignore` excludes, at the same or a deeper directory. Off by default. Only affects what is read into the context: a diff still cannot write a file the repository ignores."
+        },
+        "reptclip.confirmDestructiveOperations": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "markdownDescription": "Ask for confirmation before write diffs delete or move/rename files. Set to `false` to apply ordinary destructive file operations without a confirmation warning. Moves into or out of `.gitignore` and `.reptclipignore` remain protected by their own confirmation."
         }
       }
     }
