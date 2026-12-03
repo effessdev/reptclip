@@ -507,7 +507,6 @@
       els.structure.checked = !!s.projectStructure;
       els.diffFormat.checked = !!s.diffFormat;
       els.files.checked = s.files !== undefined ? !!s.files : true;
-      document.body.classList.toggle("hide-labels", !message.showLabels);
       showExcludeField = !!message.showExcludeField;
       updateFileControlsVisibility();
       els.warning.hidden = message.hasWorkspace;

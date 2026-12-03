@@ -193,7 +193,6 @@ const INIT = {
   hasWorkspace: true,
   canUndo: false,
   canRedo: false,
-  showLabels: true,
   showExcludeField: true,
 };
 
@@ -206,7 +205,11 @@ test("the webview boots, asks for its bridge and renders the first state", () =>
   const webview = boot();
 
   assert.equal(webview.acquireCalls, 1, "the host bridge is requested once");
-  assert.equal(webview.sent.length, 0, "nothing is sent before the host speaks");
+  assert.equal(
+    webview.sent.length,
+    0,
+    "nothing is sent before the host speaks",
+  );
 
   webview.toWebview(INIT);
 
@@ -224,7 +227,9 @@ test("the webview boots, asks for its bridge and renders the first state", () =>
 
   // A live workspace asks the host to highlight the attached patterns, so the
   // first message out is the highlight request, not a run.
-  const highlight = webview.sent.find((message) => message.type === "highlight");
+  const highlight = webview.sent.find(
+    (message) => message.type === "highlight",
+  );
   assert.ok(highlight, JSON.stringify(webview.sent));
   assert.equal(highlight.attach, "*.ts");
 });

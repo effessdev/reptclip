@@ -40,7 +40,6 @@ export type HostToWebviewMessage =
       hasWorkspace: boolean;
       canUndo: boolean;
       canRedo: boolean;
-      showLabels: boolean;
       showExcludeField: boolean;
     }
   | {

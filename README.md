@@ -171,10 +171,6 @@ The "Context" and "Execute" buttons, along with the status area and undo/redo bu
 
 Status messages and errors wrap automatically instead of overflowing their container. If the content exceeds the available space, the status area becomes scrollable. This is rarely necessary, as there is usually enough room to display the messages.
 
-### Show labels setting
-
-You can set `reptclip.showLabels` to `false` to hide labels to save space. Useful when you have memorized the UI layout and needs more vertical space.
-
 ### Adaptive UI
 
 You can dock the ReptClip tab in the bottom panel, the sidebar, or right below the Explorer, keeping ReptClip, your files, and the terminal all in view at the same time. The ReptClip UI will adapt to fit the location.
@@ -384,14 +380,13 @@ The "Initial Context" button turns to "Context" and "Execute Block" button turns
 
 Open VS Code's Settings (`Ctrl+,` / `Cmd+,`) and search for **"ReptClip"** to configure the extension.
 
-The `default…` settings configure the default panel state used for any project that hasn't been opened in the panel yet (i.e. has no saved per-project state). Once a project has been used with the panel, its saved state takes over and these settings no longer apply to it. The other settings (clipboard, output file, labels, exclude field visibility, secrets warning, AI instructions, search, and ignore handling) apply at all times.
+The `default…` settings configure the default panel state used for any project that hasn't been opened in the panel yet (i.e. has no saved per-project state). Once a project has been used with the panel, its saved state takes over and these settings no longer apply to it. The other settings (clipboard, output file, exclude field visibility, secrets warning, AI instructions, search, and ignore handling) apply at all times.
 
 | Setting                            | Default   | Description                                                                                                   |
 | ---------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------- |
 | `reptclip.defaultAttach`           | `""`      | Default value for the **Files to attach** field.                                                              |
 | `reptclip.defaultExclude`          | `""`      | Default value for the **Files to exclude** field.                                                             |
 | `reptclip.showExcludeField`        | `false`   | Show the **Files to exclude** text area in the panel.                                                         |
-| `reptclip.showLabels`              | `true`    | Show the descriptive labels above each field in the panel.                                                    |
 | `reptclip.defaultProjectStructure` | `true`    | Whether the **Project structure** section is checked by default.                                              |
 | `reptclip.defaultDiffFormat`       | `true`    | Whether the **AI instructions** section is checked by default.                                                |
 | `reptclip.defaultFiles`            | `false`   | Whether the **Files** section is checked by default.                                                          |

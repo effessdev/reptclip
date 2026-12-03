@@ -73,11 +73,6 @@
           "default": false,
           "markdownDescription": "Show the **Files to exclude** text area in the panel. Hidden by default."
         },
-        "reptclip.showLabels": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Show the descriptive labels above each field in the panel (e.g. **Sections to include in the context**, **Files to attach**)."
-        },
         "reptclip.defaultProjectStructure": {
           "type": "boolean",
           "default": true,

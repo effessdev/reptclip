@@ -430,10 +430,6 @@ body.hide-exclude-field .pattern-column--attach {
   outline: none;
 }
 
-body.hide-labels .hideable-label {
-  display: none;
-}
-
 .actions {
   display: flex;
   flex: 0 0 auto;
