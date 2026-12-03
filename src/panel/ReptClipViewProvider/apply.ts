@@ -97,7 +97,7 @@ export async function runWriteBlock(
           const more =
             operations.length > 8 ? `\nand ${operations.length - 8} more` : "";
           const choice = await vscode.window.showWarningMessage(
-            `This block removes ${operations.length} file(s):\n\n${preview}${more}\n\nNothing has been changed yet. Apply anyway?\n\nYou can silence this confirmation in VS Code Settings: "ReptClip: Confirm Destructive Operations" (reptclip.confirmDestructiveOperations).`,
+            `This block deletes or moves ${operations.length} file(s):\n\n${preview}${more}\n\nNothing has been changed yet. Apply anyway?\n\nYou can silence this confirmation in VS Code Settings: "ReptClip: Confirm Destructive Operations" (reptclip.confirmDestructiveOperations).`,
             { modal: true },
             "Apply changes",
           );
