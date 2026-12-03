@@ -41,7 +41,7 @@ function removeHtmlComments(markdown: string): string {
  * Produces the same overall shape as the original CLI's output:
  *   # AI instructions     (optional, Search/Replace instructions)
  *   # Project structure   (optional, full non-ignored tree)
- *   # Files               (optional, one section containing attached files)
+ *   # Attached files               (optional, one section containing attached files)
  *     ## <path>           (one subsection per attached file)
  *   # Prompt              (optional tail)
  */
@@ -75,7 +75,7 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
       fencedSection(file, input.fileContents[file] ?? "", false),
     );
     parts.push(
-      `# Files${
+      `# Attached files${
         fileSections.length > 0
           ? `\n\n${fileSections.join("\n\n")}`
           : "\n\nNo files attached."

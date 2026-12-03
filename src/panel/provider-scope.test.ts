@@ -17,13 +17,19 @@ import Module from "node:module";
 
 const clipboardQueue: string[] = [];
 const clipboardWrites: string[] = [];
+let clipboardReadError: string | undefined;
+let clipboardWriteError: string | undefined;
+let globalStateUpdateError: string | undefined;
 const events: string[] = [];
 const posts: any[] = [];
 let handler: ((message: any) => Promise<void>) | undefined;
 const store = new Map<string, unknown>();
+const modalAnswers: (string | undefined)[] = [];
+const configOverrides = new Map<string, unknown>();
 
 /** What `vscode.executeDocumentSymbolProvider` answers for the next call. */
 let outlineSymbols: unknown[] | undefined;
+let confirmDestructiveOperations = true;
 
 const originalLoad = (Module as any)._load;
 const fakeVscode: any = {
@@ -73,7 +79,12 @@ const fakeVscode: any = {
     textDocuments: [] as any[],
     getWorkspaceFolder: () => undefined,
     getConfiguration: () => ({
-      get: (_k: string, fallback: unknown) => fallback,
+      get: (key: string, fallback: unknown) => {
+        if (key === "confirmDestructiveOperations") {
+          return confirmDestructiveOperations;
+        }
+        return configOverrides.has(key) ? configOverrides.get(key) : fallback;
+      },
     }),
     createFileSystemWatcher: () => ({
       onDidCreate: () => undefined,
@@ -113,6 +124,7 @@ const fakeVscode: any = {
         uri,
         lineCount: content.split(/\r?\n/).length,
         getText: () => content,
+        version: 1,
         save: async () => undefined,
       };
     },
@@ -132,16 +144,25 @@ const fakeVscode: any = {
     },
     async showWarningMessage(message: string) {
       posts.push({ type: "warning", message });
-      return undefined; // every modal is dismissed by default in these tests
+      // Every modal is dismissed unless a test queued an answer.
+      return modalAnswers.shift();
     },
   },
   env: {
     clipboard: {
       async readText() {
         events.push("clipboard");
+        if (clipboardReadError !== undefined) {
+          const message = clipboardReadError;
+          clipboardReadError = undefined;
+          throw new Error(message);
+        }
         return clipboardQueue.shift() ?? "";
       },
       async writeText(text: string) {
+        if (clipboardWriteError !== undefined) {
+          throw new Error(clipboardWriteError);
+        }
         clipboardWrites.push(text);
         return undefined;
       },
@@ -173,12 +194,20 @@ test.after(() => {
 
 const { ReptclipViewProvider } =
   require("./ReptClipViewProvider") as typeof import("./ReptClipViewProvider");
+const lastExecution = require("./ReptClipViewProvider/lastExecution") as typeof import("./ReptClipViewProvider/lastExecution");
+const { projectKey } = require("./projectKey") as typeof import("./projectKey");
 
 const context = {
   globalState: {
     get: (key: string, fallback: unknown) =>
       store.has(key) ? store.get(key) : fallback,
     update: async (key: string, value: unknown) => {
+      if (
+        globalStateUpdateError !== undefined &&
+        key === "reptclip.lastAppliedDiffs"
+      ) {
+        throw new Error(globalStateUpdateError);
+      }
       store.set(key, value);
     },
   },
@@ -205,10 +234,16 @@ const executeRead = () => handler!({ type: "execute", state });
 function mount(rootDir: string): void {
   clipboardQueue.length = 0;
   clipboardWrites.length = 0;
+  clipboardReadError = undefined;
+  clipboardWriteError = undefined;
+  globalStateUpdateError = undefined;
   events.length = 0;
   posts.length = 0;
+  modalAnswers.length = 0;
+  configOverrides.clear();
   handler = undefined;
   outlineSymbols = undefined;
+  confirmDestructiveOperations = true;
   fakeVscode.workspace.workspaceFolders = [{ uri: { fsPath: rootDir } }];
 
   const provider = new ReptclipViewProvider(
@@ -487,6 +522,385 @@ test("two blocks pasted together are refused before anything runs", async () => 
   ]);
 });
 
+test("a write block that deletes asks first and changes nothing when dismissed", async () => {
+  const root = await makeRoot("reptclip-destructive-no-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "keep\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push("block-type: write\na.txt\ndelete\n");
+  await execute();
+
+  const warning = posts.find((post) => post.type === "warning");
+  assert.match(
+    warning?.message ?? "",
+    /deletes or moves 1 file\(s\)[\s\S]*delete a\.txt/,
+  );
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.match(
+    result.status,
+    /Cancelled: delete a\.txt\. Nothing was applied\./,
+  );
+  assert.equal(await fs.readFile(file, "utf8"), "keep\n");
+});
+
+test("a write block that deletes applies after the confirmation", async () => {
+  const root = await makeRoot("reptclip-destructive-yes-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "bye\n", "utf8");
+
+  mount(root);
+  const original = fakeVscode.window.showWarningMessage;
+  fakeVscode.window.showWarningMessage = async () => "Apply changes";
+  try {
+    clipboardQueue.push("block-type: write\na.txt\ndelete\n");
+    await execute();
+  } finally {
+    fakeVscode.window.showWarningMessage = original;
+  }
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, false, JSON.stringify(result));
+  assert.equal(
+    await fs.access(file).then(
+      () => true,
+      () => false,
+    ),
+    false,
+  );
+  assert.match(
+    clipboardWrites[0],
+    /^Applied: 0 modified, 0 created, 1 deleted\./,
+  );
+});
+
+test("the destructive confirmation setting can silence delete warnings", async () => {
+  const root = await makeRoot("reptclip-destructive-silent-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "bye\n", "utf8");
+
+  mount(root);
+  confirmDestructiveOperations = false;
+  clipboardQueue.push("block-type: write\na.txt\ndelete\n");
+  await execute();
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, false, JSON.stringify(result));
+  assert.equal(
+    await fs.access(file).then(
+      () => true,
+      () => false,
+    ),
+    false,
+  );
+  assert.equal(
+    posts.some(
+      (post) =>
+        post.type === "warning" &&
+        /deletes or moves 1 file\(s\)/.test(post.message),
+    ),
+    false,
+  );
+});
+
+test("the destructive warning says how to silence it", async () => {
+  const root = await makeRoot("reptclip-destructive-setting-message-");
+  await fs.writeFile(path.join(root, "a.txt"), "bye\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push("block-type: write\na.txt\ndelete\n");
+  await execute();
+
+  const warning = posts.find((post) => post.type === "warning");
+  assert.match(warning?.message ?? "", /silence this confirmation/i);
+  assert.match(
+    warning?.message ?? "",
+    /reptclip\.confirmDestructiveOperations/,
+  );
+});
+
+test("a move lists both paths in the confirmation", async () => {
+  const root = await makeRoot("reptclip-destructive-move-");
+  await fs.writeFile(path.join(root, "a.txt"), "move me\n", "utf8");
+
+  mount(root);
+  const original = fakeVscode.window.showWarningMessage;
+  fakeVscode.window.showWarningMessage = async (message: string) => {
+    posts.push({ type: "warning", message });
+    return "Apply changes";
+  };
+  try {
+    clipboardQueue.push("block-type: write\na.txt\nto\nb.txt\n");
+    await execute();
+  } finally {
+    fakeVscode.window.showWarningMessage = original;
+  }
+
+  const warning = posts.find((post) => post.type === "warning");
+  assert.match(warning?.message ?? "", /move a\.txt -> b\.txt/);
+  assert.equal(
+    await fs.readFile(path.join(root, "b.txt"), "utf8"),
+    "move me\n",
+  );
+});
+
+test("the destructive dialog caps the list and reports the remainder", async () => {
+  const root = await makeRoot("reptclip-destructive-cap-");
+  const names = Array.from({ length: 9 }, (_, index) => `f${index}.txt`);
+  for (const name of names) {
+    await fs.writeFile(path.join(root, name), "keep\n", "utf8");
+  }
+
+  mount(root);
+  const body = names.map((name) => `${name}\ndelete`).join("\n\n");
+  clipboardQueue.push(`block-type: write\n${body}\n`);
+  await execute();
+
+  const warning = posts.find((post) => post.type === "warning");
+  assert.match(warning?.message ?? "", /deletes or moves 9 file\(s\)/);
+  assert.match(warning?.message ?? "", /and 1 more/);
+  for (const name of names) {
+    assert.equal(await fs.readFile(path.join(root, name), "utf8"), "keep\n");
+  }
+});
+
+test("a move into a protection file names the source in the ignore dialog", async () => {
+  const root = await makeRoot("reptclip-move-protection-");
+  await fs.writeFile(path.join(root, "a.txt"), "move me\n", "utf8");
+
+  mount(root);
+  const original = fakeVscode.window.showWarningMessage;
+  fakeVscode.window.showWarningMessage = async (message: string) => {
+    posts.push({ type: "warning", message });
+    return "Apply anyway";
+  };
+  try {
+    clipboardQueue.push("block-type: write\na.txt\nto\n.gitignore\n");
+    await execute();
+  } finally {
+    fakeVscode.window.showWarningMessage = original;
+  }
+
+  const warning = posts.find((post) => post.type === "warning");
+  assert.match(
+    warning?.message ?? "",
+    /modifies an ignore file \(\.gitignore\)[\s\S]*moves a\.txt -> \.gitignore/,
+  );
+  assert.equal(
+    await fs.readFile(path.join(root, ".gitignore"), "utf8"),
+    "move me\n",
+  );
+});
+
+// Assembled so the repository's own prepush secret scan does not flag
+// the fixture; the runtime value still has the full key shape.
+const awsKey = ["AKIA", "ABCDEFGHIJKLMNOP"].join("");
+
+const readState = () => ({ ...state, clipboard: true, outputFile: "" });
+
+const runState = () => ({
+  pattern: "*.ts",
+  gitignore: true,
+  diffFormat: false,
+  files: true,
+  attach: "*.ts",
+  exclude: "",
+  projectStructure: false,
+  promptTail: false,
+  clipboard: true,
+  outputFile: "",
+});
+
+test("a read block that looks like it holds a secret is not copied until confirmed", async () => {
+  const root = await makeRoot("reptclip-secret-read-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, `id: ${awsKey}\n`, "utf8");
+
+  mount(root);
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await handler!({ type: "execute", state: readState() });
+
+  const warning = posts.find((post) => post.type === "warning");
+  assert.match(warning.message, /a\.txt \(AWS access key\)/);
+  assert.match(warning.message, /Copy it anyway\?/);
+  assert.doesNotMatch(warning.message, /AKIA/);
+  assert.equal(clipboardWrites.length, 0);
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.match(result.status, /Cancelled/);
+});
+
+test("copying a read block after confirmation keeps the warning out of the payload", async () => {
+  const root = await makeRoot("reptclip-secret-read-ok-");
+  await fs.writeFile(path.join(root, "a.txt"), `id: ${awsKey}\n`, "utf8");
+
+  mount(root);
+  modalAnswers.push("Copy anyway");
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await handler!({ type: "execute", state: readState() });
+
+  assert.equal(clipboardWrites.length, 1, JSON.stringify(clipboardWrites));
+  assert.match(clipboardWrites[0], new RegExp(awsKey));
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, false, JSON.stringify(result));
+});
+
+test("a read block without secrets is copied without asking", async () => {
+  const root = await makeRoot("reptclip-secret-read-clean-");
+  await fs.writeFile(path.join(root, "a.txt"), "hello\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await handler!({ type: "execute", state: readState() });
+
+  assert.equal(
+    posts.some((post) => post.type === "warning"),
+    false,
+  );
+  assert.equal(clipboardWrites.length, 1, JSON.stringify(clipboardWrites));
+});
+
+test("reptclip.warnOnSecrets off copies without asking", async () => {
+  const root = await makeRoot("reptclip-secret-off-");
+  await fs.writeFile(path.join(root, "a.txt"), `id: ${awsKey}\n`, "utf8");
+
+  mount(root);
+  configOverrides.set("warnOnSecrets", false);
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await handler!({ type: "execute", state: readState() });
+
+  assert.equal(
+    posts.some((post) => post.type === "warning"),
+    false,
+  );
+  assert.equal(clipboardWrites.length, 1, JSON.stringify(clipboardWrites));
+});
+
+test("Context asks before copying a file that looks like it holds a secret", async () => {
+  const root = await makeRoot("reptclip-secret-run-");
+  await fs.writeFile(
+    path.join(root, "a.ts"),
+    `export const ${"apiKey"} = "abcd1234efgh5678";\n`,
+    "utf8",
+  );
+
+  mount(root);
+  await handler!({ type: "run", state: runState() });
+
+  const warning = posts.find((post) => post.type === "warning");
+  assert.match(warning.message, /a\.ts \(credential assignment\)/);
+  assert.equal(clipboardWrites.length, 0);
+
+  const result = posts.find((post) => post.type === "runResult");
+  assert.equal(result?.ok, false, JSON.stringify(result));
+  assert.match(result.error, /Cancelled/);
+});
+
+test("Context copies after confirmation", async () => {
+  const root = await makeRoot("reptclip-secret-run-ok-");
+  await fs.writeFile(
+    path.join(root, "a.ts"),
+    `export const ${"apiKey"} = "abcd1234efgh5678";\n`,
+    "utf8",
+  );
+
+  mount(root);
+  configOverrides.set("outputFile", "out.md");
+  modalAnswers.push("Copy anyway");
+  await handler!({
+    type: "run",
+    state: runState(),
+  });
+
+  assert.equal(clipboardWrites.length, 1, JSON.stringify(clipboardWrites));
+  assert.match(clipboardWrites[0], /abcd1234efgh5678/);
+  assert.match(
+    await fs.readFile(path.join(root, "out.md"), "utf8"),
+    /abcd1234/,
+  );
+  const result = posts.find((post) => post.type === "runResult");
+  assert.equal(result?.ok, true, JSON.stringify(result));
+});
+
+test("a grep command that contains the searched secret is redacted from the dialog", async () => {
+  const root = await makeRoot("reptclip-secret-grep-");
+  await fs.writeFile(path.join(root, "a.txt"), `id: ${awsKey}\n`, "utf8");
+
+  mount(root);
+  clipboardQueue.push(`block-type: read\ngrep ${awsKey} a.txt\n`);
+  await handler!({ type: "execute", state: readState() });
+
+  const warning = posts.find((post) => post.type === "warning");
+  assert.match(warning.message, /section name contains a match/);
+  assert.doesNotMatch(warning.message, /AKIA/);
+  assert.equal(clipboardWrites.length, 0);
+});
+
+test("cancelling a read block leaves the output file unwritten", async () => {
+  const root = await makeRoot("reptclip-secret-out-read-");
+  await fs.writeFile(path.join(root, "a.txt"), `id: ${awsKey}\n`, "utf8");
+
+  mount(root);
+  configOverrides.set("outputFile", "out.md");
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await handler!({
+    type: "execute",
+    state: readState(),
+  });
+
+  assert.equal(clipboardWrites.length, 0);
+  assert.equal(
+    await fs.access(path.join(root, "out.md")).then(
+      () => true,
+      () => false,
+    ),
+    false,
+  );
+});
+
+test("confirming a read block writes the output file too", async () => {
+  const root = await makeRoot("reptclip-secret-out-read-ok-");
+  await fs.writeFile(path.join(root, "a.txt"), `id: ${awsKey}\n`, "utf8");
+
+  mount(root);
+  configOverrides.set("outputFile", "out.md");
+  modalAnswers.push("Copy anyway");
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await handler!({
+    type: "execute",
+    state: readState(),
+  });
+
+  assert.match(await fs.readFile(path.join(root, "out.md"), "utf8"), /AKIA/);
+});
+
+test("cancelling Context leaves the output file unwritten", async () => {
+  const root = await makeRoot("reptclip-secret-out-run-");
+  await fs.writeFile(
+    path.join(root, "a.ts"),
+    `export const ${"apiKey"} = "abcd1234efgh5678";\n`,
+    "utf8",
+  );
+
+  mount(root);
+  configOverrides.set("outputFile", "out.md");
+  await handler!({
+    type: "run",
+    state: runState(),
+  });
+
+  assert.equal(clipboardWrites.length, 0);
+  assert.equal(
+    await fs.access(path.join(root, "out.md")).then(
+      () => true,
+      () => false,
+    ),
+    false,
+  );
+});
+
 test("an outline block copies the symbol map instead of the file", async () => {
   const root = await makeRoot("reptclip-outline-block-");
   const file = path.join(root, "a.ts");
@@ -548,6 +962,368 @@ test("a read-lines in a later click notices the file moved since its outline", a
   );
 });
 
+
+test("a second Execute click retries the block after an error", async () => {
+  const root = await makeRoot("reptclip-retry-error-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "x\n", "utf8");
+
+  mount(root);
+  // The SEARCH text is absent, so the write fails and the error goes to the
+  // clipboard — the state a second click used to choke on.
+  clipboardQueue.push(writeBlock("a.txt", "one", "two"));
+  await execute();
+
+  const failed = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(failed?.isError, true, JSON.stringify(failed));
+  const errorText = clipboardWrites.at(-1) ?? "";
+  assert.match(errorText, /^Not applied\. No files were changed\./);
+
+  // The user fixes the file and clicks Execute again without touching the
+  // clipboard: the remembered block runs instead of the error being parsed.
+  await fs.writeFile(file, "one\n", "utf8");
+  clipboardQueue.push(errorText);
+  await execute();
+
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, false, JSON.stringify(result));
+  assert.equal(await fs.readFile(file, "utf8"), "two\n");
+});
+
+test("a different clipboard runs the new block, not the remembered one", async () => {
+  const root = await makeRoot("reptclip-retry-new-block-");
+  const first = path.join(root, "a.txt");
+  const second = path.join(root, "b.txt");
+  await fs.writeFile(first, "one\n", "utf8");
+  await fs.writeFile(second, "one\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push(writeBlock("a.txt", "one", "two"));
+  await execute();
+  clipboardQueue.push(writeBlock("b.txt", "one", "two"));
+  await execute();
+
+  assert.equal(await fs.readFile(first, "utf8"), "two\n");
+  assert.equal(await fs.readFile(second, "utf8"), "two\n");
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, false, JSON.stringify(result));
+});
+
+test("a parse error forgets the retry instead of reviving an older block", async () => {
+  const root = await makeRoot("reptclip-retry-cleared-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await executeRead();
+  const contextOutput = clipboardWrites.at(-1) ?? "";
+
+  // Something that is neither a block nor our last output clears the record.
+  clipboardQueue.push("not a block");
+  await execute();
+  assert.match(
+    clipboardWrites.at(-1) ?? "",
+    /must start with "block-type: read"/,
+  );
+
+  // The old output is in the clipboard again. Without the clear it would match
+  // and replay the cat block; it must be parsed as a block and fail.
+  clipboardQueue.push(contextOutput);
+  await execute();
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.match(result.status, /must start with "block-type: read"/);
+});
+
+test("re-running a successful write still asks before applying again", async () => {
+  const root = await makeRoot("reptclip-retry-write-guard-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "one\ntwo\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push(writeBlock("a.txt", "one", "ONE"));
+  await execute();
+  assert.equal(await fs.readFile(file, "utf8"), "ONE\ntwo\n");
+
+  // The summary is now on the clipboard; a second click is a retry, but the
+  // diff was already applied, so the existing guard must speak first.
+  clipboardQueue.push(clipboardWrites.at(-1) ?? "");
+  await execute();
+
+  const warning = posts.find((post) => post.type === "warning");
+  assert.match(warning?.message ?? "", /same diff as the last one/);
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.match(result.status, /already applied/);
+  assert.equal(await fs.readFile(file, "utf8"), "ONE\ntwo\n");
+});
+
+test("a retry never crosses projects", async () => {
+  const firstRoot = await makeRoot("reptclip-retry-project-a-");
+  const secondRoot = await makeRoot("reptclip-retry-project-b-");
+  await fs.writeFile(path.join(firstRoot, "a.txt"), "one\n", "utf8");
+  await fs.writeFile(path.join(secondRoot, "b.txt"), "one\n", "utf8");
+
+  mount(firstRoot);
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await executeRead();
+  const firstOutput = clipboardWrites.at(-1) ?? "";
+
+  mount(secondRoot);
+  clipboardQueue.push(firstOutput);
+  await execute();
+
+  // The first project's output is not a block in the second project, and the
+  // first project's block must not run here.
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.match(result.status, /must start with "block-type: read"/);
+});
+
+test("a second click after a successful read repeats it", async () => {
+  const root = await makeRoot("reptclip-retry-read-");
+  await fs.writeFile(path.join(root, "a.txt"), "one\ntwo\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await executeRead();
+
+  const output = clipboardWrites.at(-1) ?? "";
+  assert.match(output, /one\ntwo/);
+
+  // The context is on the clipboard; clicking Execute again must repeat the
+  // read instead of parsing the context as a block.
+  clipboardQueue.push(output);
+  await execute();
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, false, JSON.stringify(result));
+  assert.match(result.status, /file\(s\) attached/);
+});
+
+test("a Windows clipboard that returns CRLF still retries", async () => {
+  const root = await makeRoot("reptclip-retry-crlf-");
+  await fs.writeFile(path.join(root, "a.txt"), "one\ntwo\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await executeRead();
+  const output = clipboardWrites.at(-1) ?? "";
+
+  // Windows puts CRLF on the clipboard, so the bytes read back differ from the
+  // bytes written even though the text is the same.
+  clipboardQueue.push(output.replace(/\n/g, "\r\n"));
+  await execute();
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, false, JSON.stringify(result));
+});
+
+test("a run that copied nothing forgets the retry", async () => {
+  const root = await makeRoot("reptclip-retry-no-copy-");
+  await fs.writeFile(path.join(root, "a.txt"), "one\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await executeRead();
+  const output = clipboardWrites.at(-1) ?? "";
+  assert.ok(output.length > 0);
+
+  // With Copy to clipboard off nothing lands there, so the old output must
+  // stop being a retry key.
+  const original = fakeVscode.workspace.getConfiguration;
+  fakeVscode.workspace.getConfiguration = () => ({
+    get: (key: string, fallback: unknown) =>
+      key === "copyToClipboard" ? false : fallback,
+  });
+  try {
+    clipboardQueue.push("block-type: read\ncat a.txt\n");
+    await executeRead();
+  } finally {
+    fakeVscode.workspace.getConfiguration = original;
+  }
+
+  clipboardQueue.push(output);
+  await execute();
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.match(result.status, /must start with "block-type: read"/);
+});
+
+test("a trailing separator does not split the retry record", async () => {
+  const root = await makeRoot("reptclip-retry-slash-");
+  await fs.writeFile(path.join(root, "a.txt"), "one\n", "utf8");
+
+  mount(root + path.sep);
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await executeRead();
+  const output = clipboardWrites.at(-1) ?? "";
+
+  // The same folder opened as `C:\repo\` and `C:\repo` must be one record.
+  mount(root);
+  clipboardQueue.push(output);
+  await execute();
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, false, JSON.stringify(result));
+});
+
+test(
+  "case-different roots share the retry record on Windows",
+  { skip: process.platform !== "win32" },
+  async () => {
+    const root = await makeRoot("reptclip-retry-case-");
+    await fs.writeFile(path.join(root, "a.txt"), "one\n", "utf8");
+
+    mount(root);
+    clipboardQueue.push("block-type: read\ncat a.txt\n");
+    await executeRead();
+    const output = clipboardWrites.at(-1) ?? "";
+
+    mount(root.toUpperCase());
+    clipboardQueue.push(output);
+    await execute();
+    const result = posts.filter((post) => post.type === "executeResult").at(-1);
+    assert.equal(result?.isError, false, JSON.stringify(result));
+  },
+);
+
+test("a stale click does not clear a newer retry record", () => {
+  const root = path.join("retry-unit-project");
+
+  lastExecution.rememberExecution(root, "old block", "old output");
+  const seen = lastExecution.peekExecution(root);
+  assert.deepEqual(seen, { block: "old block", output: "old output" });
+
+  // A concurrent click finishes and writes a newer record while this click is
+  // waiting on project state.
+  lastExecution.rememberExecution(root, "new block", "new output");
+
+  // This click fails and clears only what it saw; the newer record survives.
+  lastExecution.clearExecution(root, seen);
+  assert.deepEqual(lastExecution.peekExecution(root), {
+    block: "new block",
+    output: "new output",
+  });
+
+  // A click that saw nothing must not delete a record another click wrote.
+  lastExecution.clearExecution(root, undefined);
+  assert.deepEqual(lastExecution.peekExecution(root), {
+    block: "new block",
+    output: "new output",
+  });
+
+  lastExecution.clearExecution(root, lastExecution.peekExecution(root));
+  assert.equal(lastExecution.peekExecution(root), undefined);
+});
+
+test("project keys keep a root path meaningful", () => {
+  assert.equal(projectKey("/"), "/");
+  assert.equal(projectKey("/tmp/project///"), "/tmp/project");
+  if (process.platform === "win32") {
+    // "C:" is drive-relative; the volume root must stay "C:\".
+    assert.equal(projectKey("C:\\"), "c:\\");
+    assert.equal(projectKey("C:\\Repo\\"), "c:\\repo");
+  }
+});
+
+test("a click resolves the record it saw, not a newer one", () => {
+  const root = path.join("retry-unit-snapshot");
+  lastExecution.rememberExecution(root, "old block", "old output");
+  const seen = lastExecution.peekExecution(root);
+  lastExecution.rememberExecution(root, "new block", "new output");
+
+  // A clipboard equal to the newer record's output must not run it: this
+  // click never saw that record, so the text is parsed as a block and fails.
+  assert.equal(lastExecution.resolveExecution("new output", seen), "new output");
+  assert.equal(lastExecution.resolveExecution("old output", seen), "old block");
+  assert.equal(lastExecution.resolveExecution("new output", undefined), "new output");
+});
+
+test("a clipboard read failure posts an error instead of hanging", async () => {
+  const root = await makeRoot("reptclip-clipboard-read-error-");
+  mount(root);
+  clipboardReadError = "access denied";
+
+  await execute();
+
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.match(result.status, /Could not read the clipboard: access denied/);
+});
+
+test("a clipboard write failure still reports a result", async () => {
+  const root = await makeRoot("reptclip-clipboard-write-error-");
+  await fs.writeFile(path.join(root, "a.txt"), "one\n", "utf8");
+  mount(root);
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  clipboardWriteError = "clipboard busy";
+
+  await execute();
+
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.match(result.status, /could not be delivered/);
+});
+
+test("a copy failure after a successful write does not deny the write", async () => {
+  const root = await makeRoot("reptclip-apply-copy-error-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+  mount(root);
+  clipboardQueue.push(writeBlock("a.txt", "one", "two"));
+  clipboardWriteError = "clipboard busy";
+
+  await execute();
+  clipboardWriteError = undefined;
+
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, false, JSON.stringify(result));
+  assert.match(result.status, /Applied: 1 modified/);
+  assert.match(result.status, /could not be copied/);
+  assert.equal(await fs.readFile(file, "utf8"), "two\n");
+});
+
+test("a fingerprint failure after a write reports the edit, not 'nothing changed'", async () => {
+  const root = await makeRoot("reptclip-apply-fingerprint-error-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+  mount(root);
+  clipboardQueue.push(writeBlock("a.txt", "one", "two"));
+  globalStateUpdateError = "state is read-only";
+
+  await execute();
+  globalStateUpdateError = undefined;
+
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, false, JSON.stringify(result));
+  assert.match(result.status, /Applied: 1 modified/);
+  assert.match(result.status, /could not be recorded/);
+  assert.doesNotMatch(result.status, /No files were changed/);
+  assert.equal(await fs.readFile(file, "utf8"), "two\n");
+});
+
+test("a rejected run clears the record it saw", async () => {
+  const root = await makeRoot("reptclip-retry-rejected-");
+  await fs.writeFile(path.join(root, "a.txt"), "one\n", "utf8");
+  await fs.writeFile(path.join(root, "b.txt"), "two\n", "utf8");
+
+  mount(root);
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await executeRead();
+  const firstOutput = clipboardWrites.at(-1) ?? "";
+
+  // A second read succeeds but every clipboard write fails, so the run rejects
+  // without returning copiedText — nothing was recorded for it.
+  clipboardWriteError = "clipboard busy";
+  clipboardQueue.push("block-type: read\ncat b.txt\n");
+  await execute();
+  clipboardWriteError = undefined;
+
+  // The record must be gone: the old output is parsed as a block, not replayed.
+  clipboardQueue.push(firstOutput);
+  await execute();
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.match(result.status, /must start with "block-type: read"/);
+
 test("a block that names one file twice reports one attached file", async () => {
   const root = await makeRoot("reptclip-outline-same-file-");
   const file = path.join(root, "a.ts");
@@ -563,4 +1339,5 @@ test("a block that names one file twice reports one attached file", async () => 
   assert.equal(result?.isError, false, JSON.stringify(result));
   assert.match(result.status, /^Context copied to clipboard\. 1 file\(s\) attached/);
   assert.doesNotMatch(result.status, /2 file\(s\) attached/);
+});
 });

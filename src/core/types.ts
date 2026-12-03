@@ -20,7 +20,7 @@ export function defaultUiState(): UiState {
     exclude: "",
     projectStructure: true,
     diffFormat: true,
-    files: true,
+    files: false,
   };
 }
 
@@ -40,7 +40,6 @@ export type HostToWebviewMessage =
       hasWorkspace: boolean;
       canUndo: boolean;
       canRedo: boolean;
-      showLabels: boolean;
       showExcludeField: boolean;
     }
   | {

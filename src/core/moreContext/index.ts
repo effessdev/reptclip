@@ -177,6 +177,7 @@ interface OutlineBreaker {
 async function renderOutlineCommand(
   command: Extract<ValidatedCommand, { kind: "outline" }>,
   options: MoreContextOptions,
+  outlineHashes?: Map<string, string>,
   breaker: OutlineBreaker = { timeouts: 0, open: false },
 ): Promise<string> {
   const { content, wasRead } = await readEmbeddedContent(command.absPath);
@@ -236,12 +237,12 @@ async function renderOutlineCommand(
     );
   }
 
-  if (options.outlineHashes) {
-    rememberOutlineHash(
-      options.outlineHashes,
-      command.absPath,
-      hash ?? outlineHash(content),
-    );
+  if (outlineHashes) {
+    // Order matters: a file outlined again must move to the young end of the
+    // staged copy, or the commit below evicts the wrong entry. The budget is
+    // applied to the shared map when this batch commits.
+    outlineHashes.delete(command.absPath);
+    outlineHashes.set(command.absPath, hash ?? outlineHash(content));
   }
   return fencedSection(command.line, body);
 }
@@ -276,10 +277,21 @@ export async function moreContext(
     throw new Error("No read commands found in the clipboard.");
   }
 
+  // Outline hashes are staged, not written straight through: a batch that
+  // fails half-way never reaches the model, so remembering what it outlined
+  // would make a later `read-lines` compare against a map nobody received.
+  // `startHashes` is the snapshot the write-back is measured against: entries
+  // this call did not change must not be re-committed, or a concurrent call's
+  // newer hash would be reverted to the value seen at the start.
+  const startHashes = options.outlineHashes
+    ? new Map(options.outlineHashes)
+    : undefined;
+  const stagedHashes = startHashes ? new Map(startHashes) : undefined;
+
   // Validate the complete batch before reading files or running searches.
   const validated = await validateCommands(rootDir, commands, {
     overrideGitignore: options.overrideGitignore,
-  }, options.outlineHashes);
+  }, stagedHashes);
   const guard = createEmbeddingGuard(rootDir, {
     overrideGitignore: options.overrideGitignore,
   });
@@ -304,12 +316,14 @@ export async function moreContext(
 
   for (const command of validated) {
     if (command.kind === "outline") {
-      sections.push(await renderOutlineCommand(command, options, outlineBreaker));
+      sections.push(
+        await renderOutlineCommand(command, options, stagedHashes, outlineBreaker),
+      );
       attachedFiles.set(attachmentKey(command.absPath), command.relPath);
       continue;
     }
     if (command.kind !== "grep") {
-      sections.push(await renderFileCommand(command, options.outlineHashes));
+      sections.push(await renderFileCommand(command, stagedHashes));
       attachedFiles.set(attachmentKey(command.absPath), command.relPath);
       continue;
     }
@@ -334,6 +348,19 @@ export async function moreContext(
   }
 
   const markdown = sections.join("\n\n") + (sections.length > 0 ? "\n" : "");
+
+  // Every command rendered: the maps in this batch are the ones the reader
+  // actually receives. Commit only the entries this call produced, so a hash
+  // another call wrote while this one was running survives.
+  if (startHashes && stagedHashes && options.outlineHashes) {
+    for (const [key, value] of stagedHashes) {
+      if (startHashes.get(key) !== value) {
+        // The bound and the young-end order live in one helper; applying it
+        // here keeps the batch atomic (nothing is committed on failure).
+        rememberOutlineHash(options.outlineHashes, key, value);
+      }
+    }
+  }
 
   return {
     markdown,

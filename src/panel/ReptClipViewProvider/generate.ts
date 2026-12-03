@@ -7,6 +7,7 @@ import { copyToClipboard } from "../clipboard";
 import { generateContext } from "../../core/context/generateContext";
 import { writeOutputFile } from "../../core/context/outputWriter";
 import { saveProjectState } from "../projectStorage";
+import { confirmCopy } from "./secrets";
 import { createOutlineProvider } from "./outline";
 import type { UiState, WebviewToHostMessage } from "../../core/types";
 import type { Post } from "./history";
@@ -82,6 +83,15 @@ export async function handleRun(
     );
 
     if (copyToClipboardEnabled) {
+      if (!(await confirmCopy(result.markdown))) {
+        post({
+          type: "runResult",
+          ok: false,
+          error:
+            "Cancelled: the text looks like it contains a secret. Nothing was copied or written.",
+        });
+        return;
+      }
       await copyToClipboard(result.markdown);
     }
     if (outputFileSetting.trim()) {
@@ -114,7 +124,14 @@ export async function runReadBlock(
   body: string,
   state: UiState,
   post: Post,
-): Promise<{ success: boolean; statusText: string }> {
+  /**
+   * Called as soon as a clipboard write succeeds, before anything else is
+   * awaited. The retry record is tied to the text that is on the clipboard at
+   * that moment; recording later lets a concurrent click's newer record be
+   * overwritten by this one.
+   */
+  onCopied?: (text: string) => void,
+): Promise<{ success: boolean; statusText: string; copiedText?: string }> {
   try {
     if (!body.trim()) {
       throw new Error(
@@ -153,8 +170,18 @@ export async function runReadBlock(
     const copyToClipboardEnabled = config.get<boolean>("copyToClipboard", true);
     const outputFileSetting = config.get<string>("outputFile", "");
 
+    let copiedText: string | undefined;
     if (copyToClipboardEnabled) {
+      if (!(await confirmCopy(result.markdown))) {
+        return {
+          success: false,
+          statusText:
+            "Cancelled: the text looks like it contains a secret. Nothing was copied or written.",
+        };
+      }
       await copyToClipboard(result.markdown);
+      copiedText = result.markdown;
+      onCopied?.(result.markdown);
     }
     if (outputFileSetting.trim()) {
       await writeOutputFile(rootDir, outputFileSetting, result.markdown);
@@ -177,13 +204,15 @@ export async function runReadBlock(
       `${result.searchCount} search(es) run, ${result.searchResultCount} result(s) found. ` +
       `~${formatTokenCount(result.tokenCount)} token(s).`;
 
-    return { success: true, statusText };
+    return { success: true, statusText, copiedText };
   } catch (err) {
     const message_ = err instanceof Error ? err.message : String(err);
     await copyToClipboard(message_);
+    onCopied?.(message_);
     return {
       success: false,
       statusText: `Error copied to clipboard. ${message_}`,
+      copiedText: message_,
     };
   }
 }

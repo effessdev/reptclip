@@ -11,6 +11,8 @@ Thanks for your interest in contributing to ReptClip!
 
 Please keep each PR focused on a single issue or bug fix, and try to minimize the number of files changed. Smaller, focused PRs are much easier to review and merge quickly.
 
+When adding a new feature, document it under the Features section of the README (or under Safety Features if it is a safety-related addition). Bug fixes do not need to be added. However, if your changes make any existing README content outdated, update it to match the current behavior.
+
 ## Reporting and fixing bugs
 
 Found a bug? You can open a PR directly — no need to file an issue first. Please describe the bug and how to reproduce it, and keep the PR scoped to that one fix.

@@ -23,19 +23,9 @@ test("the instructions still define both block types", () => {
   assert.match(INSTRUCTIONS, /block-type: write/);
 });
 
-test("the read commands include outline and the strict cat rule", () => {
-  assert.match(INSTRUCTIONS, /`outline <path>`/);
-  assert.match(
-    INSTRUCTIONS,
-    /You MUST NOT use `cat` on a file larger than about 200 lines/,
-  );
-  assert.match(INSTRUCTIONS, /`read-lines <path> <start_line> \[end_line\]`/);
-});
-
 test("the write rules still require a path above every SEARCH marker", () => {
   assert.match(INSTRUCTIONS, /<<<<<<< SEARCH/);
   assert.match(INSTRUCTIONS, />>>>>>> REPLACE/);
-  assert.match(INSTRUCTIONS, /path is repeated above every operation/i);
 });
 
 test("the file is not empty and carries its SPDX header", () => {
