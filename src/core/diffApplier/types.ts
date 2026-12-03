@@ -55,10 +55,12 @@ export interface ApplyOptions {
   bufferOverrides?: Map<string, string>;
 
   /**
-   * Called right before anything is written. The host uses it to abort if a
-   * document changed while the diff was being resolved (TOCTOU).
+   * Called right before anything is written, with the absolute paths this
+   * operation will touch. The host uses it to abort if a document changed or
+   * a dirty buffer was closed (and its edits discarded) while the diff was
+   * being resolved or previewed (TOCTOU).
    */
-  assertBuffersCurrent?: () => void;
+  assertBuffersCurrent?: (paths: readonly string[]) => void | Promise<void>;
 
   /**
    * Resolve true to apply a block whose REPLACE contains a `=======` line,
@@ -86,6 +88,40 @@ export interface ApplyOptions {
    * instead, so a single operation asks one question, not two.
    */
   confirmDestructive?: (operations: DestructiveOperation[]) => Promise<boolean>;
+
+  /**
+   * Decide whether to show the prepared changes as a diff. Called after every
+   * plan is built and validated, before the destructive confirmation. The
+   * host applies its own policy (for example by risk), so core stays free of
+   * settings and UI.
+   */
+  shouldPreview?: (request: PreviewRequest) => boolean;
+
+  /**
+   * Show the prepared changes and resolve with what the user approved.
+   *
+   * - `"apply"`: every changed file was shown and approved.
+   * - `"cancel"`: nothing may be written.
+   * - `"incomplete"`: the user approved, but not every file could be shown
+   *   (for example, only the first diff in a fallback).
+   *
+   * A delete or move is still confirmed through `confirmDestructive` when the
+   * preview returned `"apply"`: one gate is not traded for another.
+   */
+  preview?: (request: PreviewRequest) => Promise<PreviewOutcome>;
+}
+
+/** What a host's preview actually showed and what the user decided. */
+export type PreviewOutcome = "apply" | "cancel" | "incomplete";
+
+/** Everything a host needs to show a before/after diff before writing. */
+export interface PreviewRequest {
+  /** Files whose content actually changes; no-op blocks are excluded. */
+  changes: FilePlan[];
+  /** SEARCH blocks that only matched through the lenient fallback. */
+  fuzzy: number;
+  /** Deletes and moves in the block. */
+  destructive: DestructiveOperation[];
 }
 
 /** Options for `applySnapshot` (undo/redo). */
@@ -93,8 +129,8 @@ export interface SnapshotOptions {
   /** In-editor buffers that win over the on-disk copy, keyed by absolute path. */
   bufferOverrides?: Map<string, string>;
 
-  /** Abort if a document changed while undo/redo was being prepared. */
-  assertBuffersCurrent?: () => void;
+  /** Abort if a touched document changed or a dirty buffer was closed. */
+  assertBuffersCurrent?: (paths: readonly string[]) => void | Promise<void>;
 
   /** Resolve true to overwrite files that changed since the checkpoint. */
   confirmConflict?: (paths: string[]) => Promise<boolean>;

@@ -18,7 +18,7 @@ import type { FilePlan } from "./types";
 export async function commitPlans(
   rootDir: string,
   plans: Iterable<FilePlan>,
-  assertBuffersCurrent?: () => void,
+  assertBuffersCurrent?: (paths: readonly string[]) => void | Promise<void>,
   bufferOverrides?: Map<string, string>,
   enforceEditLimit: boolean = true,
 ): Promise<{ modified: number; created: number; deleted: number }> {
@@ -173,9 +173,10 @@ export async function commitPlans(
 
   // Buffers last: the reread above is another await, and a clean document that
   // was edited meanwhile has no override to compare against. VS Code captures
-  // document versions when the edit is applied, and nothing awaits between this
-  // check and `applyEdit`.
-  assertBuffersCurrent?.();
+  // document versions when the edit is applied, and the hook's version scan is
+  // its last step, so nothing that can change a version happens between it and
+  // `applyEdit`.
+  await assertBuffersCurrent?.(items.map((plan) => plan.absPath));
 
   const applied = await vscode.workspace.applyEdit(edit);
 

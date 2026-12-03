@@ -15,6 +15,8 @@ import type {
   DiffBlock,
   FilePlan,
   FileSnapshot,
+  PreviewOutcome,
+  PreviewRequest,
   ResolvedPath,
   SnapshotOptions,
 } from "./types";
@@ -35,10 +37,12 @@ export type {
   Checkpoint,
   DestructiveOperation,
   FileSnapshot,
+  PreviewOutcome,
+  PreviewRequest,
   SnapshotOptions,
 } from "./types";
 
-export { findBufferOverride } from "./files";
+export { findBufferOverride, isSameFile } from "./files";
 export { fingerprintDiff, parseDiffBlocks } from "./parser";
 
 // ============================================================================
@@ -107,6 +111,17 @@ function describeDestructive(operations: DestructiveOperation[]): string {
   return operations.map(formatDestructiveOperation).join(", ");
 }
 
+/** A plan that would actually change the file; no-op blocks are ignored. */
+function planChanges(plan: FilePlan): boolean {
+  if (plan.deleted) {
+    return plan.existed;
+  }
+  if (!plan.existed) {
+    return true;
+  }
+  return plan.content !== plan.original;
+}
+
 /**
  * Applies Search/Replace diff blocks copied from an LLM chat.
  *
@@ -172,6 +187,31 @@ export async function applyDiffs(
     destinations,
     protectedBlocks,
   );
+
+  // A host may want to review the prepared result before anything is written.
+  // The preview is additive: it never replaces the destructive dialog, which
+  // still asks for every delete or move. Trading one gate for another needs
+  // the maintainer's agreement (issue #48), so both run.
+  const changes = Array.from(plans.values()).filter(planChanges);
+  const previewRequest: PreviewRequest = {
+    changes,
+    fuzzy,
+    destructive: destructive.map((entry) => entry.operation),
+  };
+  const wantsPreview =
+    options.preview !== undefined &&
+    (options.shouldPreview?.(previewRequest) ?? false);
+
+  let previewOutcome: PreviewOutcome | undefined;
+  if (wantsPreview) {
+    previewOutcome = await options.preview!(previewRequest);
+    // Anything the host did not explicitly report as applied or partially
+    // shown is treated as a cancel: the gate must fail closed.
+    if (previewOutcome !== "apply" && previewOutcome !== "incomplete") {
+      throw new Error("Cancelled: nothing was applied.");
+    }
+  }
+
   if (destructive.length > 0) {
     const summary = describeDestructive(
       destructive.map((entry) => entry.operation),
@@ -187,6 +227,9 @@ export async function applyDiffs(
     if (!confirmed) {
       throw new Error(`Cancelled: ${summary}. Nothing was applied.`);
     }
+  }
+
+  if (destructive.length > 0) {
     // The dialog is time for something else to change the files, and the plans
     // were built before it. Refuse if a source changed or a move destination
     // appeared under us.
@@ -218,7 +261,7 @@ export async function applyDiffs(
   const snapshot = createCheckpoint(plans.values());
 
   // 7. Commit the plans.
-  options.assertBuffersCurrent?.();
+  await options.assertBuffersCurrent?.(Array.from(plans.keys()));
 
   const { modified, created, deleted } = await commitPlans(
     rootDir,
@@ -327,7 +370,7 @@ export async function applySnapshot(
   }
 
   // 3. Commit the restored state.
-  options.assertBuffersCurrent?.();
+  await options.assertBuffersCurrent?.(plans.map((plan) => plan.absPath));
 
   const { modified, created, deleted } = await commitPlans(
     rootDir,

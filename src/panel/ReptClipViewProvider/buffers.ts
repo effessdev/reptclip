@@ -4,30 +4,59 @@
 
 import * as vscode from "vscode";
 import * as fs from "fs/promises";
+import { isSameFile } from "../../core/diffApplier";
 
 /**
  * Snapshot of every file-backed document. Dirty buffers replace the stale
  * disk copy; versions for *all* documents let the host abort if any target
  * becomes dirty or changes while the diff is resolved.
  */
-export function captureBuffers(): {
+export function captureBuffers(
+  sameFile: (first: string, second: string) => Promise<boolean> = isSameFile,
+): {
   buffers: Map<string, string>;
-  assertCurrent: () => void;
+  assertCurrent: (paths: readonly string[]) => Promise<void>;
 } {
   const documents = vscode.workspace.textDocuments.filter(
     (document) => document.uri.scheme === "file",
   );
   const buffers = new Map<string, string>();
   const versions = new Map<string, number>();
+  const dirtyDocuments = new Map<string, vscode.TextDocument>();
   for (const document of documents) {
     versions.set(document.uri.toString(), document.version);
     if (document.isDirty) {
       buffers.set(document.uri.fsPath, document.getText());
+      dirtyDocuments.set(document.uri.fsPath, document);
     }
   }
   return {
     buffers,
-    assertCurrent: () => {
+    assertCurrent: async (paths) => {
+      // Closing a dirty document discards its edits, so the snapshot stops
+      // being what the user sees; its override would also hide the disk copy
+      // from the "changed while prepared" guard. Refuse if it is a target.
+      // The plan may spell the same file with other casing or through a link,
+      // so identity comes from the filesystem, not from a lowercase string: a
+      // different file that differs only by case must not abort the apply.
+      // This lookup awaits, so it runs before the version scan below: that
+      // scan must be the last thing before the caller's applyEdit.
+      for (const path of paths) {
+        let target = dirtyDocuments.get(path);
+        if (target === undefined) {
+          for (const [documentPath, document] of dirtyDocuments) {
+            if (await sameFile(documentPath, path)) {
+              target = document;
+              break;
+            }
+          }
+        }
+        if (target?.isClosed === true) {
+          throw new Error(
+            "A file with unsaved changes was closed while the diff was being prepared, so nothing was applied. Copy the block again, then run Execute again.",
+          );
+        }
+      }
       for (const document of documents) {
         if (versions.get(document.uri.toString()) !== document.version) {
           throw new Error(

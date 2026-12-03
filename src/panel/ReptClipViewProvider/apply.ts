@@ -10,6 +10,8 @@ import {
   fingerprintDiff,
   formatDestructiveOperation,
 } from "../../core/diffApplier";
+import { decidePreview, type PreviewMode } from "../../core/diffApplier/previewPolicy";
+import { showPreview } from "./preview";
 import {
   loadLastAppliedFingerprint,
   saveLastAppliedFingerprint,
@@ -108,6 +110,17 @@ export async function runWriteBlock(
           );
           return choice === "Apply changes";
         },
+        shouldPreview: (request) => {
+          const mode = vscode.workspace
+            .getConfiguration("reptclip", vscode.Uri.file(rootDir))
+            .get<PreviewMode>("previewBeforeApply", "auto");
+          return decidePreview(mode, {
+            changedFiles: request.changes.length,
+            fuzzy: request.fuzzy,
+            destructive: request.destructive.length,
+          });
+        },
+        preview: (request) => showPreview(rootDir, request),
       });
       applied = result;
       await saveLastAppliedFingerprint(context, rootDir, fingerprint);

@@ -147,7 +147,23 @@
           "type": "boolean",
           "default": true,
           "scope": "resource",
-          "markdownDescription": "Ask for confirmation before write diffs delete or move/rename files. Set to `false` to apply ordinary destructive file operations without a confirmation warning. Moves into or out of `.gitignore` and `.reptclipignore` remain protected by their own confirmation."
+          "markdownDescription": "Ask for confirmation before write diffs delete or move/rename files. Set to `false` to apply ordinary destructive file operations without a confirmation warning. This setting controls only that dialog: the preview below is a separate gate and still runs. Moves into or out of `.gitignore` and `.reptclipignore` remain protected by their own confirmation."
+        },
+        "reptclip.previewBeforeApply": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "enumDescriptions": [
+            "Show the diff when the result is not predictable: a fuzzy match, a delete or move, or more than three files. Small exact edits apply immediately.",
+            "Always show the diff before anything is written.",
+            "Apply immediately and rely on Undo."
+          ],
+          "default": "auto",
+          "scope": "resource",
+          "markdownDescription": "Whether to show a write block's changes as a before/after diff before applying them. **auto** shows it when the result is not predictable (a fuzzy match, a delete or move, or more than three files) and applies small exact edits immediately. Approving the diff does not replace the destructive-operation confirmation: a delete or move is still confirmed."
         }
       }
     }

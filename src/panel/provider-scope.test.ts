@@ -25,7 +25,10 @@ const posts: any[] = [];
 let handler: ((message: any) => Promise<void>) | undefined;
 const store = new Map<string, unknown>();
 const modalAnswers: (string | undefined)[] = [];
+const infoAnswers: (string | undefined)[] = [];
 const configOverrides = new Map<string, unknown>();
+let previewTabs: any[] = [];
+let failChanges = false;
 
 /** What `vscode.executeDocumentSymbolProvider` answers for the next call. */
 let outlineSymbols: unknown[] | undefined;
@@ -33,10 +36,17 @@ let confirmDestructiveOperations = true;
 
 const originalLoad = (Module as any)._load;
 const fakeVscode: any = {
+  version: "1.99.0",
   Uri: {
     file: (fsPath: string) => ({ fsPath, path: fsPath }),
     joinPath: (base: any, ...parts: string[]) => ({
       fsPath: path.join(base.fsPath, ...parts),
+    }),
+    from: (components: any) => ({
+      ...components,
+      fsPath: components.path,
+      toString: () =>
+        `${components.scheme}://${components.authority}${components.path}`,
     }),
   },
   RelativePattern: class {
@@ -93,6 +103,9 @@ const fakeVscode: any = {
       dispose: () => undefined,
     }),
     onDidChangeConfiguration: () => ({ dispose: () => undefined }),
+    onDidCloseTextDocument: () => ({ dispose: () => undefined }),
+    onDidOpenTextDocument: () => ({ dispose: () => undefined }),
+    registerTextDocumentContentProvider: () => ({ dispose: () => undefined }),
     async applyEdit(edit: { operations: any[] }) {
       events.push("edit");
       for (const operation of edit.operations) {
@@ -130,22 +143,75 @@ const fakeVscode: any = {
     },
   },
   commands: {
-    async executeCommand(command: string) {
-      if (command !== "vscode.executeDocumentSymbolProvider") {
+    async executeCommand(command: string, ...args: unknown[]) {
+      if (command === "vscode.executeDocumentSymbolProvider") {
+        return outlineSymbols;
+      }
+      if (command === "vscode.changes" || command === "vscode.diff") {
+        if (failChanges && command === "vscode.changes") {
+          throw new Error("command not found: vscode.changes");
+        }
+        events.push(command);
+        if (command === "vscode.diff") {
+          previewTabs.push({
+            label: args[2] as string,
+            input: { original: args[0], modified: args[1] },
+          });
+        } else {
+          const entries = args[1] as Array<[unknown, any, any]>;
+          previewTabs.push({
+            label: `${args[0]} (${entries.length} files)`,
+            // 1.99 reports the before/after URIs on the tab itself.
+            input: {
+              textDiffs: entries.map(([, before, after]) => ({
+                original: before,
+                modified: after,
+              })),
+            },
+          });
+        }
         return undefined;
       }
-      return outlineSymbols;
+      return undefined;
     },
+    registerCommand: () => ({ dispose: () => undefined }),
   },
+  StatusBarAlignment: { Left: 1, Right: 2 },
   window: {
     activeTextEditor: undefined,
+    get tabGroups() {
+      return {
+        get all() {
+          return [{ tabs: previewTabs }];
+        },
+        onDidChangeTabs: () => ({ dispose: () => undefined }),
+        close(tabsToClose: any[]) {
+          const closing = new Set(tabsToClose);
+          previewTabs = previewTabs.filter((tab) => !closing.has(tab));
+          return Promise.resolve(true);
+        },
+      };
+    },
     async showTextDocument() {
       return undefined;
     },
+    createStatusBarItem: () => ({
+      text: "",
+      tooltip: "",
+      command: "",
+      show: () => undefined,
+      hide: () => undefined,
+      dispose: () => undefined,
+    }),
     async showWarningMessage(message: string) {
       posts.push({ type: "warning", message });
       // Every modal is dismissed unless a test queued an answer.
       return modalAnswers.shift();
+    },
+    async showInformationMessage(message: string) {
+      posts.push({ type: "preview", message });
+      // The preview notification is dismissed unless a test queued an answer.
+      return infoAnswers.shift();
     },
   },
   env: {
@@ -196,6 +262,7 @@ const { ReptclipViewProvider } =
   require("./ReptClipViewProvider") as typeof import("./ReptClipViewProvider");
 const lastExecution = require("./ReptClipViewProvider/lastExecution") as typeof import("./ReptClipViewProvider/lastExecution");
 const { projectKey } = require("./projectKey") as typeof import("./projectKey");
+const { captureBuffers } = require("./ReptClipViewProvider/buffers") as typeof import("./ReptClipViewProvider/buffers");
 
 const context = {
   globalState: {
@@ -240,7 +307,12 @@ function mount(rootDir: string): void {
   events.length = 0;
   posts.length = 0;
   modalAnswers.length = 0;
+  infoAnswers.length = 0;
   configOverrides.clear();
+  // These tests pin the confirmation paths; preview has its own tests below.
+  configOverrides.set("previewBeforeApply", "never");
+  previewTabs = [];
+  failChanges = false;
   handler = undefined;
   outlineSymbols = undefined;
   confirmDestructiveOperations = true;
@@ -396,6 +468,144 @@ test("an apply through a linked workspace still matches the dirty buffer", async
   assert.equal(result?.isError, false, JSON.stringify(result));
   assert.equal(await fs.readFile(path.join(real, "a.txt"), "utf8"), "TWO\n");
   fakeVscode.workspace.textDocuments = [];
+});
+
+test("closing a dirty buffer during the preview refuses the write", async () => {
+  const root = await makeRoot("reptclip-preview-closed-buffer-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "disk\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "always");
+  const document = {
+    uri: {
+      scheme: "file",
+      fsPath: file,
+      toString: () => `file://${file.replace(/\\/g, "/")}`,
+    },
+    isDirty: true,
+    isClosed: false,
+    version: 1,
+    getText: () => "buffer\n",
+  };
+  fakeVscode.workspace.textDocuments = [document];
+
+  const originalInfo = fakeVscode.window.showInformationMessage;
+  fakeVscode.window.showInformationMessage = async () => {
+    // The user discards the dirty editor while the diff is open.
+    document.isClosed = true;
+    fakeVscode.workspace.textDocuments = [];
+    return "Apply";
+  };
+  try {
+    clipboardQueue.push(writeBlock("a.txt", "buffer", "changed"));
+    await execute();
+  } finally {
+    fakeVscode.window.showInformationMessage = originalInfo;
+    fakeVscode.workspace.textDocuments = [];
+  }
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.match(result.status, /closed while the diff was being prepared/);
+  assert.equal(await fs.readFile(file, "utf8"), "disk\n");
+});
+
+test("a closed dirty file is matched by identity, not by spelling", async () => {
+  const document = {
+    uri: {
+      scheme: "file",
+      fsPath: "C:/workspace/a.txt",
+      toString: () => "file:///C:/workspace/a.txt",
+    },
+    isDirty: true,
+    isClosed: true,
+    version: 1,
+    getText: () => "buffer\n",
+  };
+  fakeVscode.workspace.textDocuments = [document];
+  try {
+    // Identity says these are different files, whatever the spelling.
+    const captured = captureBuffers(async (first, second) => first === second);
+    await assert.doesNotReject(() =>
+      captured.assertCurrent(["C:/WORKSPACE/A.TXT"]),
+    );
+    await assert.rejects(
+      () => captured.assertCurrent(["C:/workspace/a.txt"]),
+      /closed while the diff was being prepared/,
+    );
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+});
+
+test("an identity match aborts even when the spelling differs", async () => {
+  const document = {
+    uri: {
+      scheme: "file",
+      fsPath: "C:/workspace/a.txt",
+      toString: () => "file:///C:/workspace/a.txt",
+    },
+    isDirty: true,
+    isClosed: true,
+    version: 1,
+    getText: () => "buffer\n",
+  };
+  fakeVscode.workspace.textDocuments = [document];
+  try {
+    // The filesystem says these are the same file; the plan's spelling is not
+    // the document's, so only the identity fallback can catch the closed one.
+    const captured = captureBuffers(async () => true);
+    await assert.rejects(
+      () => captured.assertCurrent(["C:/WORKSPACE/A.TXT"]),
+      /closed while the diff was being prepared/,
+    );
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+});
+
+test("a case-only neighbour is a different file on a case-sensitive disk", async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-buffer-case-"));
+  t.after(async () => {
+    await fs.rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  });
+  const lower = path.join(dir, "a.txt");
+  const upper = path.join(dir, "A.txt");
+  await fs.writeFile(lower, "lower\n", "utf8");
+  await fs.writeFile(upper, "upper\n", "utf8");
+  const [a, b] = await Promise.all([
+    fs.stat(lower, { bigint: true }),
+    fs.stat(upper, { bigint: true }),
+  ]);
+  if (a.ino === 0n || (a.dev === b.dev && a.ino === b.ino)) {
+    t.skip("case-insensitive filesystem: the two names are one file");
+    return;
+  }
+
+  const document = {
+    uri: {
+      scheme: "file",
+      fsPath: lower,
+      toString: () => `file://${lower.replace(/\\/g, "/")}`,
+    },
+    isDirty: true,
+    isClosed: true,
+    version: 1,
+    getText: () => "lower\n",
+  };
+  fakeVscode.workspace.textDocuments = [document];
+  try {
+    const captured = captureBuffers();
+    // The target is the other file: spelling alone must not connect them.
+    await assert.doesNotReject(() => captured.assertCurrent([upper]));
+    await assert.rejects(
+      () => captured.assertCurrent([lower]),
+      /closed while the diff was being prepared/,
+    );
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
 });
 
 test("both clicks read the clipboard before the first edit", async () => {
@@ -1430,4 +1640,144 @@ test("a block that names one file twice reports one attached file", async () => 
   assert.equal(result?.isError, false, JSON.stringify(result));
   assert.match(result.status, /^Context copied to clipboard\. 1 file\(s\) attached/);
   assert.doesNotMatch(result.status, /2 file\(s\) attached/);
+});
+
+test("an auto preview opens a diff and Cancel writes nothing", async () => {
+  const root = await makeRoot("reptclip-preview-panel-no-");
+  const file = path.join(root, "a.js");
+  await fs.writeFile(file, "if (value) {\n    run(value);\n}\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "auto");
+  infoAnswers.push("Cancel");
+  clipboardQueue.push(
+    writeBlock(
+      "a.js",
+      "if (value) {\nrun(value);\n}",
+      "if (value) {\n    stop(value);\n}",
+    ),
+  );
+
+  await execute();
+
+  assert.ok(events.includes("vscode.changes"), events.join(","));
+  const preview = posts.find((post) => post.type === "preview");
+  assert.match(preview?.message ?? "", /apply 1 changed file\?/);
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.match(result.status, /Cancelled: nothing was applied\./);
+  assert.equal(await fs.readFile(file, "utf8"), "if (value) {\n    run(value);\n}\n");
+});
+
+test("an auto preview applies after Apply", async () => {
+  const root = await makeRoot("reptclip-preview-panel-yes-");
+  const file = path.join(root, "a.js");
+  await fs.writeFile(file, "if (value) {\n    run(value);\n}\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "auto");
+  infoAnswers.push("Apply");
+  clipboardQueue.push(
+    writeBlock(
+      "a.js",
+      "if (value) {\nrun(value);\n}",
+      "if (value) {\n    stop(value);\n}",
+    ),
+  );
+
+  await execute();
+
+  assert.ok(events.includes("vscode.changes"), events.join(","));
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, false, JSON.stringify(result));
+  assert.match(clipboardWrites[0], /^Applied: 1 modified/);
+  assert.equal(
+    await fs.readFile(file, "utf8"),
+    "if (value) {\n    stop(value);\n}\n",
+  );
+});
+
+test("the preview keeps the destructive warning", async () => {
+  const root = await makeRoot("reptclip-preview-panel-del-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "keep\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "auto");
+  infoAnswers.push("Apply");
+  modalAnswers.push("Apply changes");
+  clipboardQueue.push("block-type: write\na.txt\ndelete\n");
+
+  await execute();
+
+  assert.ok(events.includes("vscode.changes"), events.join(","));
+  const warning = posts.find((post) => post.type === "warning");
+  assert.match(
+    warning?.message ?? "",
+    /deletes or moves 1 file\(s\)[\s\S]*delete a\.txt/,
+  );
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, false, JSON.stringify(result));
+  assert.equal(
+    await fs.access(file).then(
+      () => true,
+      () => false,
+    ),
+    false,
+  );
+});
+
+test("a destructive preview that is not confirmed deletes nothing", async () => {
+  const root = await makeRoot("reptclip-preview-panel-del-decline-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "keep\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "auto");
+  infoAnswers.push("Apply");
+  clipboardQueue.push("block-type: write\na.txt\ndelete\n");
+
+  await execute();
+
+  assert.ok(events.includes("vscode.changes"), events.join(","));
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.match(
+    result.status,
+    /Cancelled: delete a\.txt\. Nothing was applied\./,
+  );
+  assert.equal(await fs.readFile(file, "utf8"), "keep\n");
+});
+
+test("a multi-file fallback names the unseen files before applying", async () => {
+  const root = await makeRoot("reptclip-preview-fallback-");
+  const names = ["a.txt", "b.txt", "c.txt", "d.txt"];
+  for (const name of names) {
+    await fs.writeFile(path.join(root, name), "one\n", "utf8");
+  }
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "auto");
+  failChanges = true;
+  infoAnswers.push("Apply");
+  modalAnswers.push("Apply all");
+  clipboardQueue.push(
+    `block-type: write\n${names
+      .map((name) => block(name, "one", "two"))
+      .join("\n\n")}`,
+  );
+
+  await execute();
+
+  const warning = posts.find((post) => post.type === "warning");
+  assert.match(
+    warning?.message ?? "",
+    /b\.txt[\s\S]*c\.txt[\s\S]*d\.txt/,
+  );
+  assert.doesNotMatch(warning?.message ?? "", /a\.txt/);
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, false, JSON.stringify(result));
+  for (const name of names) {
+    assert.equal(await fs.readFile(path.join(root, name), "utf8"), "two\n");
+  }
 });

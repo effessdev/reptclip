@@ -16,6 +16,7 @@ import { FileIndex } from "./fileIndex";
 import { handleRun } from "./generate";
 import { CheckpointHistory, type Post } from "./history";
 import { handleRedo, handleUndo } from "./undoRedo";
+import { chooseRootDir } from "../rootDir";
 
 export class ReptclipViewProvider implements vscode.WebviewViewProvider {
   public static readonly viewType = "reptclip.panelView";
@@ -25,6 +26,9 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
 
   /** Cached file lists and the watcher that keeps them fresh. */
   private readonly fileIndex = new FileIndex();
+
+  /** The last real file's folder; keeps preview documents from re-scoping. */
+  private lastRootDir: string | undefined;
 
   constructor(
     private readonly extensionUri: vscode.Uri,
@@ -158,8 +162,10 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
   }
 
   /**
-   * Resolves the "current project" as the workspace folder containing the
-   * active editor, falling back to the first open workspace folder.
+   * Resolves the "current project" when the view is resolved: the last real
+   * file's folder is remembered; preview, untitled and webview editors never
+   * replace that memory. With nothing remembered, the first open folder is
+   * both the fallback and the remembered target (the pre-existing behaviour).
    */
   private getRootDir(): string | undefined {
     // The workspace path as the user opened it: it addresses the files and it
@@ -168,13 +174,26 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
     // to a different spelling (and lose the saved state for every folder with
     // an uppercase letter). Identity — a junction, a symlinked parent, another
     // casing — is resolved inside the lock, where that is all it is used for.
+    //
+    // A ReptClip preview document is not a project. When it is the active
+    // editor, keep the last real folder instead of falling back to the first
+    // one, or Execute/Undo would silently retarget another project in a
+    // multi-root window.
     const activeUri = vscode.window.activeTextEditor?.document.uri;
-    if (activeUri) {
-      const folder = vscode.workspace.getWorkspaceFolder(activeUri);
-      if (folder) {
-        return folder.uri.fsPath;
-      }
-    }
-    return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    const activeFolder =
+      activeUri === undefined
+        ? undefined
+        : vscode.workspace.getWorkspaceFolder(activeUri)?.uri.fsPath;
+    const folders = (vscode.workspace.workspaceFolders ?? []).map(
+      (folder) => folder.uri.fsPath,
+    );
+    const choice = chooseRootDir(
+      activeUri?.scheme,
+      activeFolder,
+      folders,
+      this.lastRootDir,
+    );
+    this.lastRootDir = choice.lastRoot;
+    return choice.root;
   }
 }
