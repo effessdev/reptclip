@@ -694,4 +694,10 @@
       els.redoBtn.disabled = !hasWorkspace || !message.canRedo;
     }
   });
+
+  // Tell the extension host our message listener is now attached. Posting
+  // this earlier (e.g. right after acquireVsCodeApi) would defeat the
+  // handshake: the host waits for this exact message before sending "init",
+  // so it must only go out once we can actually receive the reply.
+  vscode.postMessage({ type: "ready" });
 })();

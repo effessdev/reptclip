@@ -90,4 +90,5 @@ export type WebviewToHostMessage =
   | { type: "undo" }
   | { type: "redo" }
   | { type: "suggest"; requestId: number; prefix: string }
-  | { type: "highlight"; requestId: number; attach: string; exclude: string };
+  | { type: "highlight"; requestId: number; attach: string; exclude: string }
+  | { type: "ready" };

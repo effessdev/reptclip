@@ -45,19 +45,30 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
     const post: Post = (message) => webviewView.webview.postMessage(message);
 
     const rootDir = this.getRootDir();
-    const state = rootDir
-      ? loadProjectState(this.context, rootDir)
-      : getConfiguredDefaultUiState();
-    post({
-      type: "init",
-      state,
-      hasWorkspace: !!rootDir,
-      canUndo: !!rootDir && this.history.canUndo(rootDir),
-      canRedo: !!rootDir && this.history.canRedo(rootDir),
-      showExcludeField: vscode.workspace
-        .getConfiguration("reptclip")
-        .get<boolean>("showExcludeField", false),
-    });
+
+    const sendInit = (): void => {
+      const state = rootDir
+        ? loadProjectState(this.context, rootDir)
+        : getConfiguredDefaultUiState();
+      post({
+        type: "init",
+        state,
+        hasWorkspace: !!rootDir,
+        canUndo: !!rootDir && this.history.canUndo(rootDir),
+        canRedo: !!rootDir && this.history.canRedo(rootDir),
+        showExcludeField: vscode.workspace
+          .getConfiguration("reptclip")
+          .get<boolean>("showExcludeField", false),
+      });
+    };
+
+    // The webview posts "ready" once its script has attached its own message
+    // listener (see webview-ui/main.js). Posting "init" any earlier is a
+    // silent no-op if the webview isn't listening yet — VS Code does not
+    // queue messages sent before that, so the panel would render its
+    // unchecked, all-fields-visible HTML defaults with no error on either
+    // side. Waiting for this handshake instead of posting "init" immediately
+    // here closes that race.
 
     if (rootDir) {
       this.fileIndex.watch(rootDir, webviewView, post);
@@ -93,6 +104,11 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
     webviewView.webview.onDidReceiveMessage(
       async (message: WebviewToHostMessage) => {
         switch (message.type) {
+          case "ready": {
+            sendInit();
+            return;
+          }
+
           case "stateChanged": {
             if (rootDir) {
               await saveProjectState(this.context, rootDir, message.state);
