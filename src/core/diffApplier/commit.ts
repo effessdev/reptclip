@@ -12,8 +12,10 @@ import type { FilePlan } from "./types";
 /**
  * Turns file plans into disk changes through a single workspace edit.
  *
- * Creates, modifies, or deletes each file, saves dirty buffers, and reveals
- * affected files in the editor. Shared by applyDiffs and applySnapshot.
+ * Creates, modifies, or deletes each file and saves dirty buffers. The preview
+ * shows the result, so nothing is opened or revealed here; undo/redo share this
+ * path and therefore do not steal focus either. Shared by applyDiffs and
+ * applySnapshot.
  */
 export async function commitPlans(
   rootDir: string,
@@ -210,19 +212,6 @@ export async function commitPlans(
   for (const uri of touched) {
     const doc = await vscode.workspace.openTextDocument(uri);
     await doc.save();
-  }
-
-  // Open affected files as pinned tabs without repeatedly stealing focus.
-  for (const uri of touched) {
-    await vscode.window.showTextDocument(uri, {
-      preview: false,
-      preserveFocus: true,
-    });
-  }
-
-  // Reveal the first affected file so focus lands somewhere predictable.
-  if (touched.length > 0) {
-    await vscode.window.showTextDocument(touched[0], { preview: false });
   }
 
   return { modified, created, deleted };

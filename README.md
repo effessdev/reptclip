@@ -234,7 +234,7 @@ Execute acts on the entire block that was on the clipboard at that moment, inclu
 
 If any SEARCH block fails to validate (no match, not unique, edits a deleted file, etc.), the entire Edit Block isn't applied, and you get an error message stating the reason.
 
-Deleting or moving ordinary files asks for confirmation first, and the dialog lists the affected paths (up to eight, then a count). Set **ReptClip: Confirm Destructive Operations** (`reptclip.confirmDestructiveOperations`) to `false` to silence this ordinary delete/move/rename confirmation; that setting controls only the dialog, so the preview described below still runs under `auto`. If one of those files changes while confirmation is open, the whole diff is cancelled instead of applying a stale plan. The preview does not replace this dialog: when a delete or move is previewed, the dialog still asks after you approve the diff. A move into or out of an ignore file is always confirmed by the ignore-file dialog instead, and its contents are read after that dialog.
+Deleting or moving ordinary files asks for confirmation first, and the dialog lists the affected paths (up to eight, then a count). Set **ReptClip: Confirm Destructive Operations** (`reptclip.confirmDestructiveOperations`) to `false` to silence this ordinary delete/move/rename confirmation; that setting controls only the dialog, so the preview described below still runs. If one of those files changes while confirmation is open, the whole diff is cancelled instead of applying a stale plan. The preview does not replace this dialog: when a delete or move is previewed, the dialog still asks after you approve the diff. A move into or out of an ignore file is always confirmed by the ignore-file dialog instead, and its contents are read after that dialog.
 
 ### SEARCH blocks support fuzzy matching
 
@@ -244,13 +244,13 @@ A unique match is still required at every level. The number of fuzzy SEARCH bloc
 
 ### A risky Edit Block is shown as a diff before it is applied
 
-When the result is not predictable, ReptClip opens the prepared changes in VS Code's diff editor instead of writing them: a fuzzy match (the text matched, but not byte-for-byte), a delete or move, or a change to more than three files. The proposal is a virtual document, so nothing on disk changes until you press **Apply**; **Cancel** discards it. The same choice is always available from the **ReptClip: review …** status-bar entry, so a hidden notification cannot leave you without a way to decide. Closing the diff tab cancels, and an unanswered preview expires after five minutes.
+Every write block opens the prepared changes in VS Code's diff editor instead of writing them. The proposal is a virtual document, so nothing on disk changes until you press **Apply**; **Cancel** discards it. While the preview is open the **Execute Block** button becomes **Apply** and the status line asks you to apply, so the decision does not depend on how long a notification stays visible. Closing the diff tab cancels, and an unanswered preview expires after five minutes.
 
 If the editor cannot open the multi-file diff, only the first file is shown. If more than one file changes, a confirmation lists the files that were not shown and requires **Apply all** before anything is written. The delete/move confirmation always runs, whether every file was shown or only the first, so a file operation is never approved by the diff alone.
 
 If the diff cannot be opened at all, nothing is applied and the status says so; set `reptclip.previewBeforeApply` to `never` to apply without a preview.
 
-Set **ReptClip: Preview Before Apply** (`reptclip.previewBeforeApply`) to `always` to review every write block, or `never` to apply immediately and rely on Undo. Under the default `auto`, a small exact edit still applies without the extra step.
+Set **ReptClip: Preview Before Apply** (`reptclip.previewBeforeApply`) to `always` (the default) to review every write block, to `auto` to see the diff only for a fuzzy match, a delete or move, or a change to more than three files, or to `never` to apply immediately and rely on Undo.
 
 ### Dirty editor buffers win over the disk copy
 
@@ -392,7 +392,7 @@ The `default…` settings configure the default panel state used for any project
 | `reptclip.searchBatchSize`         | `4194304` | Target combined file size in bytes for each `grep` search batch.                                                                                                                                                            |
 | `reptclip.searchTimeout`           | `15000`   | Overall wall-clock timeout in milliseconds for one `grep` search.                                                                                                                                                           |
 | `reptclip.overrideGitignore`       | `false`   | Let `.reptclipignore` negations (`!`) re-include git-ignored files. Reads only.                                                                                                                                             |
-| `reptclip.previewBeforeApply`      | `auto`    | Show a before/after diff before writing: `auto` (fuzzy, delete/move, >3 files), `always`, or `never`.                                                                                                                       |
+| `reptclip.previewBeforeApply`      | `always`  | Show a before/after diff before writing: `always` (default), `auto` (fuzzy, delete/move, >3 files), or `never`.                                                                                                               |
 
 ## Frequently Asked Questions (FAQs)
 

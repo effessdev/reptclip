@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import Module from "node:module";
@@ -87,7 +88,14 @@ const fakeVscode: any = {
   workspace: {
     workspaceFolders: [] as any[],
     textDocuments: [] as any[],
-    getWorkspaceFolder: () => undefined,
+    getWorkspaceFolder: (uri: any) => {
+      const folders = fakeVscode.workspace.workspaceFolders ?? [];
+      return folders.find((folder: any) => {
+        const base = folder.uri.fsPath;
+        const target = uri?.fsPath ?? "";
+        return target === base || target.startsWith(base + path.sep);
+      });
+    },
     getConfiguration: () => ({
       get: (key: string, fallback: unknown) => {
         if (key === "confirmDestructiveOperations") {
@@ -193,6 +201,7 @@ const fakeVscode: any = {
       };
     },
     async showTextDocument() {
+      events.push("show");
       return undefined;
     },
     createStatusBarItem: () => ({
@@ -253,6 +262,13 @@ test.after(() => {
 
 const { ReptclipViewProvider } =
   require("./ReptClipViewProvider") as typeof import("./ReptClipViewProvider");
+const { createWriteCounter } = require("./ReptClipViewProvider") as {
+  createWriteCounter: () => {
+    enter(): void;
+    leave(): void;
+    busy(): boolean;
+  };
+};
 const lastExecution =
   require("./ReptClipViewProvider/lastExecution") as typeof import("./ReptClipViewProvider/lastExecution");
 const { projectKey } = require("./projectKey") as typeof import("./projectKey");
@@ -462,6 +478,318 @@ test("an apply through a linked workspace still matches the dirty buffer", async
   assert.equal(result?.isError, false, JSON.stringify(result));
   assert.equal(await fs.readFile(path.join(real, "a.txt"), "utf8"), "TWO\n");
   fakeVscode.workspace.textDocuments = [];
+});
+
+test("a write block is previewed by default", async () => {
+  const root = await makeRoot("reptclip-preview-default-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "default-one\n", "utf8");
+
+  mount(root);
+  // mount() pins the confirmation paths to "never"; this test wants the
+  // shipped default, so the override is removed.
+  configOverrides.delete("previewBeforeApply");
+  infoAnswers.push("Cancel");
+  clipboardQueue.push(writeBlock("a.txt", "default-one", "default-two"));
+  await execute();
+
+  assert.ok(
+    posts.some((post) => post.type === "preview"),
+    `the preview opened: ${JSON.stringify(posts)}`,
+  );
+  assert.equal(await fs.readFile(file, "utf8"), "default-one\n");
+});
+
+test("the busy state survives the first of two writes", () => {
+  const counter = createWriteCounter();
+  counter.enter();
+  counter.enter();
+  assert.equal(counter.busy(), true);
+
+  counter.leave();
+  assert.equal(counter.busy(), true, "the second write still holds the state");
+
+  counter.leave();
+  assert.equal(counter.busy(), false);
+});
+
+test("a read block never reports a write in progress", async () => {
+  const root = await makeRoot("reptclip-read-branch-");
+  await fs.writeFile(path.join(root, "a.txt"), "read-branch\n", "utf8");
+
+  const { handleExecute } =
+    require("./ReptClipViewProvider/execute") as typeof import("./ReptClipViewProvider/execute");
+  const calls: boolean[] = [];
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await handleExecute(
+    { type: "execute", state } as any,
+    root,
+    () => undefined,
+    context as any,
+    {} as any,
+    (active) => calls.push(active),
+  );
+
+  assert.deepEqual(
+    calls,
+    [],
+    "the read branch must not enter the write state",
+  );
+});
+
+test("a read block does not claim an apply", async () => {
+  const root = await makeRoot("reptclip-read-not-apply-");
+  await fs.writeFile(path.join(root, "a.txt"), "read-one\n", "utf8");
+
+  mount(root);
+  let release: (() => void) | undefined;
+  const originalRead = fakeVscode.env.clipboard.readText;
+  fakeVscode.env.clipboard.readText = () =>
+    new Promise<string>((resolve) => {
+      release = () => resolve("block-type: read\ncat a.txt\n");
+    });
+
+  try {
+    const running = execute();
+    for (let i = 0; i < 60 && release === undefined; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.ok(release, "the read started");
+
+    posts.length = 0;
+    await handler!({ type: "undo" });
+    const refusal = posts.find(
+      (post) =>
+        post.type === "executeResult" && /apply is in progress/i.test(post.status),
+    );
+    assert.equal(refusal, undefined, "a read is not an apply");
+
+    release!();
+    await running;
+  } finally {
+    fakeVscode.env.clipboard.readText = originalRead;
+  }
+});
+
+test("the shipped default previews every block", () => {
+  const pkg = JSON.parse(readFileSync(path.resolve("package.json"), "utf8"));
+  const setting = pkg.contributes.configuration.properties["reptclip.previewBeforeApply"];
+  assert.equal(setting.default, "always", "the manifest is what users get");
+});
+
+test("Apply without a pending preview resynchronises the panel", async () => {
+  const root = await makeRoot("reptclip-preview-none-");
+  mount(root);
+
+  posts.length = 0;
+  await handler!({ type: "applyPreview" });
+
+  const sync = posts.find(
+    (post) => post.type === "previewState" && post.pending === false,
+  );
+  assert.ok(sync, "the panel is told there is nothing to apply");
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.match(result?.status ?? "", /no preview to apply/i);
+});
+
+test("cancelling a preview does not overwrite the clipboard", async () => {
+  const root = await makeRoot("reptclip-preview-cancel-");
+  await fs.writeFile(path.join(root, "a.txt"), "cancel-one\n", "utf8");
+
+  mount(root);
+  configOverrides.delete("previewBeforeApply");
+  infoAnswers.push("Cancel");
+  clipboardQueue.push(writeBlock("a.txt", "cancel-one", "cancel-two"));
+  await execute();
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.match(result?.status ?? "", /^Cancelled: /);
+  assert.equal(clipboardWrites.length, 0, "a cancel is not an error to paste");
+  assert.equal(
+    await fs.readFile(path.join(root, "a.txt"), "utf8"),
+    "cancel-one\n",
+  );
+});
+
+test("a preview for the panel's folder reaches it although another folder is active", async () => {
+  const rootA = await makeRoot("reptclip-multi-a-");
+  const rootB = await makeRoot("reptclip-multi-b-");
+  await fs.writeFile(path.join(rootA, "a.txt"), "multi-one\n", "utf8");
+  await fs.writeFile(path.join(rootB, "b.txt"), "other\n", "utf8");
+
+  mount(rootA);
+  configOverrides.set("previewBeforeApply", "always");
+  fakeVscode.workspace.workspaceFolders = [
+    { uri: { fsPath: rootA } },
+    { uri: { fsPath: rootB } },
+  ];
+  // The user focuses a file from the other folder while the preview is open.
+  fakeVscode.window.activeTextEditor = {
+    document: {
+      uri: {
+        scheme: "file",
+        fsPath: path.join(rootB, "b.txt"),
+        toString: () => "file:///multi-b/b.txt",
+      },
+    },
+  };
+  const originalInfo = fakeVscode.window.showInformationMessage;
+  fakeVscode.window.showInformationMessage = (message: string) => {
+    posts.push({ type: "preview", message });
+    return new Promise<string | undefined>(() => undefined);
+  };
+
+  try {
+    clipboardQueue.push(writeBlock("a.txt", "multi-one", "multi-two"));
+    const running = execute();
+    for (let i = 0; i < 60 && !posts.some((post) => post.type === "preview"); i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    const pending = posts.find(
+      (post) => post.type === "previewState" && post.pending === true,
+    );
+    assert.ok(pending, `the panel is told Apply: ${JSON.stringify(posts)}`);
+
+    await handler!({ type: "applyPreview" });
+    await running;
+    assert.equal(await fs.readFile(path.join(rootA, "a.txt"), "utf8"), "multi-two\n");
+  } finally {
+    fakeVscode.window.showInformationMessage = originalInfo;
+    fakeVscode.window.activeTextEditor = undefined;
+  }
+});
+
+test("actions are refused while the diff tab is still opening", async () => {
+  const root = await makeRoot("reptclip-preview-opening-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "opening-one\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "always");
+
+  // Hold the diff command: the preview exists but has no registered decision.
+  const originalCommand = fakeVscode.commands.executeCommand;
+  let release: (() => void) | undefined;
+  fakeVscode.commands.executeCommand = (command: string, ...args: any[]) =>
+    command === "vscode.changes"
+      ? new Promise((resolve) => {
+          release = () => {
+            originalCommand(command, ...args).then(resolve, resolve);
+          };
+        })
+      : originalCommand(command, ...args);
+  const originalInfo = fakeVscode.window.showInformationMessage;
+  fakeVscode.window.showInformationMessage = (message: string) => {
+    posts.push({ type: "preview", message });
+    return new Promise<string | undefined>(() => undefined);
+  };
+
+  try {
+    clipboardQueue.push(writeBlock("a.txt", "opening-one", "opening-two"));
+    const running = execute();
+    // Wait until the diff command is actually held, not just until the click
+    // was queued: the clipboard read and the plan come first.
+    for (let i = 0; i < 60 && release === undefined; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert.ok(release, "the diff command was held");
+
+    posts.length = 0;
+    await handler!({ type: "undo" });
+    const refused = posts.find((post) => post.type === "executeResult");
+    assert.equal(refused?.isError, true, JSON.stringify(refused));
+    assert.match(refused?.status ?? "", /apply is in progress/i);
+
+    release!();
+    for (let i = 0; i < 60 && !posts.some((post) => post.type === "preview"); i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    await handler!({ type: "applyPreview" });
+    await running;
+    assert.equal(await fs.readFile(file, "utf8"), "opening-two\n");
+  } finally {
+    fakeVscode.commands.executeCommand = originalCommand;
+    fakeVscode.window.showInformationMessage = originalInfo;
+  }
+});
+
+test("applying does not open the affected files", async () => {
+  const root = await makeRoot("reptclip-no-reveal-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "reveal-one\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "never");
+  clipboardQueue.push(writeBlock("a.txt", "reveal-one", "reveal-two"));
+  const before = events.filter((event) => event === "show").length;
+  await execute();
+
+  assert.equal(
+    events.filter((event) => event === "show").length,
+    before,
+    "the preview replaced the reveal",
+  );
+  assert.equal(await fs.readFile(file, "utf8"), "reveal-two\n");
+});
+
+test("other panel actions are refused while a preview waits", async () => {
+  const root = await makeRoot("reptclip-preview-guard-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "guard-one\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "always");
+  const originalInfo = fakeVscode.window.showInformationMessage;
+  // Leave the notification unanswered: the preview stays pending.
+  fakeVscode.window.showInformationMessage = (message: string) => {
+    posts.push({ type: "preview", message });
+    return new Promise<string | undefined>(() => undefined);
+  };
+
+  try {
+    clipboardQueue.push(writeBlock("a.txt", "guard-one", "guard-two"));
+    const running = execute();
+    // The editor reports the tab a moment later; the preview opens after that.
+    for (let i = 0; i < 60 && !posts.some((post) => post.type === "preview"); i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert.ok(
+      posts.some((post) => post.type === "preview"),
+      `the preview opened: ${JSON.stringify(posts)}`,
+    );
+
+    posts.length = 0;
+    for (const message of [
+      { type: "undo" },
+      { type: "redo" },
+      { type: "run", state },
+      { type: "execute", state },
+    ] as any[]) {
+      await handler!(message);
+      const refused = posts
+        .filter((post) => post.type === "executeResult")
+        .at(-1);
+      assert.equal(
+        refused?.isError,
+        true,
+        `${message.type}: ${JSON.stringify(refused)}`,
+      );
+      assert.match(refused?.status ?? "", /A preview is open/);
+    }
+    assert.equal(events.includes("edit"), false, "no write ran");
+    assert.equal(
+      posts.some((post) => post.type === "runResult"),
+      false,
+      "context generation did not run",
+    );
+
+    posts.length = 0;
+    await handler!({ type: "applyPreview" });
+    await running;
+    assert.equal(await fs.readFile(file, "utf8"), "guard-two\n");
+  } finally {
+    fakeVscode.window.showInformationMessage = originalInfo;
+  }
 });
 
 test("closing a dirty buffer during the preview refuses the write", async () => {

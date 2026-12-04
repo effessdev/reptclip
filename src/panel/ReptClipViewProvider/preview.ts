@@ -78,6 +78,7 @@ function settle(rootDir: string, apply: boolean): void {
   outcomes.set(decision.session, apply);
   closePreviewTab(decision.title, decision.session);
   decision.resolve(apply);
+  notifyPending(rootDir);
 }
 
 function armTimeout(
@@ -376,6 +377,42 @@ async function openChanges(
   }
 }
 
+/** Whether this folder has a preview waiting for a decision. */
+export function hasPendingPreview(rootDir: string): boolean {
+  return pendings.has(rootDir);
+}
+
+/** Applies the pending preview here, exactly as the Apply button does. */
+export function approvePendingPreview(rootDir: string): boolean {
+  if (!pendings.has(rootDir)) {
+    return false;
+  }
+  settle(rootDir, true);
+  return true;
+}
+
+type PendingListener = (rootDir: string, pending: boolean) => void;
+const pendingListeners = new Set<PendingListener>();
+
+/** Tells the host UI when a preview opens or settles. */
+export function onPendingPreviewChange(
+  listener: PendingListener,
+): { dispose(): void } {
+  pendingListeners.add(listener);
+  return {
+    dispose: () => {
+      pendingListeners.delete(listener);
+    },
+  };
+}
+
+function notifyPending(rootDir: string): void {
+  const pending = pendings.has(rootDir);
+  for (const listener of [...pendingListeners]) {
+    listener(rootDir, pending);
+  }
+}
+
 /** Clears the preview state; called when the extension deactivates. */
 export function disposePreview(): void {
   for (const root of [...pendings.keys()]) {
@@ -516,6 +553,7 @@ export async function showPreview(
       session,
       title,
     });
+    notifyPending(rootDir);
   });
 
   // The tab may have been closed between the visibility check and the pending

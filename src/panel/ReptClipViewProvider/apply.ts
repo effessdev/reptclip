@@ -23,8 +23,9 @@ import type { CheckpointHistory } from "./history";
  * Runs a "write" Execute block: Search/Replace diffs that were the body of
  * a `block-type: write` clipboard paste. On success, copies the usual
  * applied-summary text to the clipboard and says so. On failure, copies
- * "Not applied. No files were changed. {error}" to the clipboard and
- * returns a fixed, generic status instead of the raw error.
+ * "Not applied. No files were changed. {error}" to the clipboard — except for
+ * a cancellation, which is the user's decision and must not overwrite what was
+ * copied, so it only updates the status line.
  *
  * The whole transaction — the "already applied" check, the buffer
  * snapshot, the edit, the fingerprint and the checkpoint — runs inside the
@@ -113,7 +114,7 @@ export async function runWriteBlock(
         shouldPreview: (request) => {
           const mode = vscode.workspace
             .getConfiguration("reptclip", vscode.Uri.file(rootDir))
-            .get<PreviewMode>("previewBeforeApply", "auto");
+            .get<PreviewMode>("previewBeforeApply", "always");
           return decidePreview(mode, {
             changedFiles: request.changes.length,
             fuzzy: request.fuzzy,
@@ -153,6 +154,11 @@ export async function runWriteBlock(
     };
   } catch (err) {
     const message_ = err instanceof Error ? err.message : String(err);
+    if (/^Cancelled: /.test(message_)) {
+      // A decision the user made, not a failure: keep it out of the clipboard,
+      // so a timeout cannot overwrite what the user copied.
+      return { success: false, statusText: message_ };
+    }
     if (applied) {
       // The files were written; the failure is in the bookkeeping that
       // follows, so the undo entry may be missing.

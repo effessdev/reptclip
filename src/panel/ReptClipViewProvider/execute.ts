@@ -30,6 +30,7 @@ export async function handleExecute(
   post: Post,
   context: vscode.ExtensionContext,
   history: CheckpointHistory,
+  onWriteState?: (writing: boolean) => void,
 ): Promise<void> {
   // Read the clipboard in this same tick, before queueing anything: a click
   // must act on what was on the clipboard when it was made, not on what a
@@ -112,6 +113,8 @@ export async function handleExecute(
   }
 
   let outcome: Awaited<ReturnType<typeof runWriteBlock>>;
+  // Only a write can conflict with undo/redo; a read block must not claim one.
+  onWriteState?.(true);
   try {
     outcome = await runWriteBlock(
       rootDir,
@@ -124,6 +127,8 @@ export async function handleExecute(
     clearExecution(rootDir, seenAtClick);
     postUnreportedFailure(post, err);
     return;
+  } finally {
+    onWriteState?.(false);
   }
   recordExecution(rootDir, outcome.copiedText, seenAtClick);
   post({

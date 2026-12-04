@@ -17,6 +17,36 @@ import { handleRun } from "./generate";
 import { CheckpointHistory, type Post } from "./history";
 import { handleRedo, handleUndo } from "./undoRedo";
 import { chooseRootDir } from "../rootDir";
+import {
+  approvePendingPreview,
+  hasPendingPreview,
+  onPendingPreviewChange,
+} from "./preview";
+
+/** Shown when a panel action is refused because a preview waits for a decision. */
+const PREVIEW_OPEN = "A preview is open: click Apply or Cancel first.";
+
+/**
+ * Counts write blocks in flight. A counter, not a flag: two Execute clicks are
+ * allowed and queue on the apply lock, so the first completion must not clear
+ * the busy state for the second.
+ */
+export function createWriteCounter(): {
+  enter(): void;
+  leave(): void;
+  busy(): boolean;
+} {
+  let count = 0;
+  return {
+    enter: () => {
+      count += 1;
+    },
+    leave: () => {
+      count = Math.max(0, count - 1);
+    },
+    busy: () => count > 0,
+  };
+}
 
 export class ReptclipViewProvider implements vscode.WebviewViewProvider {
   public static readonly viewType = "reptclip.panelView";
@@ -49,6 +79,33 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
     const post: Post = (message) => webviewView.webview.postMessage(message);
 
     const rootDir = this.getRootDir();
+
+    // "A preview waits" is not the whole busy state: the diff tab takes up to
+    // ten seconds to appear, and the panel can click again meanwhile. `writes`
+    // counts actual write blocks (a read block must not claim an apply), and a
+    // counter — not a flag — survives two overlapping executes.
+    const writes = createWriteCounter();
+    const busy = (): "apply" | "preview" | undefined =>
+      rootDir !== undefined && hasPendingPreview(rootDir)
+        ? "preview"
+        : writes.busy()
+          ? "apply"
+          : undefined;
+    const refuseWhenBusy = (): boolean => {
+      const state = busy();
+      if (state === undefined) {
+        return false;
+      }
+      post({
+        type: "executeResult",
+        status:
+          state === "apply"
+            ? "An apply is in progress: wait for it to finish."
+            : PREVIEW_OPEN,
+        isError: true,
+      });
+      return true;
+    };
     const state = rootDir
       ? loadProjectState(this.context, rootDir)
       : getConfiguredDefaultUiState();
@@ -58,10 +115,24 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
       hasWorkspace: !!rootDir,
       canUndo: !!rootDir && this.history.canUndo(rootDir),
       canRedo: !!rootDir && this.history.canRedo(rootDir),
+      previewPending: !!rootDir && hasPendingPreview(rootDir),
       showExcludeField: vscode.workspace
         .getConfiguration("reptclip")
         .get<boolean>("showExcludeField", false),
     });
+
+    // The panel is the decision surface: while a preview waits, Execute turns
+    // into Apply and the status line says so, so a notification that the host
+    // hides cannot leave the write undecidable.
+    const previewListener = onPendingPreviewChange((root, pending) => {
+      // The panel's captured folder is the one its actions act on; comparing
+      // with a re-resolved root loses the notification as soon as the user
+      // focuses a file from another workspace folder.
+      if (root === rootDir) {
+        post({ type: "previewState", pending });
+      }
+    });
+    webviewView.onDidDispose(() => previewListener.dispose());
 
     if (rootDir) {
       this.fileIndex.watch(rootDir, webviewView, post);
@@ -82,6 +153,7 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
             hasWorkspace: true,
             canUndo: this.history.canUndo(rootDir),
             canRedo: this.history.canRedo(rootDir),
+            previewPending: hasPendingPreview(rootDir),
             showExcludeField: vscode.workspace
               .getConfiguration("reptclip")
               .get<boolean>("showExcludeField", false),
@@ -131,28 +203,78 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
             return;
           }
 
+          case "applyPreview": {
+            if (rootDir && hasPendingPreview(rootDir)) {
+              approvePendingPreview(rootDir);
+              return;
+            }
+            // The first click is committing and the decision is gone: this is
+            // the same decision, not a new one.
+            if (writes.busy()) {
+              return;
+            }
+            // Nothing waited for this folder: resynchronise the panel instead
+            // of leaving it on a button that does nothing.
+            if (rootDir) {
+              post({ type: "previewState", pending: hasPendingPreview(rootDir) });
+            }
+            post({
+              type: "executeResult",
+              status: "There is no preview to apply.",
+              isError: true,
+            });
+            return;
+          }
+
           case "run": {
+            if (refuseWhenBusy()) {
+              return;
+            }
             await handleRun(message, rootDir, post, this.context);
             return;
           }
 
           case "execute": {
+            // A second Execute is deliberate: the apply queue serialises it and
+            // the write re-enters the preview gate (see applyQueue).
+            if (rootDir && hasPendingPreview(rootDir)) {
+              post({ type: "executeResult", status: PREVIEW_OPEN, isError: true });
+              return;
+            }
             await handleExecute(
               message,
               rootDir,
               post,
               this.context,
               this.history,
+              (active) => {
+                if (active) {
+                  writes.enter();
+                } else {
+                  writes.leave();
+                }
+              },
             );
+            // The write is finished by now; make sure the panel's Apply/Execute
+            // state reflects the host, not the moment the decision settled.
+            if (rootDir) {
+              post({ type: "previewState", pending: hasPendingPreview(rootDir) });
+            }
             return;
           }
 
           case "undo": {
+            if (refuseWhenBusy()) {
+              return;
+            }
             await handleUndo(rootDir, post, this.history, this.context);
             return;
           }
 
           case "redo": {
+            if (refuseWhenBusy()) {
+              return;
+            }
             await handleRedo(rootDir, post, this.history, this.context);
             return;
           }

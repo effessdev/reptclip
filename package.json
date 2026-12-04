@@ -161,9 +161,9 @@
             "Always show the diff before anything is written.",
             "Apply immediately and rely on Undo."
           ],
-          "default": "auto",
+          "default": "always",
           "scope": "resource",
-          "markdownDescription": "Whether to show a write block's changes as a before/after diff before applying them. **auto** shows it when the result is not predictable (a fuzzy match, a delete or move, or more than three files) and applies small exact edits immediately. Approving the diff does not replace the destructive-operation confirmation: a delete or move is still confirmed."
+          "markdownDescription": "Whether to show a write block's changes as a before/after diff before applying them. **always** (the default) shows every write block first; **auto** shows it only when the result is not predictable (a fuzzy match, a delete or move, or more than three files); **never** applies immediately. Approving the diff does not replace the destructive-operation confirmation: a delete or move is still confirmed."
         }
       }
     }

@@ -190,6 +190,9 @@ test.after(() => {
 const {
   showPreview,
   disposePreview,
+  hasPendingPreview,
+  approvePendingPreview,
+  onPendingPreviewChange,
   PREVIEW_TIMEOUT_MS,
   OPEN_TIMEOUT_MS,
   INCOMPLETE_TIMEOUT_MS,
@@ -309,6 +312,33 @@ test("a late approval is not reported as a completed write", async () => {
   infoResolvers[0]("Apply");
   await flush();
   assert.equal(infos.at(-1), "This preview was already approved.");
+});
+
+test("the host learns when a preview waits and can apply it", async () => {
+  const changes: Array<[string, boolean]> = [];
+  const subscription = onPendingPreviewChange((root, pending) =>
+    changes.push([root, pending]),
+  );
+  try {
+    assert.equal(hasPendingPreview("C:/workspace"), false);
+
+    const decision = showPreview("C:/workspace", request());
+    await flush();
+    assert.deepEqual(changes.at(-1), ["C:/workspace", true]);
+    assert.equal(hasPendingPreview("C:/workspace"), true);
+
+    assert.equal(approvePendingPreview("C:/workspace"), true);
+    assert.equal(await decision, "apply");
+    assert.deepEqual(changes.at(-1), ["C:/workspace", false]);
+    assert.equal(hasPendingPreview("C:/workspace"), false);
+    assert.equal(
+      approvePendingPreview("C:/workspace"),
+      false,
+      "nothing waits after the decision",
+    );
+  } finally {
+    subscription.dispose();
+  }
 });
 
 test("closing the preview tab cancels the write", { timeout: 10_000 }, async () => {
