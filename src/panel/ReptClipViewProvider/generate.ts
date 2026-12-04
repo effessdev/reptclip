@@ -242,6 +242,9 @@ export async function runReadBlock(
             ? "Context written to file"
             : "Context generated but not written anywhere (please enable Copy to clipboard or specify Ouput file path)";
 
+    // `moreContext` keys attachments by resolved path (`./a.ts` and `a.ts`
+    // are one file, and case is folded on Windows), so the length is already
+    // the number of files, not of sections.
     const statusText =
       `${destinationStatus}. ${result.attachedFiles.length} file(s) attached, ` +
       `${result.searchCount} search(es) run, ${result.searchResultCount} result(s) found. ` +

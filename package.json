@@ -10,6 +10,12 @@
   "engines": {
     "vscode": "^1.85.0"
   },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "ReptClip reads your files and applies diffs to them, so it only runs in a trusted workspace."
+    }
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/effessdev/reptclip.git"

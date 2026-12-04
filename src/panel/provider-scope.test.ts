@@ -1414,3 +1414,20 @@ test("a failed fingerprint restore does not fail a completed redo", async () => 
   assert.equal(state?.canUndo, true);
   assert.equal(state?.canRedo, false);
 });
+
+test("a block that names one file twice reports one attached file", async () => {
+  const root = await makeRoot("reptclip-outline-same-file-");
+  const file = path.join(root, "a.ts");
+  await fs.writeFile(file, "one\ntwo\nthree\n", "utf8");
+
+  mount(root);
+  outlineSymbols = [{ name: "two", kind: 11, range: { start: { line: 1 } } }];
+  clipboardQueue.push("block-type: read\noutline a.ts\nread-lines a.ts 1 2\n");
+
+  await executeRead();
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, false, JSON.stringify(result));
+  assert.match(result.status, /^Context copied to clipboard\. 1 file\(s\) attached/);
+  assert.doesNotMatch(result.status, /2 file\(s\) attached/);
+});

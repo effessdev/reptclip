@@ -15,12 +15,17 @@ import {
   runGrep,
 } from "./grep";
 import { parseMoreContextCommands } from "./parser";
+import { rememberOutlineHash } from "./outlineHashes";
 import {
+  DEFAULT_OUTLINE_TIMEOUT_MS,
+  MAX_OUTLINE_TIMEOUTS,
   OUTLINE_FALLBACK_NOTE,
+  OUTLINE_TIMEOUT,
   STALE_OUTLINE_NOTE,
   formatOutline,
   outOfRangeNote,
   outlineHash,
+  withOutlineTimeout,
 } from "./outline";
 import type {
   MoreContextOptions,
@@ -152,6 +157,17 @@ async function renderFileCommand(
 }
 
 /**
+ * Per-block provider health. A block of N `outline` commands against a server
+ * that never answers would otherwise wait N timeouts; after a few consecutive
+ * ones the provider is treated as unavailable for the rest of the block and
+ * the remaining files fall back to text.
+ */
+interface OutlineBreaker {
+  timeouts: number;
+  open: boolean;
+}
+
+/**
  * `outline`: the file's symbol map, or its full text when no map is available.
  * A missing language server is not an error — the reader still gets something
  * correct to work with, and the note above the fence says which one it got.
@@ -161,7 +177,9 @@ async function renderFileCommand(
 async function renderOutlineCommand(
   command: Extract<ValidatedCommand, { kind: "outline" }>,
   options: MoreContextOptions,
-  outlineHashes?: Map<string, string>,
+  outlineHashes: Map<string, string> | undefined,
+  outlinedPaths: string[],
+  breaker: OutlineBreaker = { timeouts: 0, open: false },
 ): Promise<string> {
   const { content, wasRead } = await readEmbeddedContent(command.absPath);
   if (!wasRead) {
@@ -172,21 +190,46 @@ async function renderOutlineCommand(
 
   let body = "";
   let hash: string | undefined;
-  try {
-    const result = options.outlineProvider
-      ? await options.outlineProvider(command.absPath)
-      : undefined;
-    if (result) {
-      body = formatOutline(result.symbols);
-      // The provider's own hash covers the text it took the symbols from (the
-      // editor buffer, which may hold unsaved edits); without it, the map is
-      // assumed to describe the bytes read here.
-      hash = result.hash;
+  if (options.outlineProvider && !breaker.open) {
+    const timeoutMs = options.outlineTimeoutMs ?? DEFAULT_OUTLINE_TIMEOUT_MS;
+    const started = performance.now();
+    let timedOut = false;
+    try {
+      const result = await withOutlineTimeout(
+        options.outlineProvider(command.absPath),
+        timeoutMs,
+      );
+      if (result === OUTLINE_TIMEOUT) {
+        timedOut = true;
+      } else if (result) {
+        body = formatOutline(result.symbols);
+        // The provider's own hash covers the text it took the symbols from
+        // (the editor buffer, which may hold unsaved edits); without it, the
+        // map is assumed to describe the bytes read here.
+        hash = result.hash;
+      }
+    } catch {
+      // A language server that throws, or hands back something unrenderable,
+      // is a missing map for this file. A throw after the deadline still
+      // counts as a dead server through the elapsed-time check below.
+      body = "";
     }
-  } catch {
-    // A language server that throws, or hands back something unrenderable, is
-    // a missing map — not a failed block.
-    body = "";
+    // A caller-side timeout can be slower than the provider's own cap (the
+    // panel answers `undefined` at its limit), so elapsed time is the signal
+    // that the server, not the file, is the problem. A rendered map is a
+    // success regardless of elapsed time: the provider call runs before the
+    // race starts, so synchronous work would otherwise punish a healthy server.
+    const slow = performance.now() - started >= timeoutMs;
+    if (body) {
+      breaker.timeouts = 0;
+    } else if (timedOut || slow) {
+      breaker.timeouts += 1;
+      if (breaker.timeouts >= (options.outlineTimeoutBudget ?? MAX_OUTLINE_TIMEOUTS)) {
+        breaker.open = true;
+      }
+    } else {
+      breaker.timeouts = 0;
+    }
   }
   if (!body) {
     return withNote(
@@ -195,13 +238,31 @@ async function renderOutlineCommand(
     );
   }
 
-  outlineHashes?.set(command.absPath, hash ?? outlineHash(content));
+  if (outlineHashes) {
+    // Order matters: a file outlined again must move to the young end of the
+    // staged copy, or the commit below evicts the wrong entry. The budget is
+    // applied to the shared map when this batch commits.
+    outlineHashes.delete(command.absPath);
+    outlineHashes.set(command.absPath, hash ?? outlineHash(content));
+    outlinedPaths.push(command.absPath);
+  }
   return fencedSection(command.line, body);
 }
 
 // -----------------------------------------------------------------------------
 // Public entry point
 // -----------------------------------------------------------------------------
+
+/**
+ * How "the same file" is decided for the attachment count. `relPath` keeps the
+ * spelling the reader typed; `absPath` is already canonical: `validateFilePath`
+ * takes the embedding guard's `resolved.absPath`, which is a realpath, so
+ * `./a.ts`, `a.ts`, `A.ts` on a case-insensitive volume and a junction alias
+ * all arrive as one string. No platform-specific fold is needed here.
+ */
+function attachmentKey(absPath: string): string {
+  return absPath;
+}
 
 /**
  * Executes a validated command list in order. Only the listed files and
@@ -221,13 +282,13 @@ export async function moreContext(
   // Outline hashes are staged, not written straight through: a batch that
   // fails half-way never reaches the model, so remembering what it outlined
   // would make a later `read-lines` compare against a map nobody received.
-  // `startHashes` is the snapshot the write-back is measured against: entries
-  // this call did not change must not be re-committed, or a concurrent call's
-  // newer hash would be reverted to the value seen at the start.
-  const startHashes = options.outlineHashes
+  // Only the paths this batch actually outlined are committed, in the order
+  // they were outlined; an untouched snapshot entry is never re-committed, so
+  // a concurrent call's newer hash survives.
+  const stagedHashes = options.outlineHashes
     ? new Map(options.outlineHashes)
     : undefined;
-  const stagedHashes = startHashes ? new Map(startHashes) : undefined;
+  const outlinedPaths: string[] = [];
 
   // Validate the complete batch before reading files or running searches.
   const validated = await validateCommands(rootDir, commands, {
@@ -237,9 +298,15 @@ export async function moreContext(
     overrideGitignore: options.overrideGitignore,
   });
   const sections: string[] = [];
-  const attachedFiles: string[] = [];
+  // Keyed by the resolved path: two spellings of one file (`./a.ts`, `A.ts`
+  // on Windows) are one attachment, and the reader is told how many files it
+  // got, not how many sections.
+  const attachedFiles = new Map<string, string>();
   let searchCount = 0;
   let searchResultCount = 0;
+  // Shared by every outline in this block: a server that stopped answering
+  // is not retried for each remaining file.
+  const outlineBreaker: OutlineBreaker = { timeouts: 0, open: false };
 
   // Computed at most once per call, since several grep commands can search
   // overlapping directories.
@@ -251,13 +318,21 @@ export async function moreContext(
 
   for (const command of validated) {
     if (command.kind === "outline") {
-      sections.push(await renderOutlineCommand(command, options, stagedHashes));
-      attachedFiles.push(command.relPath);
+      sections.push(
+        await renderOutlineCommand(
+          command,
+          options,
+          stagedHashes,
+          outlinedPaths,
+          outlineBreaker,
+        ),
+      );
+      attachedFiles.set(attachmentKey(command.absPath), command.relPath);
       continue;
     }
     if (command.kind !== "grep") {
       sections.push(await renderFileCommand(command, stagedHashes));
-      attachedFiles.push(command.relPath);
+      attachedFiles.set(attachmentKey(command.absPath), command.relPath);
       continue;
     }
 
@@ -283,12 +358,17 @@ export async function moreContext(
   const markdown = sections.join("\n\n") + (sections.length > 0 ? "\n" : "");
 
   // Every command rendered: the maps in this batch are the ones the reader
-  // actually receives. Commit only the entries this call produced, so a hash
-  // another call wrote while this one was running survives.
-  if (startHashes && stagedHashes && options.outlineHashes) {
-    for (const [key, value] of stagedHashes) {
-      if (startHashes.get(key) !== value) {
-        options.outlineHashes.set(key, value);
+  // actually receives. Only the paths this batch outlined are committed, in
+  // the order they were outlined: an unchanged re-outline still refreshes its
+  // age, and an entry this call never touched is not re-committed over a
+  // concurrent call's newer hash.
+  if (stagedHashes && options.outlineHashes) {
+    for (const absPath of outlinedPaths) {
+      const value = stagedHashes.get(absPath);
+      if (value !== undefined) {
+        // The bound and the young-end order live in one helper; applying it
+        // here keeps the batch atomic (nothing is committed on failure).
+        rememberOutlineHash(options.outlineHashes, absPath, value);
       }
     }
   }
@@ -296,7 +376,7 @@ export async function moreContext(
   return {
     markdown,
     allFiles: [],
-    attachedFiles,
+    attachedFiles: [...attachedFiles.values()],
     commandCount: validated.length,
     searchCount,
     searchResultCount,

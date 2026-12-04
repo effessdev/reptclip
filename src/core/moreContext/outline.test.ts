@@ -54,6 +54,8 @@ const { parseMoreContextCommands, moreContext } =
   require("./index") as typeof import("./index");
 const { MAX_OUTLINE_SYMBOLS, outlineHash } =
   require("./outline") as typeof import("./outline");
+const { rememberOutlineHash } =
+  require("./outlineHashes") as typeof import("./outlineHashes");
 
 const STALE_NOTE = "> NOTE: this file changed since its outline";
 const FALLBACK_NOTE = "> No symbol outline is available for this file";
@@ -538,4 +540,167 @@ test("a fresh map cannot turn a range past the end into a silent empty section",
 
   assert.ok(result.markdown.includes("this range starts past the end"));
   assert.ok(result.markdown.includes("which has 3 line(s)"));
+});
+
+test("a provider that never answers stops being called after the budget", async () => {
+  const root = await makeRoot("reptclip-outline-dead-provider-");
+  const commands: string[] = [];
+  for (let i = 0; i < 5; i += 1) {
+    await fs.writeFile(
+      path.join(root, `f${i}.ts`),
+      "export const x = 1;\n",
+      "utf8",
+    );
+    commands.push(`outline f${i}.ts`);
+  }
+
+  let calls = 0;
+  const result = await moreContext(root, commands.join("\n"), {
+    outlineTimeoutMs: 20,
+    outlineTimeoutBudget: 2,
+    outlineProvider: () => {
+      calls += 1;
+      return new Promise(() => undefined);
+    },
+  });
+
+  // Two timeouts are enough to call the server dead; the remaining three files
+  // are read directly instead of waiting again.
+  assert.equal(calls, 2);
+  assert.equal(
+    (result.markdown.match(/No symbol outline is available/g) ?? []).length,
+    5,
+  );
+  assert.ok(result.markdown.includes("export const x = 1;"));
+});
+
+test("a fast answer without symbols is not a timeout", async () => {
+  const root = await makeRoot("reptclip-outline-fast-empty-");
+  const commands: string[] = [];
+  for (let i = 0; i < 5; i += 1) {
+    await fs.writeFile(path.join(root, `f${i}.ts`), "x\n", "utf8");
+    commands.push(`outline f${i}.ts`);
+  }
+
+  let calls = 0;
+  const result = await moreContext(root, commands.join("\n"), {
+    outlineTimeoutMs: 20,
+    outlineTimeoutBudget: 2,
+    outlineProvider: async () => {
+      calls += 1;
+      return undefined;
+    },
+  });
+
+  // "This language has no server" is an answer, not a failure: every command
+  // is asked once.
+  assert.equal(calls, 5);
+  assert.ok(result.markdown.includes("No symbol outline is available"));
+});
+
+test("a success clears the consecutive-timeout count", async () => {
+  const root = await makeRoot("reptclip-outline-timeout-reset-");
+  const commands: string[] = [];
+  for (let i = 0; i < 5; i += 1) {
+    await fs.writeFile(path.join(root, `f${i}.ts`), "export const x = 1;\n", "utf8");
+    commands.push(`outline f${i}.ts`);
+  }
+
+  let calls = 0;
+  const result = await moreContext(root, commands.join("\n"), {
+    outlineTimeoutMs: 20,
+    outlineTimeoutBudget: 2,
+    outlineProvider: () => {
+      calls += 1;
+      // Timeout, success, timeout, then successes. Without the reset the two
+      // timeouts would be consecutive and the breaker would open at the third
+      // file, so `calls` is what makes this test able to fail.
+      if (calls === 1 || calls === 3) {
+        return new Promise(() => undefined);
+      }
+      return Promise.resolve({
+        symbols: [{ kind: "variable", name: "x", line: 1 }],
+      });
+    },
+  });
+
+  assert.equal(calls, 5);
+  assert.equal(
+    (result.markdown.match(/No symbol outline is available/g) ?? []).length,
+    2,
+  );
+});
+
+test("a slow but usable outline is not a timeout", async () => {
+  const root = await makeRoot("reptclip-outline-slow-usable-");
+  const commands: string[] = [];
+  for (let i = 0; i < 3; i += 1) {
+    await fs.writeFile(path.join(root, `f${i}.ts`), "export const x = 1;\n", "utf8");
+    commands.push(`outline f${i}.ts`);
+  }
+
+  // The provider call runs before the race timer starts, so a healthy server
+  // that spends longer than the cap synchronously still returns a map. Elapsed
+  // time must not count that as a timeout: with budget 1 one slow answer would
+  // otherwise hide the maps of every file after it.
+  let calls = 0;
+  const result = await moreContext(root, commands.join("\n"), {
+    outlineTimeoutMs: 5,
+    outlineTimeoutBudget: 1,
+    outlineProvider: () => {
+      calls += 1;
+      const until = Date.now() + 25;
+      while (Date.now() < until) {
+        // synchronous work, like a language server waking up
+      }
+      return Promise.resolve({
+        symbols: [{ kind: "variable", name: "x", line: 1 }],
+      });
+    },
+  });
+
+  assert.equal(calls, 3);
+  assert.equal(
+    (result.markdown.match(/No symbol outline is available/g) ?? []).length,
+    0,
+  );
+  assert.equal(
+    (result.markdown.match(/^variable x :1$/gm) ?? []).length,
+    3,
+  );
+});
+
+test("re-outlining an unchanged file refreshes its age", async () => {
+  const root = await makeRoot("reptclip-outline-refresh-");
+  const keptPath = path.join(root, "kept.ts");
+  const added = path.join(root, "added.ts");
+  await fs.writeFile(keptPath, "x\n", "utf8");
+  await fs.writeFile(added, "x\n", "utf8");
+  // The map is keyed by the command's canonical path (the guard's realpath),
+  // which can differ from the joined spelling on Windows.
+  const kept = await fs.realpath(keptPath);
+
+  const hashes = new Map<string, string>();
+  // `kept` is the oldest entry. The rest are placeholders: only the paths the
+  // batch outlines are read, so the other keys never need a file.
+  rememberOutlineHash(hashes, kept, outlineHash("x\n"));
+  for (let i = 0; i < 199; i += 1) {
+    rememberOutlineHash(
+      hashes,
+      path.join(root, `old-${i}.ts`),
+      outlineHash("x\n"),
+    );
+  }
+  assert.equal(hashes.size, 200);
+
+  const outlineProvider = async () => ({
+    symbols: [{ kind: "variable", name: "x", line: 1 }],
+  });
+
+  // The content hash does not change, so only the order can keep `kept` alive.
+  await moreContext(root, "outline kept.ts", { outlineHashes: hashes, outlineProvider });
+  await moreContext(root, "outline added.ts", { outlineHashes: hashes, outlineProvider });
+
+  assert.equal(hashes.size, 200);
+  assert.equal(hashes.has(kept), true, "the just-outlined file was evicted");
 });

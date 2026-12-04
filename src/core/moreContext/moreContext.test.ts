@@ -746,3 +746,55 @@ test("the nested-quantifier check does not copy its input per brace", () => {
   assert.equal(parseMoreContextCommands(`grep "${manyBraces}" .`).length, 1);
   assert.ok(Date.now() - started < 2000, `${Date.now() - started} ms`);
 });
+
+test("two spellings of one file are one attachment", async () => {
+  const rootDir = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-attached-"),
+  );
+  await fs.writeFile(path.join(rootDir, "a.ts"), "x\n", "utf8");
+
+  // The status counts files, not sections: `./a.ts` and `a.ts` resolve to the
+  // same path, so the reader is told it got one file.
+  const result = await moreContext(rootDir, "cat a.ts\ncat ./a.ts");
+  assert.equal(result.attachedFiles.length, 1);
+});
+
+test(
+  "case-different spellings are one attachment on Windows",
+  { skip: process.platform !== "win32" },
+  async () => {
+    const rootDir = await fs.mkdtemp(
+      path.join(os.tmpdir(), "reptclip-attached-case-"),
+    );
+    await fs.writeFile(path.join(rootDir, "a.ts"), "x\n", "utf8");
+
+    // Windows opens both spellings as the same file; the count must agree.
+    const result = await moreContext(rootDir, "cat A.ts\ncat a.ts");
+    assert.equal(result.attachedFiles.length, 1);
+  },
+);
+
+test("a linked path to an attached file counts once", async (t) => {
+  const rootDir = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-attached-link-"),
+  );
+  const real = path.join(rootDir, "real");
+  await fs.mkdir(real);
+  await fs.writeFile(path.join(real, "a.ts"), "x\n", "utf8");
+  const alias = path.join(rootDir, "alias");
+  try {
+    await fs.symlink(
+      real,
+      alias,
+      process.platform === "win32" ? "junction" : "dir",
+    );
+  } catch {
+    t.skip("directory links are not supported in this environment");
+    return;
+  }
+
+  // `realpath` is the identity: the alias is the same file on every platform,
+  // without assuming a case-insensitive volume.
+  const result = await moreContext(rootDir, "cat real/a.ts\ncat alias/a.ts");
+  assert.equal(result.attachedFiles.length, 1);
+});
