@@ -1,0 +1,160 @@
+# Changelog
+
+Selected highlights; dates are the tagged commits' dates. Directly linked commits are by [EffessDev](https://github.com/effessdev); PR authors are named below.
+
+## [v3.2.0](https://github.com/effessdev/reptclip/compare/v3.1.0...v3.2.0) - 2026-12-03
+
+- Retry the last block when the clipboard holds ReptClip output, and accurately report when a write succeeded but its summary or bookkeeping failed, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/44))
+
+## [v3.1.0](https://github.com/effessdev/reptclip/compare/v3.0.0...v3.1.0) - 2026-12-03
+
+- Confirm destructive operations and refuse stale plans, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/30))
+- Add a setting to disable confirmation for ordinary file moves and deletions. Ignore-file operations retain their separate confirmation. ([source](https://github.com/effessdev/reptclip/commit/636169eb6dca0c12bb7023826b6ee2b889cf18b8))
+- Refuse a document edited after the buffer snapshot, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/31))
+- Handle the editor’s merged symbol shape, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/39))
+
+## [v3.0.0](https://github.com/effessdev/reptclip/compare/v2.3.1...v3.0.0) - 2026-12-03
+
+- Warn before copying text that looks like a secret, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/33))
+- Add an outline command for symbol maps, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/38))
+- Support tilde fences in Execute blocks. ([source](https://github.com/effessdev/reptclip/commit/9eeb8c4f33c1a159171223b55a60ea6872c737ee))
+- Accept fenced Execute blocks and match their headers without regard to case. ([source](https://github.com/effessdev/reptclip/commit/94f6e03fd9f28233f49e4c470bddd61baee38a7c))
+- Move the clipboard, output file and prompt-section controls into VS Code settings. ([clipboard and output file](https://github.com/effessdev/reptclip/commit/53eaf904f2262a588e47c276d4a3e2841add321f), [prompt section](https://github.com/effessdev/reptclip/commit/9ee86284ae9a58dfcfca934786bae5dcc6edf468))
+- Hide the Files to exclude field by default; a setting makes it visible. ([source](https://github.com/effessdev/reptclip/commit/8806877f9b1123697db5eddc661802798f22805a))
+
+## [v2.3.1](https://github.com/effessdev/reptclip/compare/v2.3.0...v2.3.1) - 2026-12-01
+
+- Harden the Execute block parser and messages, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/29))
+
+## [v2.3.0](https://github.com/effessdev/reptclip/compare/v2.2.1...v2.3.0) - 2026-12-01
+
+- Combine More Context and Apply Diffs into Execute. ([source](https://github.com/effessdev/reptclip/commit/0040b12e80a936158b172bbb0bef07a5e9f7a9f4))
+- Copy the error to the clipboard when a block header is missing. ([source](https://github.com/effessdev/reptclip/commit/410f844))
+
+## [v2.2.1](https://github.com/effessdev/reptclip/compare/v2.2.0...v2.2.1) - 2026-11-30
+
+- Change the syntax for standalone move and delete operations to use separate lines. ([source](https://github.com/effessdev/reptclip/commit/9f595e82325756d03ca0e6721964729972bfbc43))
+
+## [v2.2.0](https://github.com/effessdev/reptclip/compare/v2.1.0...v2.2.0) - 2026-11-30
+
+- Support .reptclipignore, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/19))
+- Preserve grep's hidden-file, glob and depth filters when searching in batches, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/20))
+- Add an opt-in setting allowing .reptclipignore to re-include git-ignored files for reading, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/21))
+- Serialize apply, undo and redo transactions, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/11))
+- Prevent file contents from breaking out of Markdown fences and skip non-UTF-8 content rather than decoding it incorrectly, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/10))
+- Correctly scan a workspace re-included by a nested .gitignore rule, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/14))
+- Refuse writes that would land outside the intended file, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/9))
+- Add a time limit for grep searches, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/15))
+- Speed up Context generation with bounded parallel file reads, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/17))
+- Add settings for custom AI instructions, grep batch size and search timeout. ([source](https://github.com/effessdev/reptclip/commit/4885f29ca29f04b4f0d41d462b1f86e79841c7bc))
+- Show Context generation progress and prevent repeated runs when Enter is held. ([progress](https://github.com/effessdev/reptclip/commit/6ebb0cdc3cd92ce55a90fae0bd7e8acc372c300b), [repeat prevention](https://github.com/effessdev/reptclip/commit/2ad1306433391c54c1ee79ab2338749c8aa5547c))
+
+## [v2.1.0](https://github.com/effessdev/reptclip/compare/v2.0.4...v2.1.0) - 2026-11-23
+
+- Display a rough token count. ([source](https://github.com/effessdev/reptclip/commit/e53381107da0e219eef8af3ef071e97ef388bfe6))
+- Add sidebar support. ([source](https://github.com/effessdev/reptclip/commit/334784a4e2f66e6d8cbee37157dd561733791334))
+- Add a ReptClip panel icon and a setting to show or hide labels. ([icon](https://github.com/effessdev/reptclip/commit/eb404c5), [labels](https://github.com/effessdev/reptclip/commit/357911b))
+
+## [v2.0.4](https://github.com/effessdev/reptclip/compare/v2.0.3...v2.0.4) - 2026-11-21
+
+- Fix a Windows NTFS gitignore bypass. ([source](https://github.com/effessdev/reptclip/commit/38d79288853236663782ffb11c5f79f4de61a336))
+- Ask for confirmation before touching .gitignore files. ([source](https://github.com/effessdev/reptclip/commit/19aecbbbd72d7eb029e093b58aae0d362dffe78e))
+- Apply .gitignore restrictions to diff writes; the separate .env-specific write confirmation was removed. ([ignore enforcement](https://github.com/effessdev/reptclip/commit/df4c16f), [confirmation removal](https://github.com/effessdev/reptclip/commit/811aa5d))
+
+## [v2.0.3](https://github.com/effessdev/reptclip/compare/v2.0.2...v2.0.3) - 2026-11-20
+
+- Show whether context was copied to the clipboard or written to a file. ([source](https://github.com/effessdev/reptclip/commit/cc77c1b38d7e3e936842e996a1e3e4585aa300f8))
+- Show “No files attached” in the Context status and, when enabled, the Files section. ([source](https://github.com/effessdev/reptclip/commit/cefba8f1a2ed4576f35b002a694ef09f0ff1c035))
+
+## [v2.0.2](https://github.com/effessdev/reptclip/compare/v2.0.1...v2.0.2) - 2026-11-20
+
+- Refresh file suggestions after workspace changes. ([source](https://github.com/effessdev/reptclip/commit/7fb8c0a384d22bb322bcda881f9a840fc7ae788c))
+
+## [v2.0.1](https://github.com/effessdev/reptclip/compare/v2.0.0...v2.0.1) - 2026-11-20
+
+- Rename Generate to Context. ([source](https://github.com/effessdev/reptclip/commit/e2a85c5eb9388ad08213dff1954cd5de98988c48))
+
+## [v2.0.0](https://github.com/effessdev/reptclip/compare/v1.10.4...v2.0.0) - 2026-11-19
+
+- Add More Context. ([source](https://github.com/effessdev/reptclip/commit/d169f3531c519ba78afce80d855c8e06c22f082e))
+- Support reading a range of lines and show line counts in the project structure. ([line ranges](https://github.com/effessdev/reptclip/commit/034cb2e), [line counts](https://github.com/effessdev/reptclip/commit/818479e))
+- Support renaming and deleting files. ([source](https://github.com/effessdev/reptclip/commit/1c12ac68d145421ac17e18c6d97d8d7f3bbb662a))
+- Warn if a file changes on disk before undo. ([source](https://github.com/effessdev/reptclip/commit/088bcf7fced07794a9d9efa9536ea6501dd7b3a9))
+
+## [v1.10.4](https://github.com/effessdev/reptclip/compare/v1.10.3...v1.10.4) - 2026-11-17
+
+- Prevent wrapping in include labels. ([source](https://github.com/effessdev/reptclip/commit/55e79eb2d054639b8c38359d9fd51eabfcecba7b))
+
+## [v1.10.3](https://github.com/effessdev/reptclip/compare/v1.10.2...v1.10.3) - 2026-11-15
+
+- Update the bundled instructions for editing files. ([source](https://github.com/effessdev/reptclip/commit/377eed7e4628101ba933334bb121513649d76af8))
+
+## [v1.10.2](https://github.com/effessdev/reptclip/compare/v1.10.1...v1.10.2) - 2026-11-15
+
+- Rename the Output format section to AI instructions. ([source](https://github.com/effessdev/reptclip/commit/b0a1ee275c1a37c7a56a86140e7e0ff7bec4ad3b))
+
+## [v1.10.1](https://github.com/effessdev/reptclip/compare/v1.10.0...v1.10.1) - 2026-11-14
+
+No user-facing changes identified.
+
+## [v1.10.0](https://github.com/effessdev/reptclip/compare/v1.9.0...v1.10.0) - 2026-11-14
+
+- Match open buffers by file identity and cancel an apply if a buffer changes while the diff is being prepared; improve ignored-directory re-inclusion, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/5))
+
+## [v1.9.0](https://github.com/effessdev/reptclip/compare/v1.8.0...v1.9.0) - 2026-11-14
+
+- Prevent diff paths from escaping through links, protect sensitive paths, use unsaved editor buffers when matching, and warn before undo overwrites later edits, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/4))
+
+## [v1.8.0](https://github.com/effessdev/reptclip/compare/v1.7.0...v1.8.0) - 2026-11-11
+
+- Add settings for the default UI state of new projects. ([source](https://github.com/effessdev/reptclip/commit/8f78c2863f7405f0b0ccf1f116c073bc9471dc5e))
+
+## [v1.7.0](https://github.com/effessdev/reptclip/compare/v1.6.0...v1.7.0) - 2026-11-11
+
+- Add undo and redo. ([source](https://github.com/effessdev/reptclip/commit/5d39c7c57847b2c70773566e1074dc209744cc24))
+
+## [v1.6.0](https://github.com/effessdev/reptclip/compare/v1.5.2...v1.6.0) - 2026-11-10
+
+- Hide inputs while Files is off. ([source](https://github.com/effessdev/reptclip/commit/f6c224dfdd52dd61627cdf4dbd57d1db1e104612))
+
+## [v1.5.2](https://github.com/effessdev/reptclip/compare/v1.5.1...v1.5.2) - 2026-11-09
+
+- Add a Files checkbox. ([source](https://github.com/effessdev/reptclip/commit/083ecdd60c198d77e55d2d4c13bd8fdc2f9da48a))
+
+## [v1.5.1](https://github.com/effessdev/reptclip/compare/v1.5.0...v1.5.1) - 2026-11-09
+
+No user-facing changes identified.
+
+## [v1.5.0](https://github.com/effessdev/reptclip/compare/v1.4.0...v1.5.0) - 2026-10-18
+
+- Show affected files and focus the first one after applying diffs. ([source](https://github.com/effessdev/reptclip/commit/e0b1bc7ef28dab7eea2cbe836e3d11d60f43f325))
+- Make More Files output only the requested files, without repeating the other context sections. ([source](https://github.com/effessdev/reptclip/commit/0fee7ee))
+
+## [v1.4.0](https://github.com/effessdev/reptclip/compare/v1.3.0...v1.4.0) - 2026-10-16
+
+- Add the More Files action. ([source](https://github.com/effessdev/reptclip/commit/630cb6f109b7a526d8cab5f51fc103b70bc2a2a7))
+- Enforce gitignore. ([source](https://github.com/effessdev/reptclip/commit/709ccde7fcbe5a65765a2a236a01189ddca24868))
+
+## [v1.3.0](https://github.com/effessdev/reptclip/compare/v1.2.1...v1.3.0) - 2026-09-29
+
+- Fix configuration being lost when switching tabs. ([source](https://github.com/effessdev/reptclip/commit/4111ccd4ea6df556b27bcf314932dbf2627334d2))
+- Remove the revert feature. ([source](https://github.com/effessdev/reptclip/commit/ac069d202b90c7a886c93d4bc26e558dd336c95e))
+
+## [v1.2.1](https://github.com/effessdev/reptclip/compare/v1.2.0...v1.2.1) - 2026-09-26
+
+- Fix the icon. ([source](https://github.com/effessdev/reptclip/commit/484377b0aa071da32adf8f7e6520d90287df92a8))
+
+## [v1.2.0](https://github.com/effessdev/reptclip/compare/v1.1.0...v1.2.0) - 2026-09-26
+
+- Apply diffs from the clipboard. ([source](https://github.com/effessdev/reptclip/commit/22f2210ca5c0f40f5974576e5364058cd590d867))
+- Add fuzzy matching. ([source](https://github.com/effessdev/reptclip/commit/0151b6afcc09c02cd1052afef05f4302736125fe))
+- Add a Restore action for the last applied diff. ([source](https://github.com/effessdev/reptclip/commit/7c4851de81949a03239efa3c21d07d05d4b1c6b6))
+
+## [v1.1.0](https://github.com/effessdev/reptclip/compare/v1.0.0...v1.1.0) - 2026-09-24
+
+- Highlight file patterns according to whether they match. ([source](https://github.com/effessdev/reptclip/commit/f4f4aab763f3a77289fcc40fc6c61b4096d9b275))
+- Show suggestions while typing. ([source](https://github.com/effessdev/reptclip/commit/accab7bb6303660a714afda864f3f55d1081a488))
+
+## [v1.0.0](https://github.com/effessdev/reptclip/compare/0c6c8519d9dc4c4010e62013cd22740c07fb6294...v1.0.0) - 2026-09-22
+
+- Initial VS Code extension for copying selected project files as Markdown context. ([source](https://github.com/effessdev/reptclip/commit/1f90c1ac4fa7f7644cacf12eb0dbfeb8990dae24))
