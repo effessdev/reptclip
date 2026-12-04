@@ -26,12 +26,10 @@ export interface BuildMarkdownInput {
 }
 
 // Instruction block placed before the project structure when the
-// "AI instructions" checkbox is on. Lives in a markdown file so the inline
-// code spans and the 3-/4-backtick fences can be edited as raw markdown
-// without escaping. esbuild inlines it as a string at build time (see the
-// `loader: { '.md': 'text' }` rule in esbuild.js), so nothing is read from
-// disk at runtime and the file never ships separately to users.
-import AI_INSTRUCTIONS_SECTION from "../ai-instructions.md";
+// "AI instructions" checkbox is on. It lives in a plain TypeScript module
+// (`./aiInstructions`) rather than a Markdown file, so it needs no bundler
+// text loader and can be imported and tested directly.
+import { generateAIInstructions } from "./aiInstructions";
 
 function removeHtmlComments(markdown: string): string {
   return markdown.replace(/<!--[\s\S]*?-->/g, "").trim();
@@ -51,7 +49,7 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
   if (input.includeDiffFormat) {
     const override = input.aiInstructions?.trim();
     parts.push(
-      removeHtmlComments(override ? override : AI_INSTRUCTIONS_SECTION),
+      removeHtmlComments(override ? override : generateAIInstructions()),
     );
   }
 
