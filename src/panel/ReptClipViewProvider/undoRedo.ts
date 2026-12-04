@@ -6,6 +6,7 @@ import * as vscode from "vscode";
 import * as path from "path";
 import { withLock } from "../../core/util/applyQueue";
 import { applySnapshot } from "../../core/diffApplier";
+import type { Checkpoint } from "../../core/diffApplier";
 import {
   captureBuffers,
   confirmDiscard,
@@ -16,6 +17,21 @@ import {
   saveLastAppliedFingerprint,
 } from "../projectStorage";
 import type { CheckpointHistory, Post } from "./history";
+
+/**
+ * A successful snapshot write puts every target on disk. The `unsaved` mark
+ * describes a failed save that Undo/Redo has just made obsolete; keeping it
+ * would make the next Undo compare the disk with the wrong side and report a
+ * change the tool itself wrote.
+ */
+function settled(checkpoint: Checkpoint): Checkpoint {
+  for (const file of checkpoint.files) {
+    if (file.unsaved === true) {
+      delete file.unsaved;
+    }
+  }
+  return checkpoint;
+}
 
 export async function handleUndo(
   rootDir: string | undefined,
@@ -47,6 +63,21 @@ export async function handleUndo(
         const diskChangedFiles: string[] = [];
         for (const file of checkpoint.files) {
           const absPath = path.resolve(rootDir, file.relPath);
+          // A file whose save failed never reached the disk: its "after" lives
+          // in the buffer and the disk still holds "before". Comparing with
+          // "after" would report a change that did not happen and block the
+          // recovery entry, so compare with the state the disk should have.
+          // A creation has no "before" (the empty file on disk is the failed
+          // creation itself); the snapshot below judges its buffer.
+          if (file.unsaved === true) {
+            if (file.before === undefined) {
+              continue;
+            }
+            if (await hasFileChangedOnDisk(absPath, file.before)) {
+              diskChangedFiles.push(file.relPath);
+            }
+            continue;
+          }
           // For undo, we expect to find the "after" state on disk
           const hasChanged = await hasFileChangedOnDisk(absPath, file.after);
           if (hasChanged) {
@@ -75,7 +106,7 @@ export async function handleUndo(
           assertBuffersCurrent: captured.assertCurrent,
           confirmConflict: (paths) => confirmDiscard(paths, "undo"),
         });
-        history.pushRedo(rootDir, checkpoint);
+        history.pushRedo(rootDir, settled(checkpoint));
         // The diff is no longer applied: a re-apply must not warn about it.
         // A failure here is bookkeeping only — the files are already restored
         // and the checkpoint is on the redo stack — so it must not roll the
@@ -174,7 +205,7 @@ export async function handleRedo(
           assertBuffersCurrent: captured.assertCurrent,
           confirmConflict: (paths) => confirmDiscard(paths, "redo"),
         });
-        history.pushUndo(rootDir, checkpoint);
+        history.pushUndo(rootDir, settled(checkpoint));
         // The diff is applied again: restore the guard it had before undo.
         // Once the snapshot is applied and the checkpoint is on the undo
         // stack, a bookkeeping failure must not send it back to redo as well.

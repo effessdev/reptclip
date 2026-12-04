@@ -34,7 +34,7 @@ export async function commitPlans(
   let deleted = 0;
 
   // Files whose edits land in an in-memory document buffer.
-  const touched: vscode.Uri[] = [];
+  const touched: Array<{ uri: vscode.Uri; relPath: string }> = [];
 
   // Version of every target when it was opened for the edit. `openTextDocument`
   // returns the live document, so this also covers a target the user already
@@ -59,7 +59,7 @@ export async function commitPlans(
       edit.createFile(uri, { overwrite: false, ignoreIfExists: false });
       edit.insert(uri, new vscode.Position(0, 0), plan.content);
       created++;
-      touched.push(uri);
+      touched.push({ uri, relPath: plan.relPath });
       continue;
     }
 
@@ -69,7 +69,7 @@ export async function commitPlans(
 
     edit.replace(doc.uri, fullRange, plan.content);
     modified++;
-    touched.push(uri);
+    touched.push({ uri, relPath: plan.relPath });
   }
 
   // Last line of defence, after every await and dialog. Every target — a
@@ -237,22 +237,23 @@ export async function commitPlans(
   // refusal with `false`, not an exception: treating it as success would tell
   // the agent "Applied" while the disk still holds the old text.
   const failedSaves: string[] = [];
-  for (const uri of touched) {
+  for (const { uri, relPath } of touched) {
     try {
       const doc = await vscode.workspace.openTextDocument(uri);
       // `save()` reports a refusal with `false`; a host that returns nothing is
       // treated as saved, which matches the documented `Promise<boolean>`.
       if ((await doc.save()) === false) {
-        failedSaves.push(uri.fsPath);
+        failedSaves.push(relPath);
       }
     } catch {
-      failedSaves.push(uri.fsPath);
+      failedSaves.push(relPath);
     }
   }
   if (failedSaves.length > 0) {
     throw new ApplyFailure(
       "after-edit",
       `VS Code applied the edit but could not save: ${failedSaves.join(", ")}. Some files may have changed; check them before retrying.`,
+      { unsaved: failedSaves },
     );
   }
 

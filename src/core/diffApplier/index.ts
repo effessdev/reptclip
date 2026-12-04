@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import { commitPlans } from "./commit";
+import { ApplyFailure } from "./errors";
 import { assertWritableTarget, readCurrentContent } from "./files";
 import { parseDiffBlocks } from "./parser";
 import { isProtectionFile, resolveFile } from "./paths";
@@ -282,12 +283,31 @@ export async function applyDiffs(
   // 7. Commit the plans.
   await options.assertBuffersCurrent?.(Array.from(plans.keys()));
 
-  const { modified, created, deleted } = await commitPlans(
-    rootDir,
-    plans.values(),
-    options.assertBuffersCurrent,
-    options.bufferOverrides,
-  );
+  let committed: { modified: number; created: number; deleted: number };
+  try {
+    committed = await commitPlans(
+      rootDir,
+      plans.values(),
+      options.assertBuffersCurrent,
+      options.bufferOverrides,
+    );
+  } catch (err) {
+    // The edit may have landed even though it was reported as failed (a refused
+    // bulk edit, or a failed save). Carry the snapshot so the caller can offer
+    // Undo for a change the user can see; mark the files whose new text stayed
+    // in the buffer, so Undo judges them by its content, not by the disk.
+    if (err instanceof ApplyFailure && err.phase === "after-edit") {
+      const unsaved = new Set(err.unsaved ?? []);
+      err.checkpoint = {
+        files: snapshot.map((file) =>
+          unsaved.has(file.relPath) ? { ...file, unsaved: true } : file,
+        ),
+      };
+      throw err;
+    }
+    throw err;
+  }
+  const { modified, created, deleted } = committed;
 
   return {
     modified,

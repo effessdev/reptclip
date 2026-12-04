@@ -15,7 +15,7 @@ export function warnsOnSecrets(
         globalValue?: boolean;
         workspaceValue?: boolean;
         workspaceFolderValue?: boolean;
-        effectiveValue?: boolean;
+        defaultValue?: boolean;
       }
     | undefined,
 ): boolean {
@@ -30,7 +30,9 @@ export function warnsOnSecrets(
   if (folder === false || workspace === false) {
     return inspected?.globalValue !== false;
   }
-  return inspected?.effectiveValue ?? true;
+  // `inspect()` has no `effectiveValue`; the user's own value is the global
+  // one, with the contribution default as the last resort.
+  return inspected?.globalValue ?? inspected?.defaultValue ?? true;
 }
 
 /**

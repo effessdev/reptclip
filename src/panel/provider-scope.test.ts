@@ -33,6 +33,8 @@ let previewTabs: any[] = [];
 let failChanges = false;
 /** When true, the fake workspace refuses `applyEdit` (as VS Code can). */
 let failApplyEdit = false;
+/** When true, the fake document refuses to save (read-only disk). */
+let failSave = false;
 
 /** What `vscode.executeDocumentSymbolProvider` answers for the next call. */
 let outlineSymbols: unknown[] | undefined;
@@ -109,7 +111,7 @@ const fakeVscode: any = {
       inspect: (key: string) =>
         configInspections.get(key) ??
         (configOverrides.has(key)
-          ? { effectiveValue: configOverrides.get(key) }
+          ? { globalValue: configOverrides.get(key) }
           : undefined),
     }),
     createFileSystemWatcher: () => ({
@@ -126,6 +128,11 @@ const fakeVscode: any = {
       events.push("edit");
       if (failApplyEdit) {
         return false;
+      }
+      // A faithful host keeps the edit in the document buffer; the disk only
+      // changes on save. With `failSave` the buffer must hold the new text.
+      if (failSave) {
+        return true;
       }
       for (const operation of edit.operations) {
         const [kind, uri] = operation;
@@ -157,7 +164,7 @@ const fakeVscode: any = {
         lineCount: content.split(/\r?\n/).length,
         getText: () => content,
         version: 1,
-        save: async () => true,
+        save: async () => !failSave,
       };
     },
   },
@@ -336,6 +343,7 @@ function mount(rootDir: string): void {
   previewTabs = [];
   failChanges = false;
   failApplyEdit = false;
+  failSave = false;
   handler = undefined;
   outlineSymbols = undefined;
   confirmDestructiveOperations = true;
@@ -1354,6 +1362,102 @@ test("a secret is not written to the output file without asking", async () => {
   );
 });
 
+test("a failed save keeps the change undoable", async () => {
+  const root = await makeRoot("reptclip-save-undo-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "save-one\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "never");
+  failSave = true;
+  clipboardQueue.push(writeBlock("a.txt", "save-one", "save-two"));
+  await execute();
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.match(result?.status ?? "", /could not save/);
+  assert.equal(await fs.readFile(file, "utf8"), "save-one\n");
+
+  // A faithful host: the edit lives in the buffer, the disk still has "before".
+  fakeVscode.workspace.textDocuments = [
+    {
+      uri: { scheme: "file", fsPath: file, toString: () => `file://${file}` },
+      isDirty: true,
+      isClosed: false,
+      version: 1,
+      getText: () => "save-two\n",
+    },
+  ];
+  // The edit landed; the recovery entry must let the user take it back.
+  failSave = false;
+  posts.length = 0;
+  try {
+    await handler!({ type: "undo" });
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+  const undone = posts.find((post) => post.type === "undoResult");
+  assert.equal(undone?.ok, true, JSON.stringify(undone));
+  assert.equal(await fs.readFile(file, "utf8"), "save-one\n");
+
+  // The mark must not outlive the failure it describes: after Redo the disk
+  // holds the applied text again, so the next Undo is a normal case and must
+  // not warn about a "change on disk" the tool itself made.
+  posts.length = 0;
+  await handler!({ type: "redo" });
+  assert.equal(
+    posts.find((post) => post.type === "redoResult")?.ok,
+    true,
+    JSON.stringify(posts),
+  );
+  assert.equal(await fs.readFile(file, "utf8"), "save-two\n");
+  posts.length = 0;
+  await handler!({ type: "undo" });
+  const second = posts.find((post) => post.type === "undoResult");
+  assert.equal(second?.ok, true, JSON.stringify(second));
+  assert.equal(await fs.readFile(file, "utf8"), "save-one\n");
+});
+
+test("a foreign write to a file with a failed save is still reported", async () => {
+  const root = await makeRoot("reptclip-unsaved-foreign-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "third-before\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "never");
+  failSave = true;
+  clipboardQueue.push(writeBlock("a.txt", "third-before", "third-after"));
+  await execute();
+  assert.match(
+    posts.find((post) => post.type === "executeResult")?.status ?? "",
+    /could not save/,
+  );
+
+  // The buffer holds the applied text, but someone else wrote the disk after
+  // the failed save: Undo would overwrite that write, so it must ask first.
+  await fs.writeFile(file, "third-party\n", "utf8");
+  fakeVscode.workspace.textDocuments = [
+    {
+      uri: { scheme: "file", fsPath: file, toString: () => `file://${file}` },
+      isDirty: true,
+      isClosed: false,
+      version: 1,
+      getText: () => "third-after\n",
+    },
+  ];
+  failSave = false;
+  posts.length = 0;
+  modalAnswers.push(undefined);
+  try {
+    await handler!({ type: "undo" });
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+  const undone = posts.find((post) => post.type === "undoResult");
+  assert.equal(undone?.ok, false, JSON.stringify(undone));
+  assert.match(undone?.error ?? "", /changed on disk/);
+  assert.equal(await fs.readFile(file, "utf8"), "third-party\n");
+});
+
 test("a refused workspace edit does not claim nothing changed", async () => {
   const root = await makeRoot("reptclip-edit-refused-");
   const file = path.join(root, "a.txt");
@@ -1453,7 +1557,6 @@ test("a repository cannot silence the secret prompt", async () => {
   configInspections.set("warnOnSecrets", {
     workspaceValue: false,
     globalValue: true,
-    effectiveValue: false,
   });
   clipboardQueue.push("block-type: read\ncat a.txt\n");
   await handler!({ type: "execute", state: readState() });
@@ -1476,13 +1579,13 @@ test("the secret gate reads the setting's provenance", () => {
             globalValue?: boolean;
             workspaceValue?: boolean;
             workspaceFolderValue?: boolean;
-            effectiveValue?: boolean;
+            defaultValue?: boolean;
           }
         | undefined,
     ) => boolean;
   };
   assert.equal(
-    warnsOnSecrets({ workspaceValue: false, globalValue: true, effectiveValue: false }),
+    warnsOnSecrets({ workspaceValue: false, globalValue: true }),
     true,
     "a repository may turn the prompt on, never off",
   );
@@ -1491,7 +1594,6 @@ test("the secret gate reads the setting's provenance", () => {
       workspaceFolderValue: false,
       workspaceValue: true,
       globalValue: false,
-      effectiveValue: true,
     }),
     true,
     "a folder cannot silence what the workspace turns on",
@@ -1500,20 +1602,24 @@ test("the secret gate reads the setting's provenance", () => {
     warnsOnSecrets({
       workspaceFolderValue: false,
       globalValue: true,
-      effectiveValue: false,
     }),
     true,
     "the folder value is a repository value too",
   );
   assert.equal(
-    warnsOnSecrets({ workspaceValue: true, globalValue: false, effectiveValue: true }),
+    warnsOnSecrets({ workspaceValue: true, globalValue: false }),
     true,
     "turning it on is always allowed",
   );
   assert.equal(
-    warnsOnSecrets({ workspaceValue: false, globalValue: false, effectiveValue: false }),
+    warnsOnSecrets({ workspaceValue: false, globalValue: false }),
     false,
     "the user's own choice still wins",
+  );
+  assert.equal(
+    warnsOnSecrets({ globalValue: false }),
+    false,
+    "the user's global choice is honoured when no workspace overrides it",
   );
   assert.equal(warnsOnSecrets(undefined), true);
 });

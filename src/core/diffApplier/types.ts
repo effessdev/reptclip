@@ -28,6 +28,12 @@ export interface FileSnapshot {
   relPath: string;
   before: string | undefined;
   after: string | undefined;
+  /**
+   * Set when `after` never reached the disk (a failed save): the effect lives
+   * in the document buffer, so the disk still holds `before`. Read on the same
+   * object as the content it describes, so no lookups can drift.
+   */
+  unsaved?: boolean;
 }
 
 /** One applied diff's worth of undo/redo information. */

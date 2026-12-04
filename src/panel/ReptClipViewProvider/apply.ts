@@ -67,9 +67,11 @@ export async function runWriteBlock(
       }
 
       const captured = captureBuffers();
-      const result = await applyDiffs(rootDir, body, {
-        bufferOverrides: captured.buffers,
-        assertBuffersCurrent: captured.assertCurrent,
+      let result: Awaited<ReturnType<typeof applyDiffs>>;
+      try {
+        result = await applyDiffs(rootDir, body, {
+          bufferOverrides: captured.buffers,
+          assertBuffersCurrent: captured.assertCurrent,
         confirmSuspiciousReplace: async (files) => {
           const choice = await vscode.window.showWarningMessage(
             `The REPLACE block for ${files.join(", ")} contains a "=======" line. That usually means a SEARCH separator was swallowed and more code will change than intended. Apply anyway?`,
@@ -123,7 +125,20 @@ export async function runWriteBlock(
           });
         },
         preview: (request) => showPreview(rootDir, request),
-      });
+        });
+      } catch (err) {
+        // The edit may have landed even though the call failed; keep the
+        // recovery entry so the user can undo a change they can see.
+        if (
+          err instanceof ApplyFailure &&
+          err.phase === "after-edit" &&
+          err.checkpoint !== undefined
+        ) {
+          history.pushUndo(rootDir, err.checkpoint, fingerprint);
+          history.clearRedo(rootDir);
+        }
+        throw err;
+      }
       applied = result;
       await saveLastAppliedFingerprint(context, rootDir, fingerprint);
       history.pushUndo(rootDir, result.checkpoint, fingerprint);

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
 // SPDX-License-Identifier: GPL-3.0-only
 
+import type { Checkpoint } from "./types";
+
 /** Which side of `applyEdit` a failure happened on. */
 export type ApplyFailurePhase = "before-edit" | "after-edit";
 
@@ -10,13 +12,25 @@ export type ApplyFailurePhase = "before-edit" | "after-edit";
  * Before the edit nothing was written, so the caller may say so. After it,
  * VS Code does not promise a rollback and a save may have failed: the caller
  * must not claim "no files were changed" — the tree is in an unknown state.
+ * When the edit landed, `checkpoint` carries what the caller needs to offer
+ * Undo for a change the user can see; `unsaved` names the files whose new text
+ * stayed in the buffer because the disk refused it.
  */
 export class ApplyFailure extends Error {
+  readonly unsaved?: readonly string[];
+  /**
+   * Filled in by the layer that holds the pre-apply snapshot, once the edit is
+   * known to have landed. Keeping the same error object preserves the stack.
+   */
+  checkpoint?: Checkpoint;
+
   constructor(
     public readonly phase: ApplyFailurePhase,
     message: string,
+    details: { unsaved?: readonly string[] } = {},
   ) {
     super(message);
     this.name = "ApplyFailure";
+    this.unsaved = details.unsaved;
   }
 }
