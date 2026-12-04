@@ -212,10 +212,14 @@ test("the webview boots, asks for its bridge and renders the first state", () =>
   const webview = boot();
 
   assert.equal(webview.acquireCalls, 1, "the host bridge is requested once");
-  assert.equal(
-    webview.sent.length,
-    0,
-    "nothing is sent before the host speaks",
+  // The webview must announce itself before the host sends "init": the host
+  // holds "init" until it sees this, since a message posted before the
+  // webview's own listener is attached is silently dropped (see
+  // ReptclipViewProvider#sendInit). "ready" is the only thing sent at boot.
+  assert.deepEqual(
+    webview.sent.map((message) => message.type),
+    ["ready"],
+    "the webview announces it's ready before anything else",
   );
 
   webview.toWebview(INIT);
@@ -232,8 +236,9 @@ test("the webview boots, asks for its bridge and renders the first state", () =>
   assert.equal(el("undoBtn").disabled, true, "nothing to undo yet");
   assert.equal(el("redoBtn").disabled, true);
 
-  // A live workspace asks the host to highlight the attached patterns, so the
-  // first message out is the highlight request, not a run.
+  // After the ready handshake a live workspace asks the host to highlight the
+  // attached patterns, so the first message out is the highlight request, not
+  // a run.
   const highlight = webview.sent.find(
     (message) => message.type === "highlight",
   );

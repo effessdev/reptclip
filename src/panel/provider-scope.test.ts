@@ -500,6 +500,47 @@ test("a write block is previewed by default", async () => {
   assert.equal(await fs.readFile(file, "utf8"), "default-one\n");
 });
 
+test("the ready handshake sends init with the preview state", async () => {
+  const root = await makeRoot("reptclip-ready-init-");
+  await fs.writeFile(path.join(root, "a.txt"), "ready-one\n", "utf8");
+
+  mount(root);
+  posts.length = 0;
+  await handler!({ type: "ready" });
+  const first = posts.find((post) => post.type === "init");
+  assert.ok(first, `ready must produce init: ${JSON.stringify(posts)}`);
+  assert.equal(first.previewPending, false, "nothing waits yet");
+
+  // Open a preview, then ask for init as a freshly attached webview would.
+  configOverrides.set("previewBeforeApply", "always");
+  const originalInfo = fakeVscode.window.showInformationMessage;
+  fakeVscode.window.showInformationMessage = (message: string) => {
+    posts.push({ type: "preview", message });
+    return new Promise<string | undefined>(() => undefined);
+  };
+  try {
+    clipboardQueue.push(writeBlock("a.txt", "ready-one", "ready-two"));
+    const running = execute();
+    for (let i = 0; i < 60 && !posts.some((post) => post.type === "preview"); i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+
+    posts.length = 0;
+    await handler!({ type: "ready" });
+    const second = posts.find((post) => post.type === "init");
+    assert.equal(
+      second?.previewPending,
+      true,
+      "a panel that attaches mid-preview starts in Apply",
+    );
+
+    await handler!({ type: "applyPreview" });
+    await running;
+  } finally {
+    fakeVscode.window.showInformationMessage = originalInfo;
+  }
+});
+
 test("the busy state survives the first of two writes", () => {
   const counter = createWriteCounter();
   counter.enter();
