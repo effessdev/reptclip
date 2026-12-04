@@ -60,6 +60,13 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
   /** The last real file's folder; keeps preview documents from re-scoping. */
   private lastRootDir: string | undefined;
 
+  /**
+   * Write blocks in flight. It lives on the provider, not on one webview view:
+   * VS Code may dispose and re-resolve the view while a write is still
+   * running, and the replacement must see the same busy state.
+   */
+  private readonly writes = createWriteCounter();
+
   constructor(
     private readonly extensionUri: vscode.Uri,
     private readonly context: vscode.ExtensionContext,
@@ -83,8 +90,9 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
     // "A preview waits" is not the whole busy state: the diff tab takes up to
     // ten seconds to appear, and the panel can click again meanwhile. `writes`
     // counts actual write blocks (a read block must not claim an apply), and a
-    // counter — not a flag — survives two overlapping executes.
-    const writes = createWriteCounter();
+    // counter — not a flag — survives two overlapping executes. It lives on the
+    // provider so a re-resolved view sees the same state.
+    const writes = this.writes;
     const busy = (): "apply" | "preview" | undefined =>
       rootDir !== undefined && hasPendingPreview(rootDir)
         ? "preview"

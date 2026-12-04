@@ -4,8 +4,10 @@
 
 import * as vscode from "vscode";
 import * as fs from "fs/promises";
+import { existsSync } from "fs";
 import { createEmbeddingGuard } from "../gitignoreScanner";
-import { assertWritableTarget, readCurrentContent } from "./files";
+import { assertWritableTarget, isFileDocument, readCurrentContent } from "./files";
+import { ApplyFailure } from "./errors";
 import { resolveFile } from "./paths";
 import type { FilePlan } from "./types";
 
@@ -51,7 +53,10 @@ export async function commitPlans(
     }
 
     if (!plan.existed) {
-      edit.createFile(uri, { overwrite: true });
+      // No overwrite: a file that appeared between the disk check and this
+      // edit must make the whole apply fail, not be replaced. The checkpoint
+      // recorded "did not exist", so it could not restore displaced content.
+      edit.createFile(uri, { overwrite: false, ignoreIfExists: false });
       edit.insert(uri, new vscode.Position(0, 0), plan.content);
       created++;
       touched.push(uri);
@@ -128,7 +133,7 @@ export async function commitPlans(
   // as-is. Every document that resolves to the planned file is checked, not
   // just the first one.
   const openDocuments = (vscode.workspace.textDocuments ?? []).filter(
-    (candidate) => candidate.uri.scheme === "file" && candidate.isDirty,
+    (candidate) => isFileDocument(candidate.uri) && candidate.isDirty,
   );
   const identityOf = async (absPath: string): Promise<string | undefined> => {
     try {
@@ -202,16 +207,53 @@ export async function commitPlans(
     );
   }
 
+  // Creates are checked synchronously here too: with `overwrite: false` VS Code
+  // refuses a file that appeared, but a mixed edit may already have applied its
+  // other operations by then (no rollback is promised), so the check must fail
+  // before anything runs. It is synchronous, so the version scan above stays
+  // the last read before the edit.
+  const appeared = items
+    .filter((plan) => !plan.existed && existsSync(plan.absPath))
+    .map((plan) => plan.relPath);
+  if (appeared.length > 0) {
+    throw new Error(
+      `Files changed while the diff was being prepared: ${appeared.join(", ")}. Nothing was applied.`,
+    );
+  }
+
   const applied = await vscode.workspace.applyEdit(edit);
 
   if (!applied) {
-    throw new Error("VS Code refused to apply the workspace edit.");
+    // The last-moment create check above narrows this to a race between it and
+    // `applyEdit`; VS Code does not promise rollback for a refused bulk edit,
+    // so the message must not claim the tree is untouched.
+    throw new ApplyFailure(
+      "after-edit",
+      "VS Code refused to apply the workspace edit. Some files may have changed; check them before retrying.",
+    );
   }
 
-  // Persist changes while preserving the editor undo stack.
+  // Persist changes while preserving the editor undo stack. `save()` reports a
+  // refusal with `false`, not an exception: treating it as success would tell
+  // the agent "Applied" while the disk still holds the old text.
+  const failedSaves: string[] = [];
   for (const uri of touched) {
-    const doc = await vscode.workspace.openTextDocument(uri);
-    await doc.save();
+    try {
+      const doc = await vscode.workspace.openTextDocument(uri);
+      // `save()` reports a refusal with `false`; a host that returns nothing is
+      // treated as saved, which matches the documented `Promise<boolean>`.
+      if ((await doc.save()) === false) {
+        failedSaves.push(uri.fsPath);
+      }
+    } catch {
+      failedSaves.push(uri.fsPath);
+    }
+  }
+  if (failedSaves.length > 0) {
+    throw new ApplyFailure(
+      "after-edit",
+      `VS Code applied the edit but could not save: ${failedSaves.join(", ")}. Some files may have changed; check them before retrying.`,
+    );
   }
 
   return { modified, created, deleted };

@@ -42,7 +42,8 @@ export type {
   SnapshotOptions,
 } from "./types";
 
-export { findBufferOverride, isSameFile } from "./files";
+export { ApplyFailure, type ApplyFailurePhase } from "./errors";
+export { findBufferOverride, isFileDocument, isSameFile } from "./files";
 export { fingerprintDiff, parseDiffBlocks } from "./parser";
 
 // ============================================================================

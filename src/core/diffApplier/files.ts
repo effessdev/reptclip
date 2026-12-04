@@ -127,6 +127,20 @@ export async function hasDiskChanges(
   return false;
 }
 
+/** Schemes whose documents map to a real file on disk. */
+const FILE_SCHEMES = new Set(["file", "vscode-remote"]);
+
+/**
+ * Whether this document addresses a file the extension may write. Remote
+ * workspaces use `vscode-remote` in the extension host that owns the file, so it
+ * shares the `fsPath` namespace. `vscode-vfs` is deliberately absent: it has no
+ * node-fs path, and an override from it would mask the local file at the same
+ * spelling.
+ */
+export function isFileDocument(uri: { scheme: string }): boolean {
+  return FILE_SCHEMES.has(uri.scheme);
+}
+
 export async function isSameFile(
   first: string,
   second: string,

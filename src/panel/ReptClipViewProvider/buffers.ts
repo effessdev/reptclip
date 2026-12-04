@@ -4,7 +4,7 @@
 
 import * as vscode from "vscode";
 import * as fs from "fs/promises";
-import { isSameFile } from "../../core/diffApplier";
+import { isFileDocument, isSameFile } from "../../core/diffApplier";
 
 /**
  * Snapshot of every file-backed document. Dirty buffers replace the stale
@@ -17,8 +17,8 @@ export function captureBuffers(
   buffers: Map<string, string>;
   assertCurrent: (paths: readonly string[]) => Promise<void>;
 } {
-  const documents = vscode.workspace.textDocuments.filter(
-    (document) => document.uri.scheme === "file",
+  const documents = vscode.workspace.textDocuments.filter((document) =>
+    isFileDocument(document.uri),
   );
   const buffers = new Map<string, string>();
   const versions = new Map<string, number>();
@@ -57,7 +57,24 @@ export function captureBuffers(
           );
         }
       }
+      // Only documents that are part of this operation can invalidate it: an
+      // unrelated editor may change while the preview is open, and refusing
+      // then would blame the user for editing another file.
+      const affected = new Set<vscode.TextDocument>();
       for (const document of documents) {
+        const documentPath = document.uri.fsPath;
+        if (paths.includes(documentPath)) {
+          affected.add(document);
+          continue;
+        }
+        for (const path of paths) {
+          if (await sameFile(documentPath, path)) {
+            affected.add(document);
+            break;
+          }
+        }
+      }
+      for (const document of affected) {
         if (versions.get(document.uri.toString()) !== document.version) {
           throw new Error(
             "A file changed while the diff was being prepared, so nothing was applied. Copy the block again, then run Execute again.",

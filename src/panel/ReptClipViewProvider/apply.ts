@@ -6,6 +6,7 @@ import * as vscode from "vscode";
 import { withLock } from "../../core/util/applyQueue";
 import { copyToClipboard } from "../clipboard";
 import {
+  ApplyFailure,
   applyDiffs,
   fingerprintDiff,
   formatDestructiveOperation,
@@ -167,6 +168,11 @@ export async function runWriteBlock(
         success: true,
         statusText: `${summary} The result could not be recorded (undo may be unavailable): ${message_}`,
       };
+    }
+    if (err instanceof ApplyFailure && err.phase === "after-edit") {
+      // The edit already ran (or was refused after it): never claim "no files
+      // were changed", and do not paste a claim the tree is untouched.
+      return { success: false, statusText: message_ };
     }
     const copiedText = `Not applied. No files were changed. ${message_}`;
     await copyToClipboard(copiedText);

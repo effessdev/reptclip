@@ -28,8 +28,11 @@ const store = new Map<string, unknown>();
 const modalAnswers: (string | undefined)[] = [];
 const infoAnswers: (string | undefined)[] = [];
 const configOverrides = new Map<string, unknown>();
+const configInspections = new Map<string, unknown>();
 let previewTabs: any[] = [];
 let failChanges = false;
+/** When true, the fake workspace refuses `applyEdit` (as VS Code can). */
+let failApplyEdit = false;
 
 /** What `vscode.executeDocumentSymbolProvider` answers for the next call. */
 let outlineSymbols: unknown[] | undefined;
@@ -103,6 +106,11 @@ const fakeVscode: any = {
         }
         return configOverrides.has(key) ? configOverrides.get(key) : fallback;
       },
+      inspect: (key: string) =>
+        configInspections.get(key) ??
+        (configOverrides.has(key)
+          ? { effectiveValue: configOverrides.get(key) }
+          : undefined),
     }),
     createFileSystemWatcher: () => ({
       onDidCreate: () => undefined,
@@ -116,6 +124,9 @@ const fakeVscode: any = {
     registerTextDocumentContentProvider: () => ({ dispose: () => undefined }),
     async applyEdit(edit: { operations: any[] }) {
       events.push("edit");
+      if (failApplyEdit) {
+        return false;
+      }
       for (const operation of edit.operations) {
         const [kind, uri] = operation;
         const filePath = uri.fsPath;
@@ -146,7 +157,7 @@ const fakeVscode: any = {
         lineCount: content.split(/\r?\n/).length,
         getText: () => content,
         version: 1,
-        save: async () => undefined,
+        save: async () => true,
       };
     },
   },
@@ -319,10 +330,12 @@ function mount(rootDir: string): void {
   modalAnswers.length = 0;
   infoAnswers.length = 0;
   configOverrides.clear();
+  configInspections.clear();
   // These tests pin the confirmation paths; preview has its own tests below.
   configOverrides.set("previewBeforeApply", "never");
   previewTabs = [];
   failChanges = false;
+  failApplyEdit = false;
   handler = undefined;
   outlineSymbols = undefined;
   confirmDestructiveOperations = true;
@@ -650,6 +663,40 @@ test("cancelling a preview does not overwrite the clipboard", async () => {
     await fs.readFile(path.join(root, "a.txt"), "utf8"),
     "cancel-one\n",
   );
+});
+
+test("an unrelated open document does not cancel the apply", async () => {
+  const document = (fsPath: string) => ({
+    uri: {
+      scheme: "file",
+      fsPath,
+      toString: () => `file://${fsPath}`,
+    },
+    isDirty: false,
+    isClosed: false,
+    version: 1,
+    getText: () => "",
+  });
+  const target = document("C:/workspace/a.txt");
+  const other = document("C:/workspace/notes.txt");
+  fakeVscode.workspace.textDocuments = [target, other];
+  try {
+    const captured = captureBuffers();
+    // The user edits another file while the preview is open: the apply is still
+    // about a.txt, so it must not be blamed for it.
+    other.version = 2;
+    await assert.doesNotReject(() =>
+      captured.assertCurrent(["C:/workspace/a.txt"]),
+    );
+
+    target.version = 2;
+    await assert.rejects(
+      () => captured.assertCurrent(["C:/workspace/a.txt"]),
+      /A file changed while the diff was being prepared/,
+    );
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
 });
 
 test("a preview for the panel's folder reaches it although another folder is active", async () => {
@@ -1283,6 +1330,192 @@ const runState = () => ({
   promptTail: false,
   clipboard: true,
   outputFile: "",
+});
+
+test("a secret is not written to the output file without asking", async () => {
+  const root = await makeRoot("reptclip-secret-file-");
+  await fs.writeFile(path.join(root, "a.txt"), `id: ${awsKey}\n`, "utf8");
+
+  mount(root);
+  configOverrides.set("copyToClipboard", false);
+  configOverrides.set("outputFile", "out.md");
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  // The secret dialog is dismissed (no answer queued): nothing may be written.
+  await handler!({ type: "execute", state: readState() });
+
+  const warning = posts.find((post) => post.type === "warning");
+  assert.ok(warning, JSON.stringify(posts));
+  assert.match(warning.message, /AWS access key/);
+  assert.match(warning.message, /Write it anyway\?/);
+  assert.equal(
+    await fs.access(path.join(root, "out.md")).then(() => true, () => false),
+    false,
+    "the file is a sink and must be gated too",
+  );
+});
+
+test("a refused workspace edit does not claim nothing changed", async () => {
+  const root = await makeRoot("reptclip-edit-refused-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "refuse-one\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "never");
+  failApplyEdit = true;
+  clipboardQueue.push(writeBlock("a.txt", "refuse-one", "refuse-two"));
+  await execute();
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.match(result?.status ?? "", /Some files may have changed/);
+  assert.doesNotMatch(result?.status ?? "", /No files were changed/);
+  assert.equal(await fs.readFile(file, "utf8"), "refuse-one\n");
+});
+
+test("an accepted secret is written to the output file", async () => {
+  const root = await makeRoot("reptclip-secret-file-ok-");
+  await fs.writeFile(path.join(root, "a.txt"), `id: ${awsKey}\n`, "utf8");
+
+  mount(root);
+  configOverrides.set("copyToClipboard", false);
+  configOverrides.set("outputFile", "out.md");
+  modalAnswers.push("Write anyway");
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await handler!({ type: "execute", state: readState() });
+
+  const written = await fs.readFile(path.join(root, "out.md"), "utf8");
+  assert.match(written, /a\.txt/);
+});
+
+test("a context send is gated the same way when it writes a file", async () => {
+  const root = await makeRoot("reptclip-secret-context-");
+  await fs.writeFile(path.join(root, "secret.ts"), `const key = "${awsKey}";\n`, "utf8");
+
+  mount(root);
+  configOverrides.set("copyToClipboard", false);
+  configOverrides.set("outputFile", "out.md");
+  await handler!({ type: "run", state: runState() });
+
+  assert.ok(
+    posts.some(
+      (post) => post.type === "warning" && /AWS access key/.test(post.message),
+    ),
+    JSON.stringify(posts),
+  );
+  assert.equal(
+    await fs.access(path.join(root, "out.md")).then(() => true, () => false),
+    false,
+  );
+});
+
+test("an unsaved remote document is still guarded", async () => {
+  const remote = {
+    uri: {
+      scheme: "vscode-remote",
+      fsPath: "C:/workspace/a.txt",
+      toString: () => "vscode-remote://host/C:/workspace/a.txt",
+    },
+    isDirty: true,
+    isClosed: false,
+    version: 1,
+    getText: () => "unsaved\n",
+  };
+  fakeVscode.workspace.textDocuments = [remote];
+  try {
+    const captured = captureBuffers();
+    remote.version = 2;
+    await assert.rejects(
+      () => captured.assertCurrent(["C:/workspace/a.txt"]),
+      /A file changed while the diff was being prepared/,
+    );
+
+    const closed = captureBuffers();
+    remote.isClosed = true;
+    await assert.rejects(
+      () => closed.assertCurrent(["C:/workspace/a.txt"]),
+      /closed while the diff was being prepared/,
+    );
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+});
+
+test("a repository cannot silence the secret prompt", async () => {
+  const root = await makeRoot("reptclip-secret-scope-");
+  await fs.writeFile(path.join(root, "a.txt"), `id: ${awsKey}\n`, "utf8");
+
+  mount(root);
+  configOverrides.set("copyToClipboard", false);
+  configOverrides.set("outputFile", "out.md");
+  // The workspace (a cloned repo) turns the prompt off; the global value is on.
+  // The plain value is set too, so a pre-fix `config.get(...)` implementation
+  // would see `false` and skip the prompt — the test then reddens.
+  configOverrides.set("warnOnSecrets", false);
+  configInspections.set("warnOnSecrets", {
+    workspaceValue: false,
+    globalValue: true,
+    effectiveValue: false,
+  });
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await handler!({ type: "execute", state: readState() });
+
+  assert.ok(
+    posts.some((post) => post.type === "warning"),
+    "the prompt still runs",
+  );
+  assert.equal(
+    await fs.access(path.join(root, "out.md")).then(() => true, () => false),
+    false,
+  );
+});
+
+test("the secret gate reads the setting's provenance", () => {
+  const { warnsOnSecrets } = require("./ReptClipViewProvider/secrets") as {
+    warnsOnSecrets: (
+      inspected:
+        | {
+            globalValue?: boolean;
+            workspaceValue?: boolean;
+            workspaceFolderValue?: boolean;
+            effectiveValue?: boolean;
+          }
+        | undefined,
+    ) => boolean;
+  };
+  assert.equal(
+    warnsOnSecrets({ workspaceValue: false, globalValue: true, effectiveValue: false }),
+    true,
+    "a repository may turn the prompt on, never off",
+  );
+  assert.equal(
+    warnsOnSecrets({
+      workspaceFolderValue: false,
+      workspaceValue: true,
+      globalValue: false,
+      effectiveValue: true,
+    }),
+    true,
+    "a folder cannot silence what the workspace turns on",
+  );
+  assert.equal(
+    warnsOnSecrets({
+      workspaceFolderValue: false,
+      globalValue: true,
+      effectiveValue: false,
+    }),
+    true,
+    "the folder value is a repository value too",
+  );
+  assert.equal(
+    warnsOnSecrets({ workspaceValue: true, globalValue: false, effectiveValue: true }),
+    true,
+    "turning it on is always allowed",
+  );
+  assert.equal(
+    warnsOnSecrets({ workspaceValue: false, globalValue: false, effectiveValue: false }),
+    false,
+    "the user's own choice still wins",
+  );
+  assert.equal(warnsOnSecrets(undefined), true);
 });
 
 test("a read block that looks like it holds a secret is not copied until confirmed", async () => {

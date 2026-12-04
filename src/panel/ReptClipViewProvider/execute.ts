@@ -114,8 +114,8 @@ export async function handleExecute(
 
   let outcome: Awaited<ReturnType<typeof runWriteBlock>>;
   // Only a write can conflict with undo/redo; a read block must not claim one.
-  onWriteState?.(true);
   try {
+    onWriteState?.(true);
     outcome = await runWriteBlock(
       rootDir,
       parsed.body,

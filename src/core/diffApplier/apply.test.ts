@@ -19,8 +19,12 @@ const originalLoad = (Module as any)._load;
 /** Documents handed out by the fake `openTextDocument`, oldest first. */
 const openedDocuments: any[] = [];
 
+/** When true, the fake document refuses to save (read-only disk). */
+let saveFails = false;
+
 test.beforeEach(() => {
   openedDocuments.length = 0;
+  saveFails = false;
 });
 
 const fakeVscode = {
@@ -65,8 +69,8 @@ const fakeVscode = {
       this.operations.push(["deleteFile", uri]);
     }
 
-    createFile(uri: { fsPath: string }) {
-      this.operations.push(["createFile", uri]);
+    createFile(uri: { fsPath: string }, options?: { overwrite?: boolean }) {
+      this.operations.push(["createFile", uri, options]);
     }
 
     insert(uri: { fsPath: string }, position: any, text: string) {
@@ -85,6 +89,13 @@ const fakeVscode = {
         const filePath = uri.fsPath;
 
         if (kind === "createFile") {
+          // Honour the production flags: a create without overwrite fails when
+          // the path exists, and VS Code then refuses the whole edit.
+          const [, , options] = operation;
+          const exists = await fs.access(filePath).then(() => true, () => false);
+          if (exists && options?.overwrite !== true) {
+            return false;
+          }
           await fs.writeFile(filePath, "", "utf8");
           continue;
         }
@@ -116,7 +127,7 @@ const fakeVscode = {
         uri,
         lineCount: content.split(/\r?\n/).length,
         version: 1,
-        save: async () => undefined,
+        save: async () => !saveFails,
       };
       openedDocuments.push(document);
       return document;
@@ -605,6 +616,77 @@ test("a target edited after the last disk check is refused", async () => {
   );
   assert.ok(bumps > 0, "the target must have been opened for the edit");
   assert.equal(await fs.readFile(filePath, "utf8"), "one\n");
+});
+
+test("a file that appears at the last moment is not overwritten", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-late-create-"));
+  const filePath = path.join(rootDir, "new.txt");
+  let attempts = 0;
+
+  // The plan says "create", the disk check sees no file, and then another tool
+  // creates it before the workspace edit runs: the create must fail, not
+  // replace content the checkpoint could not restore.
+  await assert.rejects(
+    () =>
+      applyDiffs(
+        rootDir,
+        "new.txt\n<<<<<<< SEARCH\n=======\nfrom the diff\n>>>>>>> REPLACE\n",
+        {
+          assertBuffersCurrent: () => {
+            // The hook runs twice: before the plans are committed and again
+            // just before the edit. Create the file in the second window, the
+            // one the re-read cannot see.
+            attempts += 1;
+            if (attempts === 2) {
+              writeFileSync(filePath, "someone else's\n", "utf8");
+            }
+          },
+        },
+      ),
+    /Files changed while the diff was being prepared: new\.txt\. Nothing was applied\./,
+  );
+  assert.equal(await fs.readFile(filePath, "utf8"), "someone else's\n");
+});
+
+test("a refused save is reported as partial, not as applied", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-save-fails-"));
+  const filePath = path.join(rootDir, "a.txt");
+  await fs.writeFile(filePath, "one\n", "utf8");
+  saveFails = true;
+
+  await assert.rejects(
+    () =>
+      applyDiffs(rootDir, "a.txt\n<<<<<<< SEARCH\none\n=======\ntwo\n>>>>>>> REPLACE\n"),
+    /applied the edit but could not save.*Some files may have changed/,
+  );
+});
+
+test("a late create does not take a modify with it", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-late-mixed-"));
+  const file = path.join(rootDir, "a.txt");
+  const created = path.join(rootDir, "new.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+  let attempts = 0;
+
+  await assert.rejects(
+    () =>
+      applyDiffs(
+        rootDir,
+        "a.txt\n<<<<<<< SEARCH\none\n=======\ntwo\n>>>>>>> REPLACE\n\n" +
+          "new.txt\n<<<<<<< SEARCH\n=======\nfrom the diff\n>>>>>>> REPLACE\n",
+        {
+          assertBuffersCurrent: () => {
+            attempts += 1;
+            if (attempts === 2) {
+              writeFileSync(created, "foreign\n", "utf8");
+            }
+          },
+        },
+      ),
+    /Files changed while the diff was being prepared: new\.txt\. Nothing was applied\./,
+  );
+  assert.equal(await fs.readFile(file, "utf8"), "one\n", "the modify did not run");
+  assert.equal(await fs.readFile(created, "utf8"), "foreign\n");
 });
 
 test("a move out of a protection file reports the move to the ignore dialog", async () => {
