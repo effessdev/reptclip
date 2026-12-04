@@ -33,6 +33,9 @@ export const OPEN_TIMEOUT_MS = 10 * 1000;
 /** How long the "first of N" confirmation may hold the write lock. */
 export const INCOMPLETE_TIMEOUT_MS = 2 * 60 * 1000;
 
+/** How often the editor is asked for the tab while waiting for it. */
+export const VISIBLE_POLL_MS = 50;
+
 /** How long to wait for the editor to register the preview tab. */
 const VISIBLE_TIMEOUT_MS = 500;
 
@@ -222,9 +225,11 @@ async function waitForVisible(
   }
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
+    // Not unref'd: this promise is awaited, so the timer is the only thing that
+    // can resolve it. An unref'd timer lets the event loop drain, and the await
+    // is then pending forever instead of settling after 50 ms.
     await new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, 50);
-      timer.unref?.();
+      setTimeout(resolve, VISIBLE_POLL_MS);
     });
     if (previewIsVisible(title, session)) {
       return true;

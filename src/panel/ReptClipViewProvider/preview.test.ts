@@ -190,6 +190,7 @@ const {
   PREVIEW_TIMEOUT_MS,
   OPEN_TIMEOUT_MS,
   INCOMPLETE_TIMEOUT_MS,
+  VISIBLE_POLL_MS,
 } = require("./preview") as typeof import("./preview");
 
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
@@ -320,6 +321,39 @@ test("a command that resolves without a tab is not 'shown'", async () => {
     () => showPreview("C:/workspace", request()),
     /could not be opened/,
   );
+});
+
+test("the visibility poll keeps its timer referenced", async () => {
+  silentChanges = true;
+  const realSetTimeout = globalThis.setTimeout;
+  const timers: Array<{ ms: number | undefined; referenced: boolean }> = [];
+  globalThis.setTimeout = ((fn: () => void, ms?: number) => {
+    const handle = realSetTimeout(fn, ms);
+    // Read the reference count one macrotask later: the poll does
+    // `setTimeout(...)` and `unref()` in the same synchronous step, and a
+    // timer that already fired reports hasRef() === false for a different
+    // reason, so the state is sampled while the timer is still pending. A
+    // macrotask also sees a deferred `unref()` queued behind the call.
+    setImmediate(() => timers.push({ ms, referenced: handle.hasRef() }));
+    return handle;
+  }) as any;
+  try {
+    await assert.rejects(
+      () => showPreview("C:/workspace", request()),
+      /could not be opened/,
+    );
+  } finally {
+    globalThis.setTimeout = realSetTimeout;
+  }
+
+  // An unref'd timer does not keep the loop alive, so the 50 ms step it is
+  // supposed to resolve can never settle: that is how the Node 22 job failed
+  // while Node 24 passed. A reference count of zero is the defect itself.
+  const poll = timers.filter((timer) => timer.ms === VISIBLE_POLL_MS);
+  assert.ok(poll.length > 0, "the poll must set a timer");
+  for (const timer of poll) {
+    assert.equal(timer.referenced, true, "the poll timer must keep the loop");
+  }
 });
 
 test("a tab from an earlier preview cannot count as this one's", { timeout: 10_000 }, async () => {
