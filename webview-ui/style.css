@@ -3,6 +3,10 @@
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
+/* ================================================
+   1. RESET & ROOT LAYOUT
+   ================================================ */
+
 html,
 body {
   height: 100%;
@@ -22,6 +26,10 @@ body {
   box-sizing: border-box;
   overflow: hidden;
 }
+
+/* ================================================
+   2. SCROLLABLE CONTENT WRAPPER
+   ================================================ */
 
 .content {
   display: flex;
@@ -61,6 +69,10 @@ body {
   );
 }
 
+/* ================================================
+   3. WARNING BANNER
+   ================================================ */
+
 .warning {
   background: var(--vscode-inputValidation-warningBackground);
   border: 1px solid var(--vscode-inputValidation-warningBorder);
@@ -70,9 +82,51 @@ body {
   font-size: 0.9em;
 }
 
+/* ================================================
+   4. GENERIC SECTION WRAPPER & LABELS
+   ================================================ */
+
 .section {
   margin-bottom: 10px;
 }
+
+.section > label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.85em;
+  opacity: 0.85;
+  margin: 0 0 4px 0;
+  padding: 0;
+}
+
+/* ================================================
+   5. TEXT INPUT CONTROLS
+   ================================================ */
+
+textarea,
+input[type="text"] {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  border: 1px solid var(--vscode-input-border, transparent);
+  border-radius: 2px;
+  padding: 4px 6px;
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: var(--vscode-editor-font-size, 1em);
+}
+
+textarea:focus,
+input[type="text"]:focus {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+
+/* ================================================
+   6. ATTACH / EXCLUDE PATTERN EDITORS
+   (two-column layout, the resize divider between them, single-column
+   fallback, and the match/no-match token highlighting inside each box)
+   ================================================ */
 
 .pattern-pair {
   --pattern-split: 50%;
@@ -105,12 +159,6 @@ body {
   flex-basis: calc(100% - var(--pattern-split) - 4px);
 }
 
-/* CSS attachment column styling is independent of the opposite exclude column. */
-.pattern-column--attach {
-  flex-basis: calc(var(--pattern-split) - 4px);
-  max-width: calc(var(--pattern-split) - 4px);
-}
-
 .pattern-divider {
   position: relative;
   flex: 0 0 10px;
@@ -137,40 +185,13 @@ body {
   background: var(--vscode-focusBorder, rgba(255, 255, 255, 0.4));
 }
 
-.section > label {
-  display: block;
-  font-weight: 600;
-  font-size: 0.85em;
-  opacity: 0.85;
-  margin: 0 0 4px 0;
-  padding: 0;
-}
-
 .pattern-column > label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-textarea,
-input[type="text"] {
-  width: 100%;
-  box-sizing: border-box;
-  background: var(--vscode-input-background);
-  color: var(--vscode-input-foreground);
-  border: 1px solid var(--vscode-input-border, transparent);
-  border-radius: 2px;
-  padding: 4px 6px;
-  font-family: var(--vscode-editor-font-family, monospace);
-  font-size: var(--vscode-editor-font-size, 1em);
-}
-
-textarea:focus,
-input[type="text"]:focus {
-  outline: 1px solid var(--vscode-focusBorder);
-  outline-offset: -1px;
-}
-
+/* Single-column fallback when the "exclude" field is hidden entirely. */
 body.hide-exclude-field .pattern-divider {
   display: none;
 }
@@ -180,9 +201,73 @@ body.hide-exclude-field .pattern-column--attach {
   max-width: none;
 }
 
-/* Base layout for the status + attach/exclude row, applied at every
-   panel width including the sidebar: stacked in a column with the
-   pattern-pair (attach/exclude) on top and the status below it. */
+/* --- Token highlighting inside the attach/exclude boxes -----------------
+   The backdrop mirrors the textarea's text with a colored span per token;
+   the textarea text is made transparent so only the backdrop shows, while
+   the textarea still handles editing/caret/selection. The shared metrics
+   rule keeps the two layers pixel-aligned (a mismatch causes the
+   highlighted text to drift). */
+.pattern-editor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, transparent);
+  border-radius: 2px;
+}
+
+.pattern-editor textarea,
+.pattern-backdrop {
+  margin: 0;
+  border: 0;
+  padding: 4px 6px;
+  box-sizing: border-box;
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: var(--vscode-editor-font-size, 1em);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.pattern-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--vscode-input-foreground);
+}
+
+.pattern-editor textarea {
+  position: relative;
+  display: block;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--vscode-input-foreground);
+  resize: none;
+}
+
+.hl-match {
+  color: var(--vscode-charts-green, #73c991);
+}
+
+.hl-nomatch {
+  color: var(--vscode-charts-yellow, #e5c07b);
+}
+
+/* ================================================
+   7. TOP ROW: STATUS + PATTERN EDITORS (RESPONSIVE)
+   Base layout for the status + attach/exclude row, applied at every panel
+   width including the sidebar: stacked in a column with the pattern-pair
+   (attach/exclude) on top and the status below it.
+   ================================================ */
+
 .top-row {
   display: flex;
   flex-direction: column;
@@ -296,137 +381,57 @@ body.hide-exclude-field .pattern-column--attach {
   }
 }
 
-/* Narrow-panel layout for the BOTTOM bar (Context, Execute, checkboxes,
-   undo/redo). This breakpoint is intentionally independent of the top-bar
-   one above: the actions row is a single nowrap flex row that only fits in
-   a wide bottom panel, so below this width it reflows into stacked rows
-   instead of overflowing or clipping. `order` lets this happen without
-   touching the DOM. Adjust the 600px value here to change when the bottom
-   bar reflows without affecting the top bar. */
-@media (max-width: 600px) {
-  .actions {
-    flex-wrap: wrap;
-    row-gap: 8px;
-  }
+/* --- Status message text (base look, independent of its position above) */
 
-  .actions button#runBtn {
-    order: 2;
-    flex: 1 1 0;
-    white-space: normal;
-    padding: 6px 8px;
-    text-align: center;
-    margin-left: 0;
-  }
-
-  .actions button#executeBtn {
-    order: 3;
-    flex: 1 1 0;
-    white-space: normal;
-    padding: 6px 8px;
-    text-align: center;
-  }
-
-  .actions .actions-tools {
-    order: 1;
-    flex: 1 1 100%;
-    margin-left: 0;
-  }
-
-  .actions .section.checkboxes {
-    margin-bottom: 0;
-  }
-
-  button#runBtn .label-full,
-  button#executeBtn .label-full {
-    display: none;
-  }
-
-  button#runBtn .label-short,
-  button#executeBtn .label-short {
-    display: inline;
-  }
-}
-
-/* Independent breakpoint for the tools group (checkboxes + undo/redo).
-   Before this width they sit side by side horizontally on the right of the
-   actions row; below it they stack vertically on their own full-width row.
-   This is intentionally separate from the 600px actions-row breakpoint so
-   the two can be tuned independently. Adjust the 700px value here. */
-@media (max-width: 350px) {
-  .actions .actions-tools {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .actions .undo-redo-group {
-    margin-left: 0;
-    justify-content: flex-start;
-  }
-}
-
-/* Token highlighting for the attach/exclude boxes. The backdrop mirrors the
-   textarea's text with a colored span per token; the textarea text is made
-   transparent so only the backdrop shows, while the textarea still handles
-   editing/caret/selection. The shared metrics rule keeps the two layers
-   pixel-aligned (a mismatch causes the highlighted text to drift). */
-.pattern-editor {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
-  background: var(--vscode-input-background);
-  border: 1px solid var(--vscode-input-border, transparent);
-  border-radius: 2px;
-}
-
-.pattern-editor textarea,
-.pattern-backdrop {
-  margin: 0;
-  border: 0;
-  padding: 4px 6px;
-  box-sizing: border-box;
-  font-family: var(--vscode-editor-font-family, monospace);
-  font-size: var(--vscode-editor-font-size, 1em);
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  word-break: break-all;
-}
-
-.pattern-backdrop {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  color: var(--vscode-input-foreground);
-}
-
-.pattern-editor textarea {
-  position: relative;
+.status {
   display: block;
-  width: 100%;
   flex: 1 1 auto;
-  min-height: 0;
+  min-width: 0;
   overflow-y: auto;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+  font-size: 0.85em;
+  opacity: 0.85;
+}
+
+.status::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.status::-webkit-scrollbar-track {
   background: transparent;
-  color: transparent;
-  caret-color: var(--vscode-input-foreground);
-  resize: none;
 }
 
-.hl-match {
-  color: var(--vscode-charts-green, #73c991);
+.status::-webkit-scrollbar-thumb {
+  background: var(
+    --vscode-scrollbarSlider-background,
+    rgba(128, 128, 128, 0.6)
+  );
+  border-radius: 999px;
 }
 
-.hl-nomatch {
-  color: var(--vscode-charts-yellow, #e5c07b);
+.status::-webkit-scrollbar-thumb:hover {
+  background: var(
+    --vscode-scrollbarSlider-hoverBackground,
+    rgba(128, 128, 128, 0.8)
+  );
 }
 
-/* Section 3: checkboxes flow like normal text instead of stacking as a
-   list, to save vertical space in a narrow bottom panel. Spacing here is
-   fully explicit (not inherited line-height) so every checkbox label
-   lines up with the same margins/padding regardless of wrapping. */
+.status--error {
+  color: var(--vscode-errorForeground);
+  opacity: 1;
+}
+
+/* ================================================
+   8. BOTTOM ACTION BAR: CHECKBOXES, BUTTONS, UNDO/REDO (RESPONSIVE)
+   ================================================ */
+
+/* --- Checkboxes: flow like normal text instead of stacking as a list, to
+   save vertical space in a narrow bottom panel. Spacing here is fully
+   explicit (not inherited line-height) so every checkbox label lines up
+   with the same margins/padding regardless of wrapping. */
 .checkboxes {
   line-height: 1.5;
 }
@@ -484,6 +489,8 @@ body.hide-exclude-field .pattern-column--attach {
 .checkboxes input[type="checkbox"]:focus {
   outline: none;
 }
+
+/* --- Actions row (holds Context/Execute buttons, checkboxes, undo/redo) - */
 
 .actions {
   display: flex;
@@ -609,50 +616,80 @@ button#redoBtn:disabled {
   cursor: not-allowed;
 }
 
-.status {
-  display: block;
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-y: auto;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-  white-space: normal;
-  font-size: 0.85em;
-  opacity: 0.85;
+/* Narrow-panel layout for the BOTTOM bar (Context, Execute, checkboxes,
+   undo/redo). This breakpoint is intentionally independent of the top-bar
+   one above: the actions row is a single nowrap flex row that only fits in
+   a wide bottom panel, so below this width it reflows into stacked rows
+   instead of overflowing or clipping. `order` lets this happen without
+   touching the DOM. Adjust the 600px value here to change when the bottom
+   bar reflows without affecting the top bar. */
+@media (max-width: 600px) {
+  .actions {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .actions button#runBtn {
+    order: 2;
+    flex: 1 1 0;
+    white-space: normal;
+    padding: 6px 8px;
+    text-align: center;
+    margin-left: 0;
+  }
+
+  .actions button#executeBtn {
+    order: 3;
+    flex: 1 1 0;
+    white-space: normal;
+    padding: 6px 8px;
+    text-align: center;
+  }
+
+  .actions .actions-tools {
+    order: 1;
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+
+  .actions .section.checkboxes {
+    margin-bottom: 0;
+  }
+
+  button#runBtn .label-full,
+  button#executeBtn .label-full {
+    display: none;
+  }
+
+  button#runBtn .label-short,
+  button#executeBtn .label-short {
+    display: inline;
+  }
 }
 
-.status::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* Independent breakpoint for the tools group (checkboxes + undo/redo).
+   Before this width they sit side by side horizontally on the right of the
+   actions row; below it they stack vertically on their own full-width row.
+   This is intentionally separate from the 600px actions-row breakpoint so
+   the two can be tuned independently. Adjust the 700px value here. */
+@media (max-width: 350px) {
+  .actions .actions-tools {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .actions .undo-redo-group {
+    margin-left: 0;
+    justify-content: flex-start;
+  }
 }
 
-.status::-webkit-scrollbar-track {
-  background: transparent;
-}
+/* ================================================
+   9. AUTOCOMPLETE SUGGESTIONS DROPDOWN
+   Fixed-positioned in viewport coordinates; main.js places it next to the
+   line being typed and sizes it to the webview (see positionSuggestions).
+   ================================================ */
 
-.status::-webkit-scrollbar-thumb {
-  background: var(
-    --vscode-scrollbarSlider-background,
-    rgba(128, 128, 128, 0.6)
-  );
-  border-radius: 999px;
-}
-
-.status::-webkit-scrollbar-thumb:hover {
-  background: var(
-    --vscode-scrollbarSlider-hoverBackground,
-    rgba(128, 128, 128, 0.8)
-  );
-}
-
-.status--error {
-  color: var(--vscode-errorForeground);
-  opacity: 1;
-}
-
-/* Autocomplete dropdown for the attach/exclude boxes. Fixed-positioned in
-   viewport coordinates; main.js places it next to the line being typed and
-   sizes it to the webview (see positionSuggestions). */
 .suggest {
   position: fixed;
   z-index: 10;
