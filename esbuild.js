@@ -14,7 +14,6 @@ async function main() {
     target: "node18",
     outfile: "dist/extension.js",
     external: ["vscode"],
-    loader: { ".md": "text" },
     logLevel: "info",
   });
 

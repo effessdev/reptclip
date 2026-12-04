@@ -65,23 +65,7 @@ export function getHtml(
   </div>
 
   <div class="actions">
-    <button id="runBtn" type="button"><span class="label-full">Initial Context</span><span class="label-short">Context</span></button>
-    <button id="executeBtn" type="button" title='Run a "block-type: read" (cat/outline/grep/read-lines) or "block-type: write" (Search/Replace) block from the clipboard'><span class="label-full">Execute Block</span><span class="label-short">Execute</span></button>
     <div class="actions-tools">
-      <section class="section checkboxes">
-        <label class="checkbox">
-          <input type="checkbox" id="diffFormat" />
-          <span>AI instructions</span>
-        </label>
-        <label class="checkbox">
-          <input type="checkbox" id="structure" />
-          <span>Project structure</span>
-        </label>
-        <label class="checkbox">
-          <input type="checkbox" id="files" />
-          <span>Files</span>
-        </label>
-      </section>
       <span class="undo-redo-group">
         <button id="undoBtn" type="button" title="Undo the last applied diff" aria-label="Undo" disabled>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -96,7 +80,23 @@ export function getHtml(
           </svg>
         </button>
       </span>
+      <section class="section checkboxes">
+        <label class="checkbox">
+          <input type="checkbox" id="diffFormat" />
+          <span>AI instructions</span>
+        </label>
+        <label class="checkbox">
+          <input type="checkbox" id="structure" />
+          <span>Project structure</span>
+        </label>
+        <label class="checkbox">
+          <input type="checkbox" id="files" />
+          <span>Files</span>
+        </label>
+      </section>
     </div>
+    <button id="runBtn" type="button"><span class="label-full">Initial Context</span><span class="label-short">Context</span></button>
+    <button id="executeBtn" type="button" title='Run a "block-type: read" (cat/outline/grep/read-lines) or "block-type: write" (Search/Replace) block from the clipboard'><span class="label-full">Execute Block</span><span class="label-short">Execute</span></button>
   </div>
 
   <div id="suggest" class="suggest" role="listbox" hidden></div>

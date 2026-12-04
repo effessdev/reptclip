@@ -251,16 +251,10 @@ test.after(() => {
   (Module as any)._load = originalLoad;
 });
 
-// The panel pulls in markdownBuilder, which imports ai-instructions.md as text
-// (esbuild does that at build time; here the loader is registered by hand).
-(require as any).extensions[".md"] = (module: any, filename: string) => {
-  const source = require("node:fs").readFileSync(filename, "utf8");
-  module._compile(`module.exports = ${JSON.stringify(source)};`, filename);
-};
-
 const { ReptclipViewProvider } =
   require("./ReptClipViewProvider") as typeof import("./ReptClipViewProvider");
-const lastExecution = require("./ReptClipViewProvider/lastExecution") as typeof import("./ReptClipViewProvider/lastExecution");
+const lastExecution =
+  require("./ReptClipViewProvider/lastExecution") as typeof import("./ReptClipViewProvider/lastExecution");
 const { projectKey } = require("./projectKey") as typeof import("./projectKey");
 const { captureBuffers } = require("./ReptClipViewProvider/buffers") as typeof import("./ReptClipViewProvider/buffers");
 
@@ -1172,7 +1166,6 @@ test("a read-lines in a later click notices the file moved since its outline", a
   );
 });
 
-
 test("a second Execute click retries the block after an error", async () => {
   const root = await makeRoot("reptclip-retry-error-");
   const file = path.join(root, "a.txt");
@@ -1442,9 +1435,15 @@ test("a click resolves the record it saw, not a newer one", () => {
 
   // A clipboard equal to the newer record's output must not run it: this
   // click never saw that record, so the text is parsed as a block and fails.
-  assert.equal(lastExecution.resolveExecution("new output", seen), "new output");
+  assert.equal(
+    lastExecution.resolveExecution("new output", seen),
+    "new output",
+  );
   assert.equal(lastExecution.resolveExecution("old output", seen), "old block");
-  assert.equal(lastExecution.resolveExecution("new output", undefined), "new output");
+  assert.equal(
+    lastExecution.resolveExecution("new output", undefined),
+    "new output",
+  );
 });
 
 test("a clipboard read failure posts an error instead of hanging", async () => {
@@ -1638,7 +1637,10 @@ test("a block that names one file twice reports one attached file", async () => 
 
   const result = posts.find((post) => post.type === "executeResult");
   assert.equal(result?.isError, false, JSON.stringify(result));
-  assert.match(result.status, /^Context copied to clipboard\. 1 file\(s\) attached/);
+  assert.match(
+    result.status,
+    /^Context copied to clipboard\. 1 file\(s\) attached/,
+  );
   assert.doesNotMatch(result.status, /2 file\(s\) attached/);
 });
 

@@ -9,10 +9,10 @@ import * as path from "node:path";
 import * as esbuild from "esbuild";
 
 /**
- * `generateContext` imports `ai-instructions.md`, which only esbuild can load,
- * so it cannot be required directly under `tsx`. Bundling it here is the only
- * way to test the real entry point — and it is the entry point the "Context"
- * button uses, so it should not be untested.
+ * `generateContext` is bundled with esbuild before it is required here, so the
+ * test exercises the same module graph the extension ships (see `esbuild.js`).
+ * It is the entry point the "Context" button uses, so it should not be
+ * untested.
  */
 async function loadGenerateContext(): Promise<{
   generateContext: (
@@ -32,7 +32,6 @@ async function loadGenerateContext(): Promise<{
     bundle: true,
     platform: "node",
     format: "cjs",
-    loader: { ".md": "text" },
     outfile,
     logLevel: "silent",
   });
