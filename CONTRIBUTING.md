@@ -32,14 +32,6 @@ Then press **F5** in VS Code (or Run ▸ Start Debugging) to launch an Extension
 
 Run `npm test` to run the tests.
 
-## Updating the changelog
-
-After the workflow is on the default branch, open **Actions → Update changelog → Run workflow**, select `main`, and enter an existing release tag (for example `v3.2.0`) and its version without `v` (for example `3.2.0`). Leave **Preview without creating a pull request** enabled and inspect the generated changelog in the preview job log. Disable it and run again to open a `CHANGELOG.md` update PR against `main`. Review and correct the generated entries against the commits and release evidence before merging; vague commit messages may yield vague or misleading entries. The workflow uses deterministic output and requires no AI key.
-
-Each run generates one release section, using the preceding reachable version tag as the start of its range; it does not backfill every tag at once. For historical entries, preview and review each tag separately, starting with the oldest wanted version and incorporating each reviewed update before generating the next. The first release without a preceding version tag uses the repository's first commit as the range start. Check the range and resulting ordering before merging.
-
-Creating PRs requires Actions to be allowed to create pull requests in repository or organization settings. The workflow's token needs contents and pull-requests write permissions for the PR job; branch protection or organization policy may impose additional restrictions. No settings are changed by this workflow.
-
 ## Producing an installable `.vsix`
 
 1. Update the version number in `package.json`.
