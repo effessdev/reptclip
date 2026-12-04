@@ -32,6 +32,13 @@ export async function commitPlans(
   // Files whose edits land in an in-memory document buffer.
   const touched: vscode.Uri[] = [];
 
+  // Version of every target when it was opened for the edit. `openTextDocument`
+  // returns the live document, so this also covers a target the user already
+  // had open. The dirty-buffer check below cannot see an edit that lands after
+  // it, because the buffer was clean when it ran, and the full-range replace is
+  // positional: a keystroke in that window would be typed over.
+  const openedVersions = new Map<vscode.TextDocument, { version: number; relPath: string }>();
+
   for (const plan of items) {
     const uri = vscode.Uri.file(plan.absPath);
 
@@ -51,6 +58,7 @@ export async function commitPlans(
 
     const doc = await vscode.workspace.openTextDocument(uri);
     const fullRange = new vscode.Range(0, 0, doc.lineCount, 0);
+    openedVersions.set(doc, { version: doc.version, relPath: plan.relPath });
 
     edit.replace(doc.uri, fullRange, plan.content);
     modified++;
@@ -177,6 +185,20 @@ export async function commitPlans(
   // its last step, so nothing that can change a version happens between it and
   // `applyEdit`.
   await assertBuffersCurrent?.(items.map((plan) => plan.absPath));
+
+  // Synchronous and last: nothing awaits between this loop and `applyEdit`, so
+  // a version read here is the state the edit is applied to.
+  const movedInEditor: string[] = [];
+  for (const [document, opened] of openedVersions) {
+    if (document.version !== opened.version) {
+      movedInEditor.push(opened.relPath);
+    }
+  }
+  if (movedInEditor.length > 0) {
+    throw new Error(
+      `Files changed while the diff was being prepared: ${movedInEditor.join(", ")}. Nothing was applied.`,
+    );
+  }
 
   const applied = await vscode.workspace.applyEdit(edit);
 

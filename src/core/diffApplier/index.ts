@@ -52,14 +52,19 @@ export { fingerprintDiff, parseDiffBlocks } from "./parser";
 /**
  * Deletes and moves remove the old path, so they need their own confirmation
  * even though clicking Execute is already a deliberate act. Protection files
- * are excluded: `confirmGitignoreEdits` asks about those, and asking twice for
- * one file is noise.
+ * are excluded from that confirmation: `confirmGitignoreEdits` asks about
+ * those, and asking twice for one file is noise.
+ *
+ * The preview needs the opposite: it reviews the operation itself, so a delete
+ * or move of `.gitignore` must reach it, or `auto` would skip the diff the
+ * documentation promises. `includeProtectionFiles` serves that caller only.
  */
 function collectDestructiveOperations(
   blocks: DiffBlock[],
   targets: ResolvedPath[],
   destinations: (ResolvedPath | undefined)[],
   protectedBlocks: Set<number>,
+  includeProtectionFiles: boolean = false,
 ): Array<{
   operation: DestructiveOperation;
   absPath: string;
@@ -70,19 +75,21 @@ function collectDestructiveOperations(
     absPath: string;
     destinationAbsPath?: string;
   }> = [];
+  const isProtection = (path: string): boolean =>
+    !includeProtectionFiles && isProtectionFile(path);
   for (let index = 0; index < blocks.length; index += 1) {
-    if (protectedBlocks.has(index)) {
+    if (protectedBlocks.has(index) && !includeProtectionFiles) {
       continue;
     }
     const block = blocks[index];
     const absPath = targets[index].absPath;
-    if (block.kind === "delete" && !isProtectionFile(block.file)) {
+    if (block.kind === "delete" && !isProtection(block.file)) {
       operations.push({ operation: { kind: "delete", path: block.file }, absPath });
     }
     if (
       block.kind === "move" &&
-      !isProtectionFile(block.file) &&
-      !isProtectionFile(block.destination ?? "")
+      !isProtection(block.file) &&
+      !isProtection(block.destination ?? "")
     ) {
       operations.push({
         operation: {
@@ -188,6 +195,17 @@ export async function applyDiffs(
     protectedBlocks,
   );
 
+  // The preview shows the operation, so it must see a protected delete or move
+  // too; the dialog above keeps the filtered list and stays the only ask for a
+  // protection file.
+  const previewDestructive = collectDestructiveOperations(
+    blocks,
+    targets,
+    destinations,
+    protectedBlocks,
+    true,
+  );
+
   // A host may want to review the prepared result before anything is written.
   // The preview is additive: it never replaces the destructive dialog, which
   // still asks for every delete or move. Trading one gate for another needs
@@ -196,7 +214,7 @@ export async function applyDiffs(
   const previewRequest: PreviewRequest = {
     changes,
     fuzzy,
-    destructive: destructive.map((entry) => entry.operation),
+    destructive: previewDestructive.map((entry) => entry.operation),
   };
   const wantsPreview =
     options.preview !== undefined &&

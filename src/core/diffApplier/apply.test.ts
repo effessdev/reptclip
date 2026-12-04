@@ -16,6 +16,13 @@ import Module from "node:module";
 
 const originalLoad = (Module as any)._load;
 
+/** Documents handed out by the fake `openTextDocument`, oldest first. */
+const openedDocuments: any[] = [];
+
+test.beforeEach(() => {
+  openedDocuments.length = 0;
+});
+
 const fakeVscode = {
   Uri: {
     file: (absPath: string) => ({
@@ -103,11 +110,16 @@ const fakeVscode = {
     },
     async openTextDocument(uri: { fsPath: string }) {
       const content = await fs.readFile(uri.fsPath, "utf8").catch(() => "");
-      return {
+      // A real host returns the live document, so `version` moves when the user
+      // types; tests bump it to simulate an edit in the last window.
+      const document = {
         uri,
         lineCount: content.split(/\r?\n/).length,
+        version: 1,
         save: async () => undefined,
       };
+      openedDocuments.push(document);
+      return document;
     },
   },
   window: {
@@ -568,6 +580,33 @@ test("a path that changes at the last check is refused", async () => {
   assert.equal(await fs.readFile(destination, "utf8"), "late\n");
 });
 
+test("a target edited after the last disk check is refused", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-version-race-"));
+  const filePath = path.join(rootDir, "a.txt");
+  await fs.writeFile(filePath, "one\n", "utf8");
+  let bumps = 0;
+
+  // The buffer was clean when the dirty check ran, so only the document version
+  // can reveal a keystroke that lands in the window before the workspace edit.
+  // The hook runs twice: before the document is opened and just after it, so
+  // only the second call has a document to move.
+  await assert.rejects(
+    () =>
+      applyDiffs(rootDir, "a.txt\n<<<<<<< SEARCH\none\n=======\ntwo\n>>>>>>> REPLACE\n", {
+        assertBuffersCurrent: () => {
+          const document = openedDocuments.at(-1);
+          if (document !== undefined) {
+            document.version += 1;
+            bumps += 1;
+          }
+        },
+      }),
+    /Files changed while the diff was being prepared: a\.txt\. Nothing was applied\./,
+  );
+  assert.ok(bumps > 0, "the target must have been opened for the edit");
+  assert.equal(await fs.readFile(filePath, "utf8"), "one\n");
+});
+
 test("a move out of a protection file reports the move to the ignore dialog", async () => {
   const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-move-prot-"));
   await fs.writeFile(path.join(rootDir, ".gitignore"), ".env\n", "utf8");
@@ -942,6 +981,36 @@ test("approving the preview applies the change", async () => {
 
   assert.equal(summary.modified, 1);
   assert.equal(await fs.readFile(filePath, "utf8"), "two\n");
+});
+
+test("a protected delete reaches the preview even though the dialog filters it", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-prev-prot-"));
+  await fs.writeFile(path.join(rootDir, ".gitignore"), ".env\n", "utf8");
+  let seen: { destructive: unknown[] } | undefined;
+  let destructiveDialogs = 0;
+
+  await applyDiffs(rootDir, ".gitignore\ndelete\n", {
+    shouldPreview: (request) => {
+      seen = request;
+      return true;
+    },
+    preview: async () => "apply",
+    confirmGitignoreEdits: async () => true,
+    confirmDestructive: async () => {
+      destructiveDialogs += 1;
+      return true;
+    },
+  });
+
+  // The protection file is the operation being reviewed, so `auto` must see it
+  // as destructive and show the diff; the ordinary dialog still filters it out,
+  // because the ignore dialog is the only ask for that file.
+  assert.deepEqual(seen?.destructive, [{ kind: "delete", path: ".gitignore" }]);
+  assert.equal(destructiveDialogs, 0);
+  assert.equal(
+    await fs.access(path.join(rootDir, ".gitignore")).then(() => true, () => false),
+    false,
+  );
 });
 
 test("the preview is skipped when the host policy declines it", async () => {

@@ -24,6 +24,8 @@ let textDocuments: any[] = [];
 let tabs: any[] = [];
 let tabListeners: Array<() => void> = [];
 let warnings: string[] = [];
+/** Every informational message, so a late-answer text can be asserted. */
+let infos: string[] = [];
 let tabGroupsAvailable = true;
 let hangWarnings = false;
 let appVersion = "1.99.0";
@@ -154,7 +156,8 @@ const fakeVscode: any = {
       statusItems.push(item);
       return item;
     },
-    showInformationMessage() {
+    showInformationMessage(message: string) {
+      infos.push(message);
       return new Promise<string | undefined>((resolve) => {
         infoResolvers.push(resolve);
       });
@@ -228,6 +231,7 @@ test.afterEach(() => {
   tabs = [];
   tabListeners = [];
   warnings = [];
+  infos = [];
   tabGroupsAvailable = true;
   hangWarnings = false;
   textDocuments = [];
@@ -285,6 +289,26 @@ test("a dismissed toast is not a decision", async () => {
   );
   assert.equal(await decision, "apply");
   assert.match(warnings[0] ?? "", /ReptClip: 1 changed file/);
+});
+
+test("a late approval is not reported as a completed write", async () => {
+  const decision = showPreview("C:/workspace", request());
+  await flush();
+
+  // Approved from the status bar, so the preview itself is over, but a delete
+  // still has its destructive dialog ahead and the user may decline it.
+  warningAnswers.push("Apply");
+  await commands.get("reptclip.applyPendingPreview")!(
+    "C:/workspace",
+    Number(afterUri(0).authority),
+  );
+  assert.equal(await decision, "apply");
+
+  // The toast was left unanswered and answers only now: the decision is known,
+  // the write is not, so the text must not claim the file was applied.
+  infoResolvers[0]("Apply");
+  await flush();
+  assert.equal(infos.at(-1), "This preview was already approved.");
 });
 
 test("closing the preview tab cancels the write", { timeout: 10_000 }, async () => {

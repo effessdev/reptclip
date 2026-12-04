@@ -103,7 +103,7 @@ function solePendingRoot(): string | undefined {
 /** What to tell a user whose answer arrived after the preview had ended. */
 function lateAnswerMessage(session: number): string {
   return outcomes.get(session) === true
-    ? "This preview was already applied."
+    ? "This preview was already approved."
     : "This preview was already cancelled.";
 }
 
