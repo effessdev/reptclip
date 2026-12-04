@@ -209,8 +209,8 @@ body.hide-exclude-field .pattern-column--attach {
   min-height: 0;
 }
 
-/* Wide panels only: switch to a row, pattern-pair on the left and
-   status moved to the right. */
+/* Wide panels only: switch to a row, status on the left and
+   pattern-pair moved to the right. */
 @media (min-width: 481px) {
   .top-row {
     flex-direction: row;
@@ -220,10 +220,12 @@ body.hide-exclude-field .pattern-column--attach {
 
   /* Fixed width column for the status message alongside the pattern pair. */
   .top-row .status {
+    order: 1;
     flex: 0 0 200px;
   }
 
   .top-row #pattern-pair {
+    order: 2;
     flex: 1 1 auto;
     min-width: 0;
     min-height: 0;
@@ -308,15 +310,16 @@ body.hide-exclude-field .pattern-column--attach {
   }
 
   .actions button#runBtn {
-    order: 1;
+    order: 2;
     flex: 1 1 0;
     white-space: normal;
     padding: 6px 8px;
     text-align: center;
+    margin-left: 0;
   }
 
   .actions button#executeBtn {
-    order: 2;
+    order: 3;
     flex: 1 1 0;
     white-space: normal;
     padding: 6px 8px;
@@ -324,7 +327,7 @@ body.hide-exclude-field .pattern-column--attach {
   }
 
   .actions .actions-tools {
-    order: 3;
+    order: 1;
     flex: 1 1 100%;
     margin-left: 0;
   }
@@ -505,7 +508,6 @@ body.hide-exclude-field .pattern-column--attach {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-left: auto;
   flex: 0 0 auto;
 }
 
@@ -513,7 +515,6 @@ body.hide-exclude-field .pattern-column--attach {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-left: auto;
   flex: 0 0 auto;
 }
 
@@ -535,6 +536,10 @@ button#redoBtn {
   font-size: inherit;
   white-space: nowrap;
   flex: 0 0 auto;
+}
+
+button#runBtn {
+  margin-left: auto;
 }
 
 button#undoBtn,
