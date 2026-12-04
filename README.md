@@ -131,7 +131,7 @@ After generating context via the "Context" button or executing a read block, the
 
 ### Write context to a file and disable clipboard
 
-Specify the relative or absolute path to the target file in the `reptclip.outputFile` setting to write the output to that file. If you only need to write output to a file, you can disable the `reptclip.copyToClipboard` setting to make everything exclusive to Files.
+Specify the relative or absolute path to the target file in the `reptclip.outputFile` setting to write the output to that file. A path outside the workspace is honored only when the setting comes from user settings; a workspace setting may only write inside the project. If you only need to write output to a file, you can disable the `reptclip.copyToClipboard` setting to make everything exclusive to Files.
 
 ### Flexible execute-block clipboard parsing
 
@@ -376,7 +376,7 @@ The `default…` settings configure the default panel state used for any project
 | `reptclip.defaultFiles`            | `false`   | Whether the **Files** section is checked by default.                                                          |
 | `reptclip.includePromptSection`    | `true`    | Include the empty **Prompt** section at the end of the generated context.                                     |
 | `reptclip.copyToClipboard`         | `true`    | Copy the generated context to the clipboard when **Context** or **Execute** runs.                             |
-| `reptclip.outputFile`              | `""`      | Workspace-relative path to also write the generated context to, e.g. `out.md`. Empty disables the file write. |
+| `reptclip.outputFile`              | `""`      | Path to also write the generated context to, e.g. `out.md`. Relative paths resolve against the workspace; a path outside it is allowed only when set in user settings, never by a workspace. Empty disables the file write. |
 | `reptclip.showLineCounts`          | `true`    | Show each file's raw line count in the **Project structure** section.                                         |
 | `reptclip.warnOnSecrets`           | `true`    | Ask before copying text that looks like it contains a credential.                                             |
 | `reptclip.aiInstructions`          | `""`      | Markdown that replaces the built-in **AI instructions** section; empty uses the default.                      |

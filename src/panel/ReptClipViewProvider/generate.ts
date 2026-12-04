@@ -5,12 +5,23 @@
 import * as vscode from "vscode";
 import { copyToClipboard } from "../clipboard";
 import { generateContext } from "../../core/context/generateContext";
-import { writeOutputFile } from "../../core/context/outputWriter";
+import { outputWritePolicy, writeOutputFile } from "../../core/context/outputWriter";
 import { saveProjectState } from "../projectStorage";
 import { confirmCopy } from "./secrets";
 import { createOutlineProvider } from "./outline";
 import type { UiState, WebviewToHostMessage } from "../../core/types";
 import type { Post } from "./history";
+
+/**
+ * `WorkspaceConfiguration.inspect` exists in the editor, but a test host or a
+ * minimal stand-in may not implement it. Without it the value is treated as
+ * user-provided, which is the pre-existing behavior.
+ */
+function inspectOutputFile(config: vscode.WorkspaceConfiguration) {
+  return typeof config.inspect === "function"
+    ? config.inspect<string>("outputFile")
+    : undefined;
+}
 
 /**
  * Outlines answered so far, keyed by absolute path. Kept per extension host
@@ -69,6 +80,10 @@ export async function handleRun(
     const outputFileSetting = vscode.workspace
       .getConfiguration("reptclip")
       .get<string>("outputFile", "");
+    const outputPolicy = outputWritePolicy(
+      outputFileSetting,
+      inspectOutputFile(vscode.workspace.getConfiguration("reptclip")),
+    );
     const includePromptSection = vscode.workspace
       .getConfiguration("reptclip")
       .get<boolean>("includePromptSection", true);
@@ -95,7 +110,22 @@ export async function handleRun(
       await copyToClipboard(result.markdown);
     }
     if (outputFileSetting.trim()) {
-      await writeOutputFile(rootDir, outputFileSetting, result.markdown);
+      try {
+        await writeOutputFile(rootDir, outputFileSetting, result.markdown, {
+          allowOutside: outputPolicy.allowOutside,
+          fromWorkspace: outputPolicy.fromWorkspace,
+        });
+      } catch (err) {
+        // The context may already be on the clipboard; a refused file write
+        // must not replace it with the error text.
+        const message_ = err instanceof Error ? err.message : String(err);
+        post({
+          type: "runResult",
+          ok: false,
+          error: `The output file was not written: ${message_}`,
+        });
+        return;
+      }
     }
 
     post({
@@ -169,6 +199,10 @@ export async function runReadBlock(
 
     const copyToClipboardEnabled = config.get<boolean>("copyToClipboard", true);
     const outputFileSetting = config.get<string>("outputFile", "");
+    const outputPolicy = outputWritePolicy(
+      outputFileSetting,
+      inspectOutputFile(config),
+    );
 
     let copiedText: string | undefined;
     if (copyToClipboardEnabled) {
@@ -183,16 +217,28 @@ export async function runReadBlock(
       copiedText = result.markdown;
       onCopied?.(result.markdown);
     }
+    let outputError: string | undefined;
     if (outputFileSetting.trim()) {
-      await writeOutputFile(rootDir, outputFileSetting, result.markdown);
+      try {
+        await writeOutputFile(rootDir, outputFileSetting, result.markdown, {
+          allowOutside: outputPolicy.allowOutside,
+          fromWorkspace: outputPolicy.fromWorkspace,
+        });
+      } catch (err) {
+        // The context is already on the clipboard (or was never copied); the
+        // file refusal is reported in the status, not copied over the context.
+        outputError = err instanceof Error ? err.message : String(err);
+      }
     }
 
+    const wroteFile =
+      outputFileSetting.trim().length > 0 && outputError === undefined;
     const destinationStatus =
-      copyToClipboardEnabled && outputFileSetting.trim()
+      copiedText !== undefined && wroteFile
         ? "Context copied to clipboard and written to file"
-        : copyToClipboardEnabled
+        : copiedText !== undefined
           ? "Context copied to clipboard"
-          : outputFileSetting.trim()
+          : wroteFile
             ? "Context written to file"
             : "Context generated but not written anywhere (please enable Copy to clipboard or specify Ouput file path)";
 
@@ -200,6 +246,21 @@ export async function runReadBlock(
       `${destinationStatus}. ${result.attachedFiles.length} file(s) attached, ` +
       `${result.searchCount} search(es) run, ${result.searchResultCount} result(s) found. ` +
       `~${formatTokenCount(result.tokenCount)} token(s).`;
+
+    if (outputError !== undefined) {
+      if (copiedText === undefined) {
+        return {
+          success: false,
+          statusText: `The output file was not written: ${outputError}`,
+          copiedText,
+        };
+      }
+      return {
+        success: true,
+        statusText: `${statusText} The output file was not written: ${outputError}`,
+        copiedText,
+      };
+    }
 
     return { success: true, statusText, copiedText };
   } catch (err) {
