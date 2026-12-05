@@ -34,6 +34,13 @@ export interface FileSnapshot {
    * object as the content it describes, so no lookups can drift.
    */
   unsaved?: boolean;
+  /**
+   * The disk content at the moment a save failed, before this operation's
+   * write reached it (a creation is the empty file the host made). Undo
+   * compares the disk against this, not against `before`, which may be a
+   * dirty buffer's text.
+   */
+  diskAtFailure?: string | undefined;
 }
 
 /** One applied diff's worth of undo/redo information. */

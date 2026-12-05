@@ -23,7 +23,12 @@ For anything beyond a bug fix, please open an issue first to discuss the approac
 
 ## Writing a PR description
 
-The diff is not the explanation. Keep the body short and navigable:
+The diff is not the explanation. Start with the three-line opener, then expand
+in the sections below:
+
+**What** — the behaviour before and after, one sentence.
+**Where** — `file:line` for each claim; the reading order, not the whole file.
+**How to check** — copy-paste commands or UI steps and the expected output.
 
 1. **What and why** (at most five lines): the user-visible behaviour before and after.
 2. **Where to look**: a table with file -> what changed -> the test that pins it.

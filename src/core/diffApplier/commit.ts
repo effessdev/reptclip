@@ -104,11 +104,19 @@ export async function commitPlans(
   // changed after a plan captured its content, must fail the whole apply
   // instead of overwriting the newer data.
   const changed: string[] = [];
+  // The disk content each plan replaces, read before the edit. A failed save
+  // leaves it there; Undo needs it as the baseline because `plan.original` is
+  // the buffer text when the editor had unsaved changes.
+  const diskBefore = new Map<string, string | undefined>();
   for (const plan of items) {
     const current = await readCurrentContent(
       plan.absPath,
       bufferOverrides,
       enforceEditLimit,
+    );
+    diskBefore.set(
+      plan.relPath,
+      await readCurrentContent(plan.absPath, undefined, false),
     );
     const unchanged = plan.existed
       ? current === plan.original
@@ -236,23 +244,34 @@ export async function commitPlans(
   // Persist changes while preserving the editor undo stack. `save()` reports a
   // refusal with `false`, not an exception: treating it as success would tell
   // the agent "Applied" while the disk still holds the old text.
-  const failedSaves: string[] = [];
+  const failedSaves: Array<{ relPath: string; disk: string | undefined }> = [];
+  const plansByRel = new Map(items.map((plan) => [plan.relPath, plan]));
   for (const { uri, relPath } of touched) {
+    const failed = () => {
+      // A creation's "disk" is the empty file the host made; anything else is
+      // the content the plan replaced, captured before the edit.
+      const plan = plansByRel.get(relPath);
+      failedSaves.push({
+        relPath,
+        disk: plan?.existed === false ? "" : diskBefore.get(relPath),
+      });
+    };
     try {
       const doc = await vscode.workspace.openTextDocument(uri);
       // `save()` reports a refusal with `false`; a host that returns nothing is
       // treated as saved, which matches the documented `Promise<boolean>`.
       if ((await doc.save()) === false) {
-        failedSaves.push(relPath);
+        failed();
       }
     } catch {
-      failedSaves.push(relPath);
+      failed();
     }
   }
   if (failedSaves.length > 0) {
+    const names = failedSaves.map((file) => file.relPath).join(", ");
     throw new ApplyFailure(
       "after-edit",
-      `VS Code applied the edit but could not save: ${failedSaves.join(", ")}. Some files may have changed; check them before retrying.`,
+      `VS Code applied the edit but could not save: ${names}. Some files may have changed; check them before retrying.`,
       { unsaved: failedSaves },
     );
   }

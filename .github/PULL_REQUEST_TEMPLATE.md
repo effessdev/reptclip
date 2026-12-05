@@ -3,6 +3,10 @@ SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
 SPDX-License-Identifier: GPL-3.0-only
 -->
 
+**What** — the behaviour before and after, one sentence.
+**Where** — `file:line` for each claim; the reading order, not the whole file.
+**How to check** — copy-paste commands or UI steps and the expected output.
+
 ## What changed
 
 <!-- One short paragraph: the behaviour before and after. No diff dump. -->

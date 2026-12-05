@@ -6,6 +6,13 @@ import type { Checkpoint } from "./types";
 /** Which side of `applyEdit` a failure happened on. */
 export type ApplyFailurePhase = "before-edit" | "after-edit";
 
+/** A file whose new text stayed in the buffer because the disk refused it. */
+export interface UnsavedFile {
+  relPath: string;
+  /** The disk content when the save failed; `undefined` means it was absent. */
+  disk: string | undefined;
+}
+
 /**
  * A failure that knows whether the workspace edit had already run.
  *
@@ -17,7 +24,7 @@ export type ApplyFailurePhase = "before-edit" | "after-edit";
  * stayed in the buffer because the disk refused it.
  */
 export class ApplyFailure extends Error {
-  readonly unsaved?: readonly string[];
+  readonly unsaved?: readonly UnsavedFile[];
   /**
    * Filled in by the layer that holds the pre-apply snapshot, once the edit is
    * known to have landed. Keeping the same error object preserves the stack.
@@ -27,7 +34,7 @@ export class ApplyFailure extends Error {
   constructor(
     public readonly phase: ApplyFailurePhase,
     message: string,
-    details: { unsaved?: readonly string[] } = {},
+    details: { unsaved?: readonly UnsavedFile[] } = {},
   ) {
     super(message);
     this.name = "ApplyFailure";

@@ -136,9 +136,9 @@ export async function handleExecute(
     status: outcome.statusText,
     isError: !outcome.success,
   });
-  if (outcome.success) {
-    history.sendState(rootDir, post);
-  }
+  // A failed save may still have recorded a recovery entry and cleared redo,
+  // so the panel is told after every write outcome, not only on success.
+  history.sendState(rootDir, post);
 }
 
 /**

@@ -28,6 +28,7 @@ function settled(checkpoint: Checkpoint): Checkpoint {
   for (const file of checkpoint.files) {
     if (file.unsaved === true) {
       delete file.unsaved;
+      delete file.diskAtFailure;
     }
   }
   return checkpoint;
@@ -64,16 +65,16 @@ export async function handleUndo(
         for (const file of checkpoint.files) {
           const absPath = path.resolve(rootDir, file.relPath);
           // A file whose save failed never reached the disk: its "after" lives
-          // in the buffer and the disk still holds "before". Comparing with
-          // "after" would report a change that did not happen and block the
-          // recovery entry, so compare with the state the disk should have.
-          // A creation has no "before" (the empty file on disk is the failed
-          // creation itself); the snapshot below judges its buffer.
+          // in the buffer, and the disk holds the state recorded when the save
+          // refused. The user may have saved that text since, which is settled;
+          // anything else is a foreign write. `before` cannot answer this: with
+          // a dirty buffer it is the buffer text, and a failed creation has no
+          // `before` at all.
           if (file.unsaved === true) {
-            if (file.before === undefined) {
+            if (!(await hasFileChangedOnDisk(absPath, file.after))) {
               continue;
             }
-            if (await hasFileChangedOnDisk(absPath, file.before)) {
+            if (await hasFileChangedOnDisk(absPath, file.diskAtFailure)) {
               diskChangedFiles.push(file.relPath);
             }
             continue;

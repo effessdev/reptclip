@@ -1,7 +1,19 @@
+---
+name: Bug report
+about: Something went wrong with ReptClip
+title: ""
+labels: bug
+assignees: ""
+---
+
 <!--
 SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
 SPDX-License-Identifier: GPL-3.0-only
 -->
+
+**What** — the symptom in one line.
+**Where** — `file:line` if you know it.
+**How to check** — the shortest reproduction.
 
 ## What happens
 

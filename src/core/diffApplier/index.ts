@@ -297,10 +297,18 @@ export async function applyDiffs(
     // Undo for a change the user can see; mark the files whose new text stayed
     // in the buffer, so Undo judges them by its content, not by the disk.
     if (err instanceof ApplyFailure && err.phase === "after-edit") {
-      const unsaved = new Set(err.unsaved ?? []);
+      const unsaved = new Map(
+        (err.unsaved ?? []).map((file) => [file.relPath, file.disk]),
+      );
       err.checkpoint = {
         files: snapshot.map((file) =>
-          unsaved.has(file.relPath) ? { ...file, unsaved: true } : file,
+          unsaved.has(file.relPath)
+            ? {
+                ...file,
+                unsaved: true,
+                diskAtFailure: unsaved.get(file.relPath),
+              }
+            : file,
         ),
       };
       throw err;

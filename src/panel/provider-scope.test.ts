@@ -131,7 +131,15 @@ const fakeVscode: any = {
       }
       // A faithful host keeps the edit in the document buffer; the disk only
       // changes on save. With `failSave` the buffer must hold the new text.
+      // A create is a file operation, so its empty file still appears on disk.
       if (failSave) {
+        for (const operation of edit.operations) {
+          const [kind, uri] = operation;
+          if (kind === "createFile") {
+            await fs.mkdir(path.dirname(uri.fsPath), { recursive: true });
+            await fs.writeFile(uri.fsPath, "", "utf8");
+          }
+        }
         return true;
       }
       for (const operation of edit.operations) {
@@ -1357,6 +1365,8 @@ test("a failed save keeps the change undoable", async () => {
   const result = posts.find((post) => post.type === "executeResult");
   assert.match(result?.status ?? "", /could not save/);
   assert.equal(await fs.readFile(file, "utf8"), "save-one\n");
+  const state = posts.filter((post) => post.type === "undoRedoState").at(-1);
+  assert.equal(state?.canUndo, true, "the panel learns about the recovery entry");
 
   // A faithful host: the edit lives in the buffer, the disk still has "before".
   fakeVscode.workspace.textDocuments = [
@@ -1437,6 +1447,167 @@ test("a foreign write to a file with a failed save is still reported", async () 
   assert.equal(undone?.ok, false, JSON.stringify(undone));
   assert.match(undone?.error ?? "", /changed on disk/);
   assert.equal(await fs.readFile(file, "utf8"), "third-party\n");
+});
+
+test("a user save after a failed save is not a foreign change", async () => {
+  const root = await makeRoot("reptclip-save-user-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "user-one\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "never");
+  failSave = true;
+  clipboardQueue.push(writeBlock("a.txt", "user-one", "user-two"));
+  await execute();
+  assert.match(
+    posts.find((post) => post.type === "executeResult")?.status ?? "",
+    /could not save/,
+  );
+
+  // The user pressed Ctrl+S themselves: the disk now holds the applied text.
+  await fs.writeFile(file, "user-two\n", "utf8");
+  failSave = false;
+  posts.length = 0;
+  await handler!({ type: "undo" });
+
+  const undone = posts.find((post) => post.type === "undoResult");
+  assert.equal(undone?.ok, true, JSON.stringify(undone));
+  assert.equal(
+    posts.some((post) => post.type === "warning"),
+    false,
+    "a save the user made is not a foreign change",
+  );
+  assert.equal(await fs.readFile(file, "utf8"), "user-one\n");
+});
+
+test("undoing an unsaved creation asks before deleting a foreign write", async () => {
+  const root = await makeRoot("reptclip-unsaved-create-");
+  const file = path.join(root, "new.txt");
+  await fs.writeFile(file, "foreign\n", "utf8");
+
+  const { handleUndo } =
+    require("./ReptClipViewProvider/undoRedo") as typeof import("./ReptClipViewProvider/undoRedo");
+  const { CheckpointHistory } =
+    require("./ReptClipViewProvider/history") as typeof import("./ReptClipViewProvider/history");
+  const history = new CheckpointHistory();
+  history.pushUndo(
+    root,
+    {
+      files: [
+        {
+          relPath: "new.txt",
+          before: undefined,
+          after: "created\n",
+          unsaved: true,
+          diskAtFailure: "",
+        },
+      ],
+    },
+    "fingerprint",
+  );
+
+  const out: any[] = [];
+  modalAnswers.push(undefined);
+  await handleUndo(
+    root,
+    (message) => out.push(message),
+    history,
+    undefined as any,
+  );
+
+  const undone = out.find((post) => post.type === "undoResult");
+  assert.equal(undone?.ok, false, JSON.stringify(undone));
+  assert.match(undone?.error ?? "", /changed on disk/);
+  assert.equal(await fs.readFile(file, "utf8"), "foreign\n");
+});
+
+test("a failed creation's foreign write is not deleted", async () => {
+  const root = await makeRoot("reptclip-create-foreign-");
+  const file = path.join(root, "new.txt");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "never");
+  failSave = true;
+  clipboardQueue.push(
+    "block-type: write\nnew.txt\n<<<<<<< SEARCH\n=======\ncreated\n>>>>>>> REPLACE\n",
+  );
+  await execute();
+
+  assert.match(
+    posts.find((post) => post.type === "executeResult")?.status ?? "",
+    /could not save/,
+  );
+  // The host created the empty file; the text stayed in the buffer.
+  assert.equal(await fs.readFile(file, "utf8"), "");
+  await fs.writeFile(file, "foreign\n", "utf8");
+
+  const state = posts.filter((post) => post.type === "undoRedoState").at(-1);
+  assert.equal(state?.canUndo, true);
+
+  failSave = false;
+  posts.length = 0;
+  modalAnswers.push(undefined);
+  await handler!({ type: "undo" });
+
+  const undone = posts.find((post) => post.type === "undoResult");
+  assert.equal(undone?.ok, false, JSON.stringify(undone));
+  assert.match(undone?.error ?? "", /changed on disk/);
+  assert.equal(await fs.readFile(file, "utf8"), "foreign\n");
+});
+
+test("an untouched failed creation stays undoable without a warning", async () => {
+  const root = await makeRoot("reptclip-create-undo-");
+  const file = path.join(root, "new.txt");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "never");
+  failSave = true;
+  clipboardQueue.push(
+    "block-type: write\nnew.txt\n<<<<<<< SEARCH\n=======\ncreated\n>>>>>>> REPLACE\n",
+  );
+  await execute();
+  assert.equal(await fs.readFile(file, "utf8"), "");
+
+  // The host keeps the applied text in the dirty buffer.
+  const { resolveFile } =
+    require("../core/diffApplier/paths") as typeof import("../core/diffApplier/paths");
+  const applied = await resolveFile(root, "new.txt");
+  fakeVscode.workspace.textDocuments = [
+    {
+      uri: {
+        scheme: "file",
+        fsPath: applied.absPath,
+        toString: () => `file://${applied.absPath}`,
+      },
+      isDirty: true,
+      isClosed: false,
+      version: 1,
+      getText: () => "created",
+    },
+  ];
+  failSave = false;
+  posts.length = 0;
+  try {
+    await handler!({ type: "undo" });
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+
+  const undone = posts.find((post) => post.type === "undoResult");
+  assert.equal(undone?.ok, true, JSON.stringify(undone));
+  assert.equal(
+    posts.some((post) => post.type === "warning"),
+    false,
+    "the untouched creation must not look like a foreign change",
+  );
+  assert.equal(
+    await fs.access(file).then(
+      () => true,
+      () => false,
+    ),
+    false,
+    "Undo removes the created file",
+  );
 });
 
 test("a refused workspace edit does not claim nothing changed", async () => {
