@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
 // SPDX-License-Identifier: GPL-3.0-only
 
+import "../testing/registerMd";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
