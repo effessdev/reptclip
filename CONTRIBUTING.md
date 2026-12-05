@@ -48,7 +48,17 @@ npm run watch     # bundles src/extension.ts -> dist/extension.js and watches fo
 
 Then press **F5** in VS Code (or Run ▸ Start Debugging) to launch an Extension Development Host with ReptClip loaded. Open a folder there and use the ReptClip panel.
 
-Run `npm test` to run the tests.
+Run `npm test` to run the tests. CI uses Node 22; run the suite on Node 22 or
+newer.
+
+On **Node 22**, `--test-timeout=30000` bounds each **test file**, not each
+individual test: a file whose tests together take longer than 30 seconds fails,
+and the failure names the file. On **Node 24+** it bounds each test and a
+per-test `timeout` opts out of the default. Do not rely on the ceiling for a
+synchronous loop or a leftover handle: on Node 22 the parent runner may kill a
+blocked child, on Node 24+ the timer lives in the same process and cannot fire,
+and a ref'ed handle can hold the run on either version. For a legitimately slow
+file, raise the ceiling locally with `npm test -- --test-timeout=120000`.
 
 ## Producing an installable `.vsix`
 

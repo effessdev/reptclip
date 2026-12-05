@@ -96,9 +96,15 @@ if (offenders > 0) {
   process.exit(1);
 }
 
-const child = spawn(process.execPath, [cli, "--test", "--test-reporter=tap"], {
-  stdio: ["ignore", "pipe", "pipe"],
-});
+// The ceiling matches `npm test`: a test that never settles must fail by name,
+// not hold the job until the CI timeout, which reports only "cancelled".
+const child = spawn(
+  process.execPath,
+  [cli, "--test", "--test-reporter=tap", "--test-timeout=30000"],
+  {
+    stdio: ["ignore", "pipe", "pipe"],
+  },
+);
 
 let stdout = "";
 let stderr = "";

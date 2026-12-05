@@ -7,6 +7,17 @@ import { readFileSync } from "node:fs";
 import * as path from "node:path";
 
 /**
+ * The last `--test-timeout=` wins, so a pin must assert the effective value:
+ * appending a larger one would keep the literal present and the run unbounded.
+ */
+function effectiveTimeout(text: string): number | undefined {
+  const values = [...text.matchAll(/--test[-_]timeout=(\d+)/g)].map((match) =>
+    Number(match[1]),
+  );
+  return values.at(-1);
+}
+
+/**
  * The manifest is a contract too: what the extension declares about itself is
  * enforced by VS Code before any of our code runs. These checks pin the
  * declarations that carry a security or support decision, so removing one is a
@@ -17,6 +28,7 @@ const pkg = JSON.parse(readFileSync(path.resolve("package.json"), "utf8")) as {
     untrustedWorkspaces?: { supported?: unknown; description?: unknown };
   };
   engines?: { vscode?: string };
+  scripts?: Record<string, string>;
 };
 
 test("the extension declares that it needs a trusted workspace", () => {
@@ -91,4 +103,37 @@ test("the AI instructions line threshold defaults to 500", () => {
   assert.ok(setting, "reptclip.aiInstructionsLineThreshold is missing");
   assert.equal(setting.default, 500);
   assert.equal(setting.minimum, 1);
+});
+
+test("the per-test ceiling is pinned in npm and in the CI gate", () => {
+  assert.equal(
+    effectiveTimeout(pkg.scripts?.test ?? ""),
+    30000,
+    "npm test lost its effective per-test ceiling",
+  );
+  const gate = readFileSync(
+    path.resolve("scripts", "check-test-plan.mjs"),
+    "utf8",
+  );
+  assert.equal(
+    [...gate.matchAll(/--test[-_]timeout=/g)].length,
+    1,
+    "the gate should set the ceiling once; a second flag would win",
+  );
+  assert.equal(
+    effectiveTimeout(gate),
+    30000,
+    "the CI gate's effective ceiling is not 30 seconds",
+  );
+});
+
+test("the pin sees Node's underscore alias for the timeout flag", () => {
+  // Node normalises `--test_timeout` to `--test-timeout`; a dash-only pin would
+  // let a second, larger flag pass silently.
+  assert.equal(
+    effectiveTimeout(
+      "tsx --test --test-timeout=30000 --test_timeout=600000",
+    ),
+    600000,
+  );
 });
