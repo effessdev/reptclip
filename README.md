@@ -138,13 +138,19 @@ This gives the following order:
 
 `src/secret.py` and all files in the `src/tests/` folder are not attached.
 
-### Enter inside any input runs "Context"
+### Enter inside "Files to include" or "Files to exclude" copies only the files
 
-You never have to reach for the button. While the suggestion dropdown is open, Enter/Tab _accepts_ the highlighted file instead, and `Shift + Enter` always inserts a newline.
+Press Enter in either text area to copy just the files they match, without reaching for a button. Unlike the "Initial Context" button, this copies **only** the attached files: no AI instructions, no project-specific instructions, and no project structure. The output is a `# Attached files` heading followed by one `## <path>` section per file, then an empty `# Prompt` section to type into (omitted when `reptclip.includePromptSection` is off).
+
+- **Same patterns, same order:** the include and exclude patterns, and the order rules above, work exactly as they do for the "Initial Context" button. The checkboxes for the other sections have no effect on this copy.
+- **Status line:** it says that only the files were copied, followed by the number of files and a rough token estimate, e.g. `Files copied to clipboard (files only: no AI instructions or project structure). 3 file(s), ~1.2K token(s).`
+- **Nothing matches:** you get an error and your clipboard is left untouched, so an empty box never overwrites what you had copied.
+- **Same safety checks:** the `.gitignore` rules, size and binary guards, secret warning, `reptclip.copyToClipboard` and `reptclip.outputFile` all apply here too.
+- **Dropdown and newlines:** while the suggestion dropdown is open, Enter/Tab _accepts_ the highlighted file instead, and `Shift + Enter` always inserts a newline.
 
 ### Rough token estimate
 
-After generating context via the "Context" button or executing a read block, the status area shows a rough estimate of its token count (e.g. `~1.2K token(s)` or `~1.2M token(s)`), computed as characters divided by 4: a quick ballpark for how much of a chatbot's context window the output will use, not an exact count for any particular model's tokenizer.
+After generating context via the "Context" button, copying files with Enter, or executing a read block, the status area shows a rough estimate of its token count (e.g. `~1.2K token(s)` or `~1.2M token(s)`), computed as characters divided by 4: a quick ballpark for how much of a chatbot's context window the output will use, not an exact count for any particular model's tokenizer.
 
 ### Write context to a file and disable clipboard
 
@@ -362,7 +368,7 @@ The UI consists of the following sections:
   - **Files:** Includes attatched files (continue reading to learn how to attach files!)
 
 - **Text boxes:**
-  - **Files to attach:** Specify which files you want to include in the context. Enter relative file paths or glob patterns to match multiple files. Syntax highlighting and suggestions are supported!
+  - **Files to attach:** Specify which files you want to include in the context. Enter relative file paths or glob patterns to match multiple files. Syntax highlighting and suggestions are supported! Press Enter to copy only the matched files, or click "Initial Context" for the full initial context with those files attached.
   - **Files to exclude (hidden by default):** Specify which files to exclude from the attached files. Enable it with the `reptclip.showExcludeField` setting.
 
 - **Status:** Displays status messages and errors, like the number of files attached or in the project structure, rough token count, etc.

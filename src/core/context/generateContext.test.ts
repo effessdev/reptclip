@@ -24,6 +24,18 @@ async function loadGenerateContext(): Promise<{
     allFiles: string[];
     attachedFiles: string[];
   }>;
+  generateFilesContext: (
+    root: string,
+    state: unknown,
+    scanner?: unknown,
+    onProgress?: (text: string) => void,
+    includePromptSection?: boolean,
+  ) => Promise<{
+    markdown: string;
+    allFiles: string[];
+    attachedFiles: string[];
+    tokenCount: number;
+  }>;
 }> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-gen-bundle-"));
   const outfile = path.join(dir, "generateContext.cjs");
@@ -112,6 +124,102 @@ test("generateContext does not depend on the order files are read in", async () 
   for (const name of ["a.txt", "b.txt", "c.txt", "d.txt"]) {
     assert.ok(first.markdown.includes(`content-${name}`), name);
   }
+
+  await fs.rm(root, { recursive: true, force: true });
+});
+
+async function makeFilesOnlyRoot(prefix: string): Promise<string> {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), prefix));
+  await fs.mkdir(path.join(root, ".git"), { recursive: true });
+  await fs.writeFile(path.join(root, ".git", "HEAD"), "ref: refs/heads/main\n");
+  await fs.mkdir(path.join(root, "src"), { recursive: true });
+  await fs.writeFile(path.join(root, "src", "a.ts"), "const aaa = 1;\n");
+  await fs.writeFile(path.join(root, "src", "b.ts"), "const bbb = 2;\n");
+  await fs.writeFile(path.join(root, "notes.md"), "NOTES-NOT-MATCHED\n");
+  return root;
+}
+
+test("generateFilesContext embeds only the matched files, with no scaffolding", async () => {
+  const { generateFilesContext } = await loadGenerateContext();
+  const root = await makeFilesOnlyRoot("reptclip-files-only-");
+
+  // Every scaffolding flag is on: the files-only path must ignore them all.
+  const result = await generateFilesContext(root, {
+    attach: "src/**/*.ts",
+    exclude: "src/b.ts",
+    files: false,
+    projectStructure: true,
+    diffFormat: true,
+  });
+
+  assert.deepEqual(result.attachedFiles, ["src/a.ts"]);
+  assert.ok(result.markdown.includes("const aaa = 1;"));
+  assert.ok(!result.markdown.includes("const bbb = 2;"), "excluded file");
+  assert.ok(!result.markdown.includes("NOTES-NOT-MATCHED"), "unmatched file");
+  assert.ok(result.markdown.startsWith("# Attached files"));
+  assert.ok(!result.markdown.includes("# AI instructions"));
+  assert.ok(!result.markdown.includes("# Project structure"));
+  assert.ok(!result.markdown.includes("# Project-specific instructions"));
+  assert.ok(result.markdown.trimEnd().endsWith("# Prompt"));
+
+  await fs.rm(root, { recursive: true, force: true });
+});
+
+test("generateFilesContext omits the Prompt section when the setting is off", async () => {
+  const { generateFilesContext } = await loadGenerateContext();
+  const root = await makeFilesOnlyRoot("reptclip-files-no-prompt-");
+
+  const result = await generateFilesContext(
+    root,
+    {
+      attach: "src/a.ts",
+      exclude: "",
+      files: true,
+      projectStructure: false,
+      diffFormat: false,
+    },
+    {},
+    undefined,
+    false,
+  );
+
+  assert.ok(result.markdown.includes("const aaa = 1;"));
+  assert.ok(!result.markdown.includes("# Prompt"));
+
+  await fs.rm(root, { recursive: true, force: true });
+});
+
+test("generateFilesContext reports a token count for exactly what it produced", async () => {
+  const { generateFilesContext } = await loadGenerateContext();
+  const root = await makeFilesOnlyRoot("reptclip-files-tokens-");
+
+  const result = await generateFilesContext(root, {
+    attach: "src/a.ts",
+    exclude: "",
+    files: true,
+    projectStructure: false,
+    diffFormat: false,
+  });
+
+  assert.equal(result.tokenCount, Math.ceil(result.markdown.length / 4));
+
+  await fs.rm(root, { recursive: true, force: true });
+});
+
+test("generateFilesContext refuses to produce an empty result", async () => {
+  const { generateFilesContext } = await loadGenerateContext();
+  const root = await makeFilesOnlyRoot("reptclip-files-none-");
+
+  await assert.rejects(
+    generateFilesContext(root, {
+      attach: "nothing-matches-this.xyz",
+      exclude: "",
+      files: true,
+      projectStructure: false,
+      diffFormat: false,
+    }),
+    /No files match/,
+  );
 
   await fs.rm(root, { recursive: true, force: true });
 });

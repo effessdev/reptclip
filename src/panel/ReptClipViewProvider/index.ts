@@ -143,7 +143,8 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
             return;
           }
 
-          case "run": {
+          case "run":
+          case "runFiles": {
             await handleRun(message, rootDir, post, this.context);
             return;
           }

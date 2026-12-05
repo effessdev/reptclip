@@ -4,7 +4,10 @@
 
 import * as vscode from "vscode";
 import { copyToClipboard } from "../clipboard";
-import { generateContext } from "../../core/context/generateContext";
+import {
+  generateContext,
+  generateFilesContext,
+} from "../../core/context/generateContext";
 import {
   outputWritePolicy,
   writeOutputFile,
@@ -51,7 +54,7 @@ function formatTokenCount(count: number): string {
 }
 
 export async function handleRun(
-  message: Extract<WebviewToHostMessage, { type: "run" }>,
+  message: Extract<WebviewToHostMessage, { type: "run" | "runFiles" }>,
   rootDir: string | undefined,
   post: Post,
   context: vscode.ExtensionContext,
@@ -99,18 +102,27 @@ export async function handleRun(
     const includeProjectInstructions = vscode.workspace
       .getConfiguration("reptclip")
       .get<boolean>("includeProjectInstructions", true);
-    const result = await generateContext(
-      rootDir,
-      message.state,
-      showLineCounts,
-      aiInstructions,
-      { overrideGitignore },
-      (text) => post({ type: "runProgress", text }),
-      includePromptSection,
-      includeProjectInstructions,
-      aiInstructionsLineThreshold,
-      additionalAiInstructions,
-    );
+    const result =
+      message.type === "runFiles"
+        ? await generateFilesContext(
+            rootDir,
+            message.state,
+            { overrideGitignore },
+            (text) => post({ type: "runProgress", text }),
+            includePromptSection,
+          )
+        : await generateContext(
+            rootDir,
+            message.state,
+            showLineCounts,
+            aiInstructions,
+            { overrideGitignore },
+            (text) => post({ type: "runProgress", text }),
+            includePromptSection,
+            includeProjectInstructions,
+            aiInstructionsLineThreshold,
+            additionalAiInstructions,
+          );
 
     if (copyToClipboardEnabled) {
       if (!(await confirmCopy(result.markdown))) {
@@ -147,7 +159,9 @@ export async function handleRun(
       type: "runResult",
       ok: true,
       fileCount: result.attachedFiles.length,
-      structureFileCount: result.allFiles.length,
+      structureFileCount:
+        message.type === "runFiles" ? undefined : result.allFiles.length,
+      filesOnly: message.type === "runFiles",
       copiedToClipboard: copyToClipboardEnabled,
       writtenToFile: outputFileSetting.trim().length > 0,
       tokenCount: result.tokenCount,

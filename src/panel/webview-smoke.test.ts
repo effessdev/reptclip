@@ -319,3 +319,95 @@ test("an empty workspace disables the actions and shows the warning", () => {
     false,
   );
 });
+
+function pressKey(
+  target: Element,
+  key: string,
+  extra: { shiftKey?: boolean; repeat?: boolean } = {},
+): { prevented: boolean } {
+  const seen = { prevented: false };
+  target.dispatch("keydown", {
+    key,
+    shiftKey: false,
+    repeat: false,
+    ...extra,
+    preventDefault: () => {
+      seen.prevented = true;
+    },
+  });
+  return seen;
+}
+
+test("Enter in a pattern box copies files only, while the Run button still runs everything", () => {
+  const webview = boot();
+  webview.toWebview(INIT);
+  const el = (id: string) => webview.elements.get(id)!;
+
+  for (const id of ["attach", "exclude"]) {
+    webview.sent.length = 0;
+    const seen = pressKey(el(id), "Enter");
+    assert.equal(seen.prevented, true, `${id}: Enter must not add a newline`);
+    const message = plain(webview.sent.at(-1));
+    assert.equal(message.type, "runFiles", id);
+    assert.equal(message.state.attach, "*.ts", id);
+    assert.equal(message.state.exclude, "vendor", id);
+    assert.match(el("status").textContent, /Copying files/, id);
+  }
+
+  webview.sent.length = 0;
+  el("runBtn").dispatch("click");
+  assert.equal(webview.sent.at(-1).type, "run");
+});
+
+test("Shift+Enter and a held Enter do not trigger a copy", () => {
+  const webview = boot();
+  webview.toWebview(INIT);
+  const attach = webview.elements.get("attach")!;
+
+  webview.sent.length = 0;
+  const shifted = pressKey(attach, "Enter", { shiftKey: true });
+  assert.equal(shifted.prevented, false, "Shift+Enter inserts a newline");
+  pressKey(attach, "Enter", { repeat: true });
+  assert.equal(
+    webview.sent.some((message) => message.type === "runFiles"),
+    false,
+    JSON.stringify(webview.sent),
+  );
+});
+
+test("a files-only result says only the files were copied, with count and tokens", () => {
+  const webview = boot();
+  webview.toWebview(INIT);
+  const status = webview.elements.get("status")!;
+
+  webview.toWebview({
+    type: "runResult",
+    ok: true,
+    fileCount: 3,
+    copiedToClipboard: true,
+    writtenToFile: false,
+    tokenCount: 1234,
+    filesOnly: true,
+  });
+  assert.match(status.textContent, /^Files copied to clipboard/);
+  assert.match(status.textContent, /files only/);
+  assert.match(status.textContent, /no AI instructions/);
+  assert.match(status.textContent, /3 file\(s\)/);
+  assert.match(status.textContent, /1\.2K token/);
+  assert.doesNotMatch(status.textContent, /^Context/);
+  assert.doesNotMatch(status.textContent, /in Project structure/);
+
+  webview.toWebview({
+    type: "runResult",
+    ok: true,
+    fileCount: 1,
+    copiedToClipboard: true,
+    writtenToFile: true,
+    tokenCount: 10,
+    filesOnly: true,
+  });
+  assert.match(
+    status.textContent,
+    /^Files copied to clipboard and written to file/,
+  );
+});

@@ -114,6 +114,52 @@ export async function generateContext(
 }
 
 /**
+ * Files-only variant of `generateContext`: selects files with the attach and
+ * exclude patterns and embeds just their contents. No AI instructions, project
+ * structure or project instructions. The trailing `# Prompt` section is kept
+ * unless `includePromptSection` is false. Throws when nothing matches, so the
+ * caller never replaces the clipboard with an empty result.
+ */
+export async function generateFilesContext(
+  rootDir: string,
+  state: UiState,
+  scanner: ScannerOptions = {},
+  onProgress?: (text: string) => void,
+  includePromptSection: boolean = true,
+): Promise<GenerateResult> {
+  onProgress?.("Scanning project files…");
+  const allFiles = await collectNonIgnoredFiles(rootDir, scanner);
+  const attachedFiles = selectFiles(
+    allFiles,
+    tokenize(state.attach),
+    tokenize(state.exclude),
+  );
+  if (attachedFiles.length === 0) {
+    throw new Error(
+      "No files match the patterns in Files to include. Nothing was copied.",
+    );
+  }
+
+  onProgress?.(`Reading ${attachedFiles.length} file(s)…`);
+  return buildContext(
+    rootDir,
+    {
+      includeStructure: false,
+      includeDiffFormat: false,
+      includeFiles: true,
+      includePromptTail: includePromptSection,
+    },
+    attachedFiles,
+    allFiles,
+    scanner,
+    onProgress &&
+      throttledPercent(attachedFiles.length, (percent) =>
+        onProgress(`Reading files… ${percent}%`),
+      ),
+  );
+}
+
+/**
  * Counts raw lines per file for the "Project structure" listing. A file that
  * `countFileLines` can't count (oversized or binary) is left out of the map
  * entirely, so it renders in the listing with no count rather than a 0.
