@@ -45,6 +45,7 @@ async function loadGenerateContext(): Promise<{
     platform: "node",
     format: "cjs",
     outfile,
+    loader: { ".md": "text" },
     logLevel: "silent",
   });
   return require(outfile);
@@ -158,7 +159,7 @@ test("generateFilesContext embeds only the matched files, with no scaffolding", 
   assert.ok(!result.markdown.includes("NOTES-NOT-MATCHED"), "unmatched file");
   assert.ok(result.markdown.startsWith("# Attached files"));
   assert.ok(!result.markdown.includes("# AI instructions"));
-  assert.ok(!result.markdown.includes("# Project structure"));
+  
   assert.ok(!result.markdown.includes("# Project-specific instructions"));
   assert.ok(result.markdown.trimEnd().endsWith("# Prompt"));
 

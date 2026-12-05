@@ -119,7 +119,7 @@ test("content outside a fence is scanned too, so a broken fence cannot hide it",
   // Fail-open: a line that is neither a fence nor a `## ` heading is content,
   // even when it sits in the project listing or in prose.
   const markdown = [
-    "# Project structure",
+    "# Project-specific instructions",
     "",
     `src/${awsKey}.ts`,
     "",

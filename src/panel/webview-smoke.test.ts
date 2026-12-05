@@ -343,7 +343,7 @@ test("the host's results land in the status line", () => {
     tokenCount: 1234,
   });
   assert.match(status.textContent, /3 file\(s\) attached/);
-  assert.match(status.textContent, /12 file\(s\) in Project structure/);
+  assert.match(status.textContent, /12 file\(s\) in Project info/);
   assert.match(status.textContent, /1\.2K token/);
 
   webview.toWebview({
@@ -453,7 +453,7 @@ test("a files-only result says only the files were copied, with count and tokens
   assert.match(status.textContent, /3 file\(s\)/);
   assert.match(status.textContent, /1\.2K token/);
   assert.doesNotMatch(status.textContent, /^Context/);
-  assert.doesNotMatch(status.textContent, /in Project structure/);
+  assert.doesNotMatch(status.textContent, /in Project info/);
 
   webview.toWebview({
     type: "runResult",

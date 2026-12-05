@@ -160,7 +160,7 @@ export async function generateFilesContext(
 }
 
 /**
- * Counts raw lines per file for the "Project structure" listing. A file that
+ * Counts raw lines per file for the "Project info" listing. A file that
  * `countFileLines` can't count (oversized or binary) is left out of the map
  * entirely, so it renders in the listing with no count rather than a 0.
  */
@@ -188,7 +188,7 @@ async function collectLineCounts(
 }
 
 /**
- * Only the listed files are embedded: the project structure, "AI instructions",
+ * Only the listed files are embedded: the project info, "AI instructions",
  * and "Prompt" sections are never added, so a mid-conversation supplement
  * pastes cleanly on top of the context already in the chat instead of
  * repeating scaffolding the chatbot has already seen. The file reads still go
@@ -305,7 +305,7 @@ interface SectionOptions {
   aiInstructionsLineThreshold?: number;
   additionalAiInstructions?: string;
   projectInstructions?: string;
-  /** Per-file raw line counts for the project structure listing. */
+  /** Per-file raw line counts for the project info listing. */
   lineCounts?: Record<string, number | undefined>;
   /**
    * When true, the attached-file read pass below also derives each attached

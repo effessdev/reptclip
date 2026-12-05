@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
 // SPDX-License-Identifier: GPL-3.0-only
 
+import "../testing/registerMd";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -2710,7 +2711,7 @@ test("runFiles copies only the matched files, without scaffolding", async () => 
   assert.match(copied, /export const a = 1;/);
   assert.doesNotMatch(copied, /NOT-MATCHED/);
   assert.doesNotMatch(copied, /AI instructions/);
-  assert.doesNotMatch(copied, /Project structure/);
+  assert.doesNotMatch(copied, /Project info/);
   assert.match(copied, /# Prompt\s*$/);
 
   const result = posts.find((post) => post.type === "runResult");

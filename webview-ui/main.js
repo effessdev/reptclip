@@ -216,7 +216,7 @@
   }
 
   // Enter in "Files to include" / "Files to exclude": copies only the matched
-  // files, without AI instructions, project structure or the prompt tail.
+  // files, without AI instructions, project info or the prompt tail.
   function runFiles() {
     setStatus("Copying files…");
     vscode.postMessage({ type: "runFiles", state: currentState() });
@@ -687,7 +687,7 @@
                 ? "Files written to file"
                 : "Files read but not written anywhere (please enable Copy to clipboard or specify Output file path)";
         setStatus(
-          `${filesDestination} (files only: no AI instructions or project structure). ${message.fileCount} file(s), ~${formatTokenCount(message.tokenCount)} token(s).`,
+          `${filesDestination} (files only: no AI instructions or project info). ${message.fileCount} file(s), ~${formatTokenCount(message.tokenCount)} token(s).`,
         );
         return;
       }
@@ -708,7 +708,7 @@
 
         const structureSuffix =
           message.structureFileCount !== undefined
-            ? ` ${message.structureFileCount} file(s) in Project structure.`
+            ? ` ${message.structureFileCount} file(s) in Project info.`
             : "";
 
         setStatus(

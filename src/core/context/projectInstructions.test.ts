@@ -21,6 +21,7 @@ async function loadBundledProjectInstructions(): Promise<
     platform: "node",
     format: "cjs",
     outfile,
+    loader: { ".md": "text" },
     logLevel: "silent",
   });
   return require(outfile);

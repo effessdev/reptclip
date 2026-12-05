@@ -117,7 +117,7 @@ function formatBytes(bytes: number): string {
 
 /**
  * Counts a file's raw lines (including blank lines), the same way the
- * "Project structure" listing annotates each path. Returns `undefined`
+ * "Project info" listing annotates each path. Returns `undefined`
  * instead of a number for anything that can't be sensibly counted: missing
  * files, files over the same 1 MB threshold used for embedding, and binary
  * content (same NUL-byte sniff as `readFileSafe`).
@@ -157,7 +157,7 @@ export async function countFileLines(
 /**
  * Raw line count (including blank lines) of content already read into
  * memory. Shared by `countFileLines` and by `generateContext`'s attached-file
- * pass, so a file that is both listed in the project structure and attached
+ * pass, so a file that is both listed in the project info and attached
  * only has its content decoded/read from disk once.
  */
 export function countLines(content: string): number {
