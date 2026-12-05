@@ -267,7 +267,10 @@ test("a pending preview turns Execute into Apply and locks the other actions", (
   assert.equal(el("runBtn").disabled, true, "context generation is locked too");
   assert.equal(el("undoBtn").disabled, true, "undo is locked while a preview waits");
   assert.equal(el("redoBtn").disabled, true);
-  assert.match(el("status").textContent, /Click Apply to accept the changes/);
+  assert.match(
+    el("status").textContent,
+    /Click "Apply" to accept the changes\. Close the preview to discard\./,
+  );
 
   webview.sent.length = 0;
   el("executeBtn").dispatch("click");

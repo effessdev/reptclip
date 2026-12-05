@@ -730,8 +730,13 @@
       previewPending = !!message.pending;
       refreshActions();
       if (previewPending) {
-        setStatus("Click Apply to accept the changes.");
-      } else if (els.status.textContent === "Click Apply to accept the changes.") {
+        setStatus(
+          'Click "Apply" to accept the changes. Close the preview to discard.',
+        );
+      } else if (
+        els.status.textContent ===
+        'Click "Apply" to accept the changes. Close the preview to discard.'
+      ) {
         // The decision is over; the result message that follows owns the text.
         setStatus("");
       }

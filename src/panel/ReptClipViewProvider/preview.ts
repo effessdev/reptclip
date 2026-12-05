@@ -15,12 +15,11 @@ import type { PreviewOutcome, PreviewRequest } from "../../core/diffApplier";
  * or fails falls back to one `vscode.diff` tab.
  *
  * A decision never holds the write lock forever: an unanswered preview
- * expires, closing its tab cancels, and a dismissed notification is not a
- * decision. "Shown" means a tab exists, not merely that the command resolved —
+ * expires, closing its tab cancels, and the decision is taken in the panel or
+ * from the status-bar entry, which is the only control while the panel is
+ * hidden. "Shown" means a tab exists, not merely that the command resolved —
  * otherwise a host that accepts the command and displays nothing would let a
- * delete through with no diff and no dialog. The status-bar entry is the
- * reliable control because notification toasts can be hidden by Do Not
- * Disturb.
+ * delete through with no diff and no dialog.
  */
 const SCHEME = "reptclip-preview";
 
@@ -562,37 +561,8 @@ export async function showPreview(
     settle(rootDir, false);
   }
 
-  const hint =
-    opened === "all"
-      ? "Review the diff, then apply"
-      : `Review the diff (showing the first of ${count} files), then apply`;
-
-  // A dismissal is not a decision: Do Not Disturb hides the toast, and the
-  // user may still act from the status bar. The await is deliberately not on
-  // this promise: a hidden notification can stay pending forever, and the
-  // timeout / status bar must still win.
-  void vscode.window
-    .showInformationMessage(`${hint} ${label}?`, "Apply", "Cancel")
-    .then(
-      (value) => {
-        if (value !== "Apply" && value !== "Cancel") {
-          return;
-        }
-        // A late answer to an older preview must not decide a newer one.
-        if (lastSession.get(rootDir) !== session) {
-          return;
-        }
-        if (pendings.has(rootDir)) {
-          settle(rootDir, value === "Apply");
-        } else {
-          void vscode.window.showInformationMessage(
-            lateAnswerMessage(session),
-          );
-        }
-      },
-      () => undefined,
-    );
-
+  // The panel and the status bar are the decision surfaces; a toast would
+  // duplicate the Apply button the webview already shows.
   const approved = await decision;
   if (!approved) {
     return "cancel";

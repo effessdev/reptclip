@@ -244,7 +244,7 @@ A unique match is still required at every level. The number of fuzzy SEARCH bloc
 
 ### A risky Edit Block is shown as a diff before it is applied
 
-Every write block opens the prepared changes in VS Code's diff editor instead of writing them. The proposal is a virtual document, so nothing on disk changes until you press **Apply**; **Cancel** discards it. While the preview is open the **Execute Block** button becomes **Apply** and the status line asks you to apply, so the decision does not depend on how long a notification stays visible. Closing the diff tab cancels, and an unanswered preview expires after five minutes.
+Every write block opens the prepared changes in VS Code's diff editor instead of writing them. The proposal is a virtual document, so nothing on disk changes until you press **Apply**; closing the diff tab discards it. While the preview is open the **Execute Block** button becomes **Apply**, and the status line says *Click "Apply" to accept the changes. Close the preview to discard.* The panel's **Apply** decides; when the panel is hidden, the status-bar entry opens the same decision, and there is no notification. An unanswered preview expires after five minutes.
 
 If the editor cannot open the multi-file diff, only the first file is shown. If more than one file changes, a confirmation lists the files that were not shown and requires **Apply all** before anything is written. The delete/move confirmation always runs, whether every file was shown or only the first, so a file operation is never approved by the diff alone.
 

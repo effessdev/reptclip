@@ -26,10 +26,10 @@ const posts: any[] = [];
 let handler: ((message: any) => Promise<void>) | undefined;
 const store = new Map<string, unknown>();
 const modalAnswers: (string | undefined)[] = [];
-const infoAnswers: (string | undefined)[] = [];
 const configOverrides = new Map<string, unknown>();
 const configInspections = new Map<string, unknown>();
 let previewTabs: any[] = [];
+let previewTabListeners: Array<() => void> = [];
 let failChanges = false;
 /** When true, the fake workspace refuses `applyEdit` (as VS Code can). */
 let failApplyEdit = false;
@@ -210,10 +210,14 @@ const fakeVscode: any = {
         get all() {
           return [{ tabs: previewTabs }];
         },
-        onDidChangeTabs: () => ({ dispose: () => undefined }),
+        onDidChangeTabs(listener: () => void) {
+          previewTabListeners.push(listener);
+          return { dispose: () => undefined };
+        },
         close(tabsToClose: any[]) {
           const closing = new Set(tabsToClose);
           previewTabs = previewTabs.filter((tab) => !closing.has(tab));
+          previewTabListeners.forEach((listener) => listener());
           return Promise.resolve(true);
         },
       };
@@ -235,10 +239,10 @@ const fakeVscode: any = {
       // Every modal is dismissed unless a test queued an answer.
       return modalAnswers.shift();
     },
-    async showInformationMessage(message: string) {
-      posts.push({ type: "preview", message });
-      // The preview notification is dismissed unless a test queued an answer.
-      return infoAnswers.shift();
+    async showInformationMessage() {
+      // The preview is decided in the panel or from the status bar; the host
+      // only sends this for a late status-bar answer.
+      return undefined;
     },
   },
   env: {
@@ -323,6 +327,25 @@ const writeBlock = (file: string, search: string, replace: string) =>
 /** One click on the Execute button. */
 const execute = () => handler!({ type: "execute", state });
 
+const { hasPendingPreview } =
+  require("./ReptClipViewProvider/preview") as typeof import("./ReptClipViewProvider/preview");
+
+/** Waits until the preview is registered, i.e. the diff and the Apply button. */
+async function waitForPreview(root: string): Promise<void> {
+  for (let i = 0; i < 100 && !hasPendingPreview(root); i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  assert.equal(hasPendingPreview(root), true, "the preview opened");
+}
+
+/** Closing the preview tab is the panel's cancel path. */
+async function closePreviewTabs(): Promise<void> {
+  await fakeVscode.window.tabGroups.close([
+    ...fakeVscode.window.tabGroups.all[0].tabs,
+  ]);
+  await new Promise((resolve) => setImmediate(resolve));
+}
+
 /** One click on Execute; the fake config mock always falls back to copyToClipboard's default (true) and outputFile's default (""), matching a read block's needs. */
 const executeRead = () => handler!({ type: "execute", state });
 
@@ -335,7 +358,6 @@ function mount(rootDir: string): void {
   events.length = 0;
   posts.length = 0;
   modalAnswers.length = 0;
-  infoAnswers.length = 0;
   configOverrides.clear();
   configInspections.clear();
   // These tests pin the confirmation paths; preview has its own tests below.
@@ -510,14 +532,15 @@ test("a write block is previewed by default", async () => {
   // mount() pins the confirmation paths to "never"; this test wants the
   // shipped default, so the override is removed.
   configOverrides.delete("previewBeforeApply");
-  infoAnswers.push("Cancel");
   clipboardQueue.push(writeBlock("a.txt", "default-one", "default-two"));
-  await execute();
+  const running = execute();
+  await waitForPreview(root);
+  // Closing the preview is the panel's cancel path.
+  await closePreviewTabs();
+  await running;
 
-  assert.ok(
-    posts.some((post) => post.type === "preview"),
-    `the preview opened: ${JSON.stringify(posts)}`,
-  );
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.match(result?.status ?? "", /^Cancelled: /);
   assert.equal(await fs.readFile(file, "utf8"), "default-one\n");
 });
 
@@ -534,32 +557,21 @@ test("the ready handshake sends init with the preview state", async () => {
 
   // Open a preview, then ask for init as a freshly attached webview would.
   configOverrides.set("previewBeforeApply", "always");
-  const originalInfo = fakeVscode.window.showInformationMessage;
-  fakeVscode.window.showInformationMessage = (message: string) => {
-    posts.push({ type: "preview", message });
-    return new Promise<string | undefined>(() => undefined);
-  };
-  try {
-    clipboardQueue.push(writeBlock("a.txt", "ready-one", "ready-two"));
-    const running = execute();
-    for (let i = 0; i < 60 && !posts.some((post) => post.type === "preview"); i += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
+  clipboardQueue.push(writeBlock("a.txt", "ready-one", "ready-two"));
+  const running = execute();
+  await waitForPreview(root);
 
-    posts.length = 0;
-    await handler!({ type: "ready" });
-    const second = posts.find((post) => post.type === "init");
-    assert.equal(
-      second?.previewPending,
-      true,
-      "a panel that attaches mid-preview starts in Apply",
-    );
+  posts.length = 0;
+  await handler!({ type: "ready" });
+  const second = posts.find((post) => post.type === "init");
+  assert.equal(
+    second?.previewPending,
+    true,
+    "a panel that attaches mid-preview starts in Apply",
+  );
 
-    await handler!({ type: "applyPreview" });
-    await running;
-  } finally {
-    fakeVscode.window.showInformationMessage = originalInfo;
-  }
+  await handler!({ type: "applyPreview" });
+  await running;
 });
 
 test("the busy state survives the first of two writes", () => {
@@ -660,9 +672,11 @@ test("cancelling a preview does not overwrite the clipboard", async () => {
 
   mount(root);
   configOverrides.delete("previewBeforeApply");
-  infoAnswers.push("Cancel");
   clipboardQueue.push(writeBlock("a.txt", "cancel-one", "cancel-two"));
-  await execute();
+  const running = execute();
+  await waitForPreview(root);
+  await closePreviewTabs();
+  await running;
 
   const result = posts.find((post) => post.type === "executeResult");
   assert.match(result?.status ?? "", /^Cancelled: /);
@@ -729,18 +743,11 @@ test("a preview for the panel's folder reaches it although another folder is act
       },
     },
   };
-  const originalInfo = fakeVscode.window.showInformationMessage;
-  fakeVscode.window.showInformationMessage = (message: string) => {
-    posts.push({ type: "preview", message });
-    return new Promise<string | undefined>(() => undefined);
-  };
 
   try {
     clipboardQueue.push(writeBlock("a.txt", "multi-one", "multi-two"));
     const running = execute();
-    for (let i = 0; i < 60 && !posts.some((post) => post.type === "preview"); i += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
+    await waitForPreview(rootA);
     const pending = posts.find(
       (post) => post.type === "previewState" && post.pending === true,
     );
@@ -748,9 +755,11 @@ test("a preview for the panel's folder reaches it although another folder is act
 
     await handler!({ type: "applyPreview" });
     await running;
-    assert.equal(await fs.readFile(path.join(rootA, "a.txt"), "utf8"), "multi-two\n");
+    assert.equal(
+      await fs.readFile(path.join(rootA, "a.txt"), "utf8"),
+      "multi-two\n",
+    );
   } finally {
-    fakeVscode.window.showInformationMessage = originalInfo;
     fakeVscode.window.activeTextEditor = undefined;
   }
 });
@@ -774,11 +783,6 @@ test("actions are refused while the diff tab is still opening", async () => {
           };
         })
       : originalCommand(command, ...args);
-  const originalInfo = fakeVscode.window.showInformationMessage;
-  fakeVscode.window.showInformationMessage = (message: string) => {
-    posts.push({ type: "preview", message });
-    return new Promise<string | undefined>(() => undefined);
-  };
 
   try {
     clipboardQueue.push(writeBlock("a.txt", "opening-one", "opening-two"));
@@ -797,15 +801,12 @@ test("actions are refused while the diff tab is still opening", async () => {
     assert.match(refused?.status ?? "", /apply is in progress/i);
 
     release!();
-    for (let i = 0; i < 60 && !posts.some((post) => post.type === "preview"); i += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
+    await waitForPreview(root);
     await handler!({ type: "applyPreview" });
     await running;
     assert.equal(await fs.readFile(file, "utf8"), "opening-two\n");
   } finally {
     fakeVscode.commands.executeCommand = originalCommand;
-    fakeVscode.window.showInformationMessage = originalInfo;
   }
 });
 
@@ -835,57 +836,39 @@ test("other panel actions are refused while a preview waits", async () => {
 
   mount(root);
   configOverrides.set("previewBeforeApply", "always");
-  const originalInfo = fakeVscode.window.showInformationMessage;
-  // Leave the notification unanswered: the preview stays pending.
-  fakeVscode.window.showInformationMessage = (message: string) => {
-    posts.push({ type: "preview", message });
-    return new Promise<string | undefined>(() => undefined);
-  };
+  clipboardQueue.push(writeBlock("a.txt", "guard-one", "guard-two"));
+  const running = execute();
+  await waitForPreview(root);
 
-  try {
-    clipboardQueue.push(writeBlock("a.txt", "guard-one", "guard-two"));
-    const running = execute();
-    // The editor reports the tab a moment later; the preview opens after that.
-    for (let i = 0; i < 60 && !posts.some((post) => post.type === "preview"); i += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-    assert.ok(
-      posts.some((post) => post.type === "preview"),
-      `the preview opened: ${JSON.stringify(posts)}`,
-    );
-
-    posts.length = 0;
-    for (const message of [
-      { type: "undo" },
-      { type: "redo" },
-      { type: "run", state },
-      { type: "execute", state },
-    ] as any[]) {
-      await handler!(message);
-      const refused = posts
-        .filter((post) => post.type === "executeResult")
-        .at(-1);
-      assert.equal(
-        refused?.isError,
-        true,
-        `${message.type}: ${JSON.stringify(refused)}`,
-      );
-      assert.match(refused?.status ?? "", /A preview is open/);
-    }
-    assert.equal(events.includes("edit"), false, "no write ran");
+  posts.length = 0;
+  for (const message of [
+    { type: "undo" },
+    { type: "redo" },
+    { type: "run", state },
+    { type: "execute", state },
+  ] as any[]) {
+    await handler!(message);
+    const refused = posts
+      .filter((post) => post.type === "executeResult")
+      .at(-1);
     assert.equal(
-      posts.some((post) => post.type === "runResult"),
-      false,
-      "context generation did not run",
+      refused?.isError,
+      true,
+      `${message.type}: ${JSON.stringify(refused)}`,
     );
-
-    posts.length = 0;
-    await handler!({ type: "applyPreview" });
-    await running;
-    assert.equal(await fs.readFile(file, "utf8"), "guard-two\n");
-  } finally {
-    fakeVscode.window.showInformationMessage = originalInfo;
+    assert.match(refused?.status ?? "", /A preview is open/);
   }
+  assert.equal(events.includes("edit"), false, "no write ran");
+  assert.equal(
+    posts.some((post) => post.type === "runResult"),
+    false,
+    "context generation did not run",
+  );
+
+  posts.length = 0;
+  await handler!({ type: "applyPreview" });
+  await running;
+  assert.equal(await fs.readFile(file, "utf8"), "guard-two\n");
 });
 
 test("closing a dirty buffer during the preview refuses the write", async () => {
@@ -908,25 +891,23 @@ test("closing a dirty buffer during the preview refuses the write", async () => 
   };
   fakeVscode.workspace.textDocuments = [document];
 
-  const originalInfo = fakeVscode.window.showInformationMessage;
-  fakeVscode.window.showInformationMessage = async () => {
+  try {
+    clipboardQueue.push(writeBlock("a.txt", "buffer", "changed"));
+    const running = execute();
+    await waitForPreview(root);
     // The user discards the dirty editor while the diff is open.
     document.isClosed = true;
     fakeVscode.workspace.textDocuments = [];
-    return "Apply";
-  };
-  try {
-    clipboardQueue.push(writeBlock("a.txt", "buffer", "changed"));
-    await execute();
+    await handler!({ type: "applyPreview" });
+    await running;
+
+    const result = posts.find((post) => post.type === "executeResult");
+    assert.equal(result?.isError, true, JSON.stringify(result));
+    assert.match(result.status, /closed while the diff was being prepared/);
+    assert.equal(await fs.readFile(file, "utf8"), "disk\n");
   } finally {
-    fakeVscode.window.showInformationMessage = originalInfo;
     fakeVscode.workspace.textDocuments = [];
   }
-
-  const result = posts.find((post) => post.type === "executeResult");
-  assert.equal(result?.isError, true, JSON.stringify(result));
-  assert.match(result.status, /closed while the diff was being prepared/);
-  assert.equal(await fs.readFile(file, "utf8"), "disk\n");
 });
 
 test("a closed dirty file is matched by identity, not by spelling", async () => {
@@ -2359,7 +2340,6 @@ test("an auto preview opens a diff and Cancel writes nothing", async () => {
 
   mount(root);
   configOverrides.set("previewBeforeApply", "auto");
-  infoAnswers.push("Cancel");
   clipboardQueue.push(
     writeBlock(
       "a.js",
@@ -2368,15 +2348,19 @@ test("an auto preview opens a diff and Cancel writes nothing", async () => {
     ),
   );
 
-  await execute();
-
+  const running = execute();
+  await waitForPreview(root);
   assert.ok(events.includes("vscode.changes"), events.join(","));
-  const preview = posts.find((post) => post.type === "preview");
-  assert.match(preview?.message ?? "", /apply 1 changed file\?/);
+  await closePreviewTabs();
+  await running;
+
   const result = posts.find((post) => post.type === "executeResult");
   assert.equal(result?.isError, true, JSON.stringify(result));
   assert.match(result.status, /Cancelled: nothing was applied\./);
-  assert.equal(await fs.readFile(file, "utf8"), "if (value) {\n    run(value);\n}\n");
+  assert.equal(
+    await fs.readFile(file, "utf8"),
+    "if (value) {\n    run(value);\n}\n",
+  );
 });
 
 test("an auto preview applies after Apply", async () => {
@@ -2386,7 +2370,6 @@ test("an auto preview applies after Apply", async () => {
 
   mount(root);
   configOverrides.set("previewBeforeApply", "auto");
-  infoAnswers.push("Apply");
   clipboardQueue.push(
     writeBlock(
       "a.js",
@@ -2395,9 +2378,12 @@ test("an auto preview applies after Apply", async () => {
     ),
   );
 
-  await execute();
-
+  const running = execute();
+  await waitForPreview(root);
   assert.ok(events.includes("vscode.changes"), events.join(","));
+  await handler!({ type: "applyPreview" });
+  await running;
+
   const result = posts.find((post) => post.type === "executeResult");
   assert.equal(result?.isError, false, JSON.stringify(result));
   assert.match(clipboardWrites[0], /^Applied: 1 modified/);
@@ -2414,11 +2400,13 @@ test("the preview keeps the destructive warning", async () => {
 
   mount(root);
   configOverrides.set("previewBeforeApply", "auto");
-  infoAnswers.push("Apply");
   modalAnswers.push("Apply changes");
   clipboardQueue.push("block-type: write\na.txt\ndelete\n");
 
-  await execute();
+  const running = execute();
+  await waitForPreview(root);
+  await handler!({ type: "applyPreview" });
+  await running;
 
   assert.ok(events.includes("vscode.changes"), events.join(","));
   const warning = posts.find((post) => post.type === "warning");
@@ -2444,10 +2432,12 @@ test("a destructive preview that is not confirmed deletes nothing", async () => 
 
   mount(root);
   configOverrides.set("previewBeforeApply", "auto");
-  infoAnswers.push("Apply");
   clipboardQueue.push("block-type: write\na.txt\ndelete\n");
 
-  await execute();
+  const running = execute();
+  await waitForPreview(root);
+  await handler!({ type: "applyPreview" });
+  await running;
 
   assert.ok(events.includes("vscode.changes"), events.join(","));
   const result = posts.find((post) => post.type === "executeResult");
@@ -2469,7 +2459,6 @@ test("a multi-file fallback names the unseen files before applying", async () =>
   mount(root);
   configOverrides.set("previewBeforeApply", "auto");
   failChanges = true;
-  infoAnswers.push("Apply");
   modalAnswers.push("Apply all");
   clipboardQueue.push(
     `block-type: write\n${names
@@ -2477,7 +2466,10 @@ test("a multi-file fallback names the unseen files before applying", async () =>
       .join("\n\n")}`,
   );
 
-  await execute();
+  const running = execute();
+  await waitForPreview(root);
+  await handler!({ type: "applyPreview" });
+  await running;
 
   const warning = posts.find((post) => post.type === "warning");
   assert.match(

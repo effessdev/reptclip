@@ -13,8 +13,6 @@ import Module from "node:module";
 
 const originalLoad = (Module as any)._load;
 
-type Resolver = (value: string | undefined) => void;
-let infoResolvers: Resolver[] = [];
 let warningAnswers: (string | undefined)[] = [];
 let changesCalls: Array<{ title: string; entries: any[] }> = [];
 const providers = new Map<string, any>();
@@ -24,8 +22,6 @@ let textDocuments: any[] = [];
 let tabs: any[] = [];
 let tabListeners: Array<() => void> = [];
 let warnings: string[] = [];
-/** Every informational message, so a late-answer text can be asserted. */
-let infos: string[] = [];
 let tabGroupsAvailable = true;
 let hangWarnings = false;
 let appVersion = "1.99.0";
@@ -156,11 +152,10 @@ const fakeVscode: any = {
       statusItems.push(item);
       return item;
     },
-    showInformationMessage(message: string) {
-      infos.push(message);
-      return new Promise<string | undefined>((resolve) => {
-        infoResolvers.push(resolve);
-      });
+    showInformationMessage() {
+      // Only a late status-bar answer reaches this; the preview itself is
+      // decided in the panel.
+      return Promise.resolve(undefined);
     },
     showWarningMessage(message: string) {
       warnings.push(message);
@@ -224,9 +219,15 @@ function request(
 
 const afterUri = (index: number) => changesCalls[index].entries[0][2];
 
+/** Closing a diff tab is the panel's cancel path. */
+function closeTab(index = 0): void {
+  const target = tabs[index];
+  tabs = tabs.filter((tab) => tab !== target);
+  tabListeners.forEach((listener) => listener());
+}
+
 test.afterEach(() => {
   disposePreview();
-  infoResolvers = [];
   warningAnswers = [];
   changesCalls = [];
   statusItems = [];
@@ -234,7 +235,6 @@ test.afterEach(() => {
   tabs = [];
   tabListeners = [];
   warnings = [];
-  infos = [];
   tabGroupsAvailable = true;
   hangWarnings = false;
   textDocuments = [];
@@ -260,7 +260,7 @@ test("the before side is the plan's original, not the disk copy", async () => {
     "dirty buffer\n",
   );
 
-  infoResolvers[0]("Cancel");
+  closeTab();
   await decision;
 });
 
@@ -269,21 +269,18 @@ test("an unanswered preview cannot outlive the timeout", { timeout: 10_000 }, as
   const decision = showPreview("C:/workspace", request());
   await flush();
 
-  // The notification is never answered: a hidden toast must not hang apply.
+  // No decision arrives: a preview must not hold the apply forever.
   t.mock.timers.tick(PREVIEW_TIMEOUT_MS);
   await flush();
 
   assert.equal(await decision, "cancel");
 });
 
-test("a dismissed toast is not a decision", async () => {
+test("a preview waits for the panel or the status bar", async () => {
   const decision = showPreview("C:/workspace", request());
   await flush();
 
-  infoResolvers[0](undefined);
-  await flush();
-
-  // Still waiting: the status-bar control is the way out.
+  // Nothing decides it on its own: the status-bar control is the way out.
   assert.equal(statusItems[0].disposed, false);
   warningAnswers.push("Apply");
   await commands.get("reptclip.applyPendingPreview")!(
@@ -292,26 +289,6 @@ test("a dismissed toast is not a decision", async () => {
   );
   assert.equal(await decision, "apply");
   assert.match(warnings[0] ?? "", /ReptClip: 1 changed file/);
-});
-
-test("a late approval is not reported as a completed write", async () => {
-  const decision = showPreview("C:/workspace", request());
-  await flush();
-
-  // Approved from the status bar, so the preview itself is over, but a delete
-  // still has its destructive dialog ahead and the user may decline it.
-  warningAnswers.push("Apply");
-  await commands.get("reptclip.applyPendingPreview")!(
-    "C:/workspace",
-    Number(afterUri(0).authority),
-  );
-  assert.equal(await decision, "apply");
-
-  // The toast was left unanswered and answers only now: the decision is known,
-  // the write is not, so the text must not claim the file was applied.
-  infoResolvers[0]("Apply");
-  await flush();
-  assert.equal(infos.at(-1), "This preview was already approved.");
 });
 
 test("the host learns when a preview waits and can apply it", async () => {
@@ -430,7 +407,7 @@ test("1.85 uses the single-diff fallback", async () => {
 
   assert.equal(changesCalls.length, 0);
   assert.equal(tabs.length, 1);
-  infoResolvers[0]("Apply");
+  assert.equal(approvePendingPreview("C:/workspace"), true);
 
   assert.equal(await decision, "incomplete");
 });
@@ -442,7 +419,7 @@ test("1.86 uses the multi-file diff", async () => {
 
   assert.equal(changesCalls.length, 1);
   assert.equal(tabs.length, 1);
-  infoResolvers[0]("Apply");
+  assert.equal(approvePendingPreview("C:/workspace"), true);
 
   assert.equal(await decision, "apply");
 });
@@ -463,9 +440,9 @@ test("a multi-diff tab with its file count counts as shown", async () => {
 
   assert.equal(tabs.length, 1);
   assert.match(tabs[0].label, /\(2 files\)$/);
-  assert.equal(infoResolvers.length, 1);
+  assert.equal(hasPendingPreview("C:/workspace"), true);
 
-  infoResolvers[0]("Cancel");
+  closeTab();
   assert.equal(await decision, "cancel");
 });
 
@@ -484,7 +461,7 @@ test("a zero-file label is not proof that the diff was shown", { timeout: 10_000
   tabs.push({ label: `${changesCalls[0].title} (0 Dateien)`, input: {} });
   await new Promise((resolve) => setTimeout(resolve, 700));
 
-  assert.equal(infoResolvers.length, 0);
+  assert.equal(hasPendingPreview("C:/workspace"), false);
   assert.match(await outcome, /could not be opened/);
 });
 
@@ -507,9 +484,9 @@ test("a localized multi-diff label still counts as shown", async () => {
   await flush();
 
   assert.match(tabs[0].label, /\(2 Dateien\)$/);
-  assert.equal(infoResolvers.length, 1);
+  assert.equal(hasPendingPreview("C:/workspace"), true);
 
-  infoResolvers[0]("Cancel");
+  closeTab();
   assert.equal(await decision, "cancel");
 });
 
@@ -528,8 +505,8 @@ test("the tab input proves the session even when the label does not", async () =
   });
   await new Promise((resolve) => setTimeout(resolve, 120));
 
-  assert.equal(infoResolvers.length, 1);
-  infoResolvers[0]("Cancel");
+  assert.equal(hasPendingPreview("C:/workspace"), true);
+  closeTab();
   assert.equal(await decision, "cancel");
 });
 
@@ -548,7 +525,7 @@ test("a title without diff input is not proof on 1.88+", { timeout: 10_000 }, as
   tabs.push({ label: changesCalls[0].title, input: {} });
   await new Promise((resolve) => setTimeout(resolve, 700));
 
-  assert.equal(infoResolvers.length, 0);
+  assert.equal(hasPendingPreview("C:/workspace"), false);
   assert.match(await outcome, /could not be opened/);
 });
 
@@ -573,7 +550,7 @@ test("a tab showing another session's diff is not proof", { timeout: 10_000 }, a
   });
   await new Promise((resolve) => setTimeout(resolve, 700));
 
-  assert.equal(infoResolvers.length, 0);
+  assert.equal(hasPendingPreview("C:/workspace"), false);
   assert.match(await outcome, /could not be opened/);
 });
 
@@ -596,8 +573,8 @@ test("a two-digit count is not mistaken for a zero count", async () => {
   await flush();
 
   assert.match(tabs[0].label, /\(10 Dateien\)$/);
-  assert.equal(infoResolvers.length, 1);
-  infoResolvers[0]("Cancel");
+  assert.equal(hasPendingPreview("C:/workspace"), true);
+  closeTab();
   assert.equal(await decision, "cancel");
 });
 
@@ -605,14 +582,14 @@ test("a new preview never reuses the previous session id", async () => {
   const first = showPreview("C:/workspace", request());
   await flush();
   const firstId = Number(afterUri(0).authority);
-  infoResolvers[0]("Cancel");
+  closeTab();
   await first;
 
   const second = showPreview("C:/workspace", request());
   await flush();
   const secondId = Number(changesCalls[1].entries[0][2].authority);
   assert.ok(secondId > firstId, `${secondId} > ${firstId}`);
-  infoResolvers[1]("Cancel");
+  closeTab();
   await second;
 });
 
@@ -630,7 +607,7 @@ test("a bare title is not proof on 1.86", { timeout: 10_000 }, async () => {
   tabs.push({ label: changesCalls[0].title, input: {} });
   await new Promise((resolve) => setTimeout(resolve, 700));
 
-  assert.equal(infoResolvers.length, 0);
+  assert.equal(hasPendingPreview("C:/workspace"), false);
   assert.match(await outcome, /could not be opened/);
 });
 
@@ -648,7 +625,7 @@ test("a deleted file's after side is empty", async () => {
     "one\n",
   );
 
-  infoResolvers[0]("Cancel");
+  closeTab();
   await decision;
 });
 
@@ -673,7 +650,7 @@ test("a multi-file preview sends every change", async () => {
     "B2\n",
   );
 
-  infoResolvers[0]("Cancel");
+  closeTab();
   await decision;
 });
 
@@ -682,9 +659,10 @@ test("the preview tab is closed after the decision", async () => {
   await flush();
   assert.equal(tabs.length, 1);
 
-  infoResolvers[0]("Cancel");
-  await decision;
+  assert.equal(approvePendingPreview("C:/workspace"), true);
+  assert.equal(await decision, "apply");
 
+  // The product closes its own tab; this test did not remove it.
   assert.equal(tabs.length, 0);
 });
 
@@ -699,7 +677,7 @@ test("two workspace folders keep independent preview state", async () => {
     "first proposal\n",
   );
 
-  infoResolvers[1]("Cancel");
+  closeTab(1);
   await flush();
   assert.equal(await second, "cancel");
 
@@ -710,7 +688,7 @@ test("two workspace folders keep independent preview state", async () => {
   );
   assert.equal(statusItems[0].disposed, false);
 
-  infoResolvers[0]("Apply");
+  assert.equal(approvePendingPreview("C:/one"), true);
   assert.equal(await first, "apply");
 });
 
@@ -745,7 +723,7 @@ test("a fallback that shows only the first file reports incomplete", async () =>
   const decision = showPreview("C:/workspace", request());
   await flush();
 
-  infoResolvers[0]("Apply");
+  assert.equal(approvePendingPreview("C:/workspace"), true);
 
   assert.equal(await decision, "incomplete");
 });
@@ -764,7 +742,7 @@ test("a multi-file fallback asks before applying unseen files", async () => {
 
   const decision = showPreview("C:/workspace", multi);
   await flush();
-  infoResolvers[0]("Apply");
+  assert.equal(approvePendingPreview("C:/workspace"), true);
 
   // The warning is dismissed, so the unseen files are not written.
   assert.equal(await decision, "cancel");
@@ -788,7 +766,7 @@ test("the unseen-files question expires instead of holding the lock", { timeout:
 
   const decision = showPreview("C:/workspace", multi);
   await flush();
-  infoResolvers[0]("Apply");
+  assert.equal(approvePendingPreview("C:/workspace"), true);
   await flush();
 
   t.mock.timers.tick(INCOMPLETE_TIMEOUT_MS);
@@ -821,7 +799,7 @@ test("accepting the unseen-files question returns incomplete", async () => {
 
   const decision = showPreview("C:/workspace", multi);
   await flush();
-  infoResolvers[0]("Apply");
+  assert.equal(approvePendingPreview("C:/workspace"), true);
 
   assert.equal(await decision, "incomplete");
 });
@@ -842,7 +820,7 @@ test("the unseen-files question reports the remainder past eight", async () => {
 
   const decision = showPreview("C:/workspace", multi);
   await flush();
-  infoResolvers[0]("Apply");
+  assert.equal(approvePendingPreview("C:/workspace"), true);
 
   assert.equal(await decision, "cancel");
   assert.match(warnings[0] ?? "", /f1\.txt/);
@@ -859,8 +837,8 @@ test("a tab registered a tick later still counts as shown", { timeout: 10_000 },
   tabs.push({ label: `${changesCalls[0].title} (1 files)`, input: {} });
   await new Promise((resolve) => setTimeout(resolve, 120));
 
-  assert.equal(infoResolvers.length, 1);
-  infoResolvers[0]("Cancel");
+  assert.equal(hasPendingPreview("C:/workspace"), true);
+  closeTab();
   assert.equal(await decision, "cancel");
 });
 
