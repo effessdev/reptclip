@@ -4,21 +4,30 @@
 
 import * as vscode from "vscode";
 import * as fs from "fs/promises";
+import { existsSync, readFileSync } from "fs";
 import { createEmbeddingGuard } from "../gitignoreScanner";
-import { assertWritableTarget, readCurrentContent } from "./files";
+import {
+  assertWritableTarget,
+  findBufferOverride,
+  isFileDocument,
+  readCurrentContent,
+} from "./files";
+import { ApplyFailure } from "./errors";
 import { resolveFile } from "./paths";
 import type { FilePlan } from "./types";
 
 /**
  * Turns file plans into disk changes through a single workspace edit.
  *
- * Creates, modifies, or deletes each file, saves dirty buffers, and reveals
- * affected files in the editor. Shared by applyDiffs and applySnapshot.
+ * Creates, modifies, or deletes each file and saves dirty buffers. The preview
+ * shows the result, so nothing is opened or revealed here; undo/redo share this
+ * path and therefore do not steal focus either. Shared by applyDiffs and
+ * applySnapshot.
  */
 export async function commitPlans(
   rootDir: string,
   plans: Iterable<FilePlan>,
-  assertBuffersCurrent?: () => void,
+  assertBuffersCurrent?: (paths: readonly string[]) => void | Promise<void>,
   bufferOverrides?: Map<string, string>,
   enforceEditLimit: boolean = true,
 ): Promise<{ modified: number; created: number; deleted: number }> {
@@ -28,33 +37,61 @@ export async function commitPlans(
   let modified = 0;
   let created = 0;
   let deleted = 0;
+  /** Whether the workspace edit has any operation at all. */
+  let operations = 0;
 
   // Files whose edits land in an in-memory document buffer.
-  const touched: vscode.Uri[] = [];
+  const touched: Array<{ uri: vscode.Uri; relPath: string }> = [];
+
+  // Version of every target when it was opened for the edit. `openTextDocument`
+  // returns the live document, so this also covers a target the user already
+  // had open. The dirty-buffer check below cannot see an edit that lands after
+  // it, because the buffer was clean when it ran, and the full-range replace is
+  // positional: a keystroke in that window would be typed over.
+  const openedVersions = new Map<vscode.TextDocument, { version: number; relPath: string }>();
 
   for (const plan of items) {
     const uri = vscode.Uri.file(plan.absPath);
 
+    // An existing file whose planned content equals its original is not a
+    // change. Editing and saving it would persist a dirty buffer that the
+    // preview never showed.
+    if (plan.existed && !plan.deleted && plan.content === plan.original) {
+      continue;
+    }
+
     if (plan.deleted) {
       edit.deleteFile(uri, { ignoreIfNotExists: true });
       deleted++;
+      operations += 1;
       continue;
     }
 
     if (!plan.existed) {
-      edit.createFile(uri, { overwrite: true });
+      // No overwrite: a file that appeared between the disk check and this
+      // edit must make the whole apply fail, not be replaced. The checkpoint
+      // recorded "did not exist", so it could not restore displaced content.
+      edit.createFile(uri, { overwrite: false, ignoreIfExists: false });
       edit.insert(uri, new vscode.Position(0, 0), plan.content);
       created++;
-      touched.push(uri);
+      operations += 1;
+      touched.push({ uri, relPath: plan.relPath });
       continue;
     }
 
     const doc = await vscode.workspace.openTextDocument(uri);
     const fullRange = new vscode.Range(0, 0, doc.lineCount, 0);
+    openedVersions.set(doc, { version: doc.version, relPath: plan.relPath });
 
     edit.replace(doc.uri, fullRange, plan.content);
     modified++;
-    touched.push(uri);
+    operations += 1;
+    touched.push({ uri, relPath: plan.relPath });
+  }
+
+  // A set made only of no-ops has nothing to edit or save.
+  if (operations === 0) {
+    return { modified, created, deleted };
   }
 
   // Last line of defence, after every await and dialog. Every target — a
@@ -89,12 +126,23 @@ export async function commitPlans(
   // changed after a plan captured its content, must fail the whole apply
   // instead of overwriting the newer data.
   const changed: string[] = [];
+  // The disk content each plan replaces, read before the edit. A failed save
+  // leaves it there; Undo needs it as the baseline because `plan.original` is
+  // the buffer text when the editor had unsaved changes.
+  const diskBefore = new Map<string, string | undefined>();
   for (const plan of items) {
-    const current = await readCurrentContent(
+    const override = await findBufferOverride(bufferOverrides, plan.absPath);
+    // One disk read serves both the check and the baseline when no buffer
+    // overrides the file; with an override the check is the buffer text and
+    // the baseline still needs the disk. A second read would let another
+    // process change the file between the check and the recorded baseline.
+    const disk = await readCurrentContent(
       plan.absPath,
-      bufferOverrides,
-      enforceEditLimit,
+      undefined,
+      override === undefined ? enforceEditLimit : false,
     );
+    const current = override ?? disk;
+    diskBefore.set(plan.relPath, disk);
     const unchanged = plan.existed
       ? current === plan.original
       : current === undefined;
@@ -118,7 +166,7 @@ export async function commitPlans(
   // as-is. Every document that resolves to the planned file is checked, not
   // just the first one.
   const openDocuments = (vscode.workspace.textDocuments ?? []).filter(
-    (candidate) => candidate.uri.scheme === "file" && candidate.isDirty,
+    (candidate) => isFileDocument(candidate.uri) && candidate.isDirty,
   );
   const identityOf = async (absPath: string): Promise<string | undefined> => {
     try {
@@ -173,33 +221,109 @@ export async function commitPlans(
 
   // Buffers last: the reread above is another await, and a clean document that
   // was edited meanwhile has no override to compare against. VS Code captures
-  // document versions when the edit is applied, and nothing awaits between this
-  // check and `applyEdit`.
-  assertBuffersCurrent?.();
+  // document versions when the edit is applied, and the hook's version scan is
+  // its last step, so nothing that can change a version happens between it and
+  // `applyEdit`.
+  await assertBuffersCurrent?.(items.map((plan) => plan.absPath));
+
+  // Synchronous and last: nothing awaits between this loop and `applyEdit`, so
+  // a version read here is the state the edit is applied to.
+  const movedInEditor: string[] = [];
+  for (const [document, opened] of openedVersions) {
+    if (document.version !== opened.version) {
+      movedInEditor.push(opened.relPath);
+    }
+  }
+  if (movedInEditor.length > 0) {
+    throw new Error(
+      `Files changed while the diff was being prepared: ${movedInEditor.join(", ")}. Nothing was applied.`,
+    );
+  }
+
+  // Creates are checked synchronously here too: with `overwrite: false` VS Code
+  // refuses a file that appeared, but a mixed edit may already have applied its
+  // other operations by then (no rollback is promised), so the check must fail
+  // before anything runs. The checks from the version scan to the delete
+  // re-read below are synchronous, so no await lets the disk change under them.
+  const appeared = items
+    .filter((plan) => !plan.existed && existsSync(plan.absPath))
+    .map((plan) => plan.relPath);
+  if (appeared.length > 0) {
+    throw new Error(
+      `Files changed while the diff was being prepared: ${appeared.join(", ")}. Nothing was applied.`,
+    );
+  }
+
+  // A deletion removes whatever is on the disk now. The content check ran
+  // before every await above; re-read the disk synchronously, so a write that
+  // landed in between cannot be deleted without the warning. Undo/redo carry
+  // the baseline the user accepted; a diff apply uses the commit-time read.
+  const movedOnDisk = items
+    .filter((plan) => plan.deleted)
+    .filter((plan) => {
+      const expected =
+        plan.checkDisk === true
+          ? plan.diskOriginal
+          : diskBefore.get(plan.relPath);
+      const actual = existsSync(plan.absPath)
+        ? readFileSync(plan.absPath, "utf8")
+        : undefined;
+      return actual !== expected;
+    })
+    .map((plan) => plan.relPath);
+  if (movedOnDisk.length > 0) {
+    throw new Error(
+      `Files changed while the diff was being prepared: ${movedOnDisk.join(", ")}. Nothing was applied.`,
+    );
+  }
 
   const applied = await vscode.workspace.applyEdit(edit);
 
   if (!applied) {
-    throw new Error("VS Code refused to apply the workspace edit.");
+    // The last-moment checks above narrow this to a race between them and
+    // `applyEdit`; VS Code does not promise rollback for a refused bulk edit,
+    // so the message must not claim the tree is untouched. Nothing can be
+    // attributed to this operation, so no recovery entry is recorded.
+    throw new ApplyFailure(
+      "after-edit",
+      "VS Code refused to apply the workspace edit. Some files may have changed; check them before retrying.",
+      { attributable: false },
+    );
   }
 
-  // Persist changes while preserving the editor undo stack.
-  for (const uri of touched) {
-    const doc = await vscode.workspace.openTextDocument(uri);
-    await doc.save();
+  // Persist changes while preserving the editor undo stack. `save()` reports a
+  // refusal with `false`, not an exception: treating it as success would tell
+  // the agent "Applied" while the disk still holds the old text.
+  const failedSaves: Array<{ relPath: string; disk: string | undefined }> = [];
+  const plansByRel = new Map(items.map((plan) => [plan.relPath, plan]));
+  for (const { uri, relPath } of touched) {
+    const failed = () => {
+      // A creation's "disk" is the empty file the host made; anything else is
+      // the content the plan replaced, captured before the edit.
+      const plan = plansByRel.get(relPath);
+      failedSaves.push({
+        relPath,
+        disk: plan?.existed === false ? "" : diskBefore.get(relPath),
+      });
+    };
+    try {
+      const doc = await vscode.workspace.openTextDocument(uri);
+      // `save()` reports a refusal with `false`; a host that returns nothing is
+      // treated as saved, which matches the documented `Promise<boolean>`.
+      if ((await doc.save()) === false) {
+        failed();
+      }
+    } catch {
+      failed();
+    }
   }
-
-  // Open affected files as pinned tabs without repeatedly stealing focus.
-  for (const uri of touched) {
-    await vscode.window.showTextDocument(uri, {
-      preview: false,
-      preserveFocus: true,
-    });
-  }
-
-  // Reveal the first affected file so focus lands somewhere predictable.
-  if (touched.length > 0) {
-    await vscode.window.showTextDocument(touched[0], { preview: false });
+  if (failedSaves.length > 0) {
+    const names = failedSaves.map((file) => file.relPath).join(", ");
+    throw new ApplyFailure(
+      "after-edit",
+      `VS Code applied the edit but could not save: ${names}. Some files may have changed; check them before retrying.`,
+      { unsaved: failedSaves },
+    );
   }
 
   return { modified, created, deleted };

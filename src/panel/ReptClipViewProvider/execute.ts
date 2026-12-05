@@ -30,6 +30,7 @@ export async function handleExecute(
   post: Post,
   context: vscode.ExtensionContext,
   history: CheckpointHistory,
+  onWriteState?: (writing: boolean) => void,
 ): Promise<void> {
   // Read the clipboard in this same tick, before queueing anything: a click
   // must act on what was on the clipboard when it was made, not on what a
@@ -112,7 +113,9 @@ export async function handleExecute(
   }
 
   let outcome: Awaited<ReturnType<typeof runWriteBlock>>;
+  // Only a write can conflict with undo/redo; a read block must not claim one.
   try {
+    onWriteState?.(true);
     outcome = await runWriteBlock(
       rootDir,
       parsed.body,
@@ -124,6 +127,8 @@ export async function handleExecute(
     clearExecution(rootDir, seenAtClick);
     postUnreportedFailure(post, err);
     return;
+  } finally {
+    onWriteState?.(false);
   }
   recordExecution(rootDir, outcome.copiedText, seenAtClick);
   post({
@@ -131,9 +136,9 @@ export async function handleExecute(
     status: outcome.statusText,
     isError: !outcome.success,
   });
-  if (outcome.success) {
-    history.sendState(rootDir, post);
-  }
+  // A failed save may still have recorded a recovery entry and cleared redo,
+  // so the panel is told after every write outcome, not only on success.
+  history.sendState(rootDir, post);
 }
 
 /**

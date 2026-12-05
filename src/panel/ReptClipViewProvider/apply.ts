@@ -6,10 +6,13 @@ import * as vscode from "vscode";
 import { withLock } from "../../core/util/applyQueue";
 import { copyToClipboard } from "../clipboard";
 import {
+  ApplyFailure,
   applyDiffs,
   fingerprintDiff,
   formatDestructiveOperation,
 } from "../../core/diffApplier";
+import { decidePreview, type PreviewMode } from "../../core/diffApplier/previewPolicy";
+import { showPreview } from "./preview";
 import {
   loadLastAppliedFingerprint,
   saveLastAppliedFingerprint,
@@ -21,8 +24,9 @@ import type { CheckpointHistory } from "./history";
  * Runs a "write" Execute block: Search/Replace diffs that were the body of
  * a `block-type: write` clipboard paste. On success, copies the usual
  * applied-summary text to the clipboard and says so. On failure, copies
- * "Not applied. No files were changed. {error}" to the clipboard and
- * returns a fixed, generic status instead of the raw error.
+ * "Not applied. No files were changed. {error}" to the clipboard — except for
+ * a cancellation, which is the user's decision and must not overwrite what was
+ * copied, so it only updates the status line.
  *
  * The whole transaction — the "already applied" check, the buffer
  * snapshot, the edit, the fingerprint and the checkpoint — runs inside the
@@ -63,9 +67,11 @@ export async function runWriteBlock(
       }
 
       const captured = captureBuffers();
-      const result = await applyDiffs(rootDir, body, {
-        bufferOverrides: captured.buffers,
-        assertBuffersCurrent: captured.assertCurrent,
+      let result: Awaited<ReturnType<typeof applyDiffs>>;
+      try {
+        result = await applyDiffs(rootDir, body, {
+          bufferOverrides: captured.buffers,
+          assertBuffersCurrent: captured.assertCurrent,
         confirmSuspiciousReplace: async (files) => {
           const choice = await vscode.window.showWarningMessage(
             `The REPLACE block for ${files.join(", ")} contains a "=======" line. That usually means a SEARCH separator was swallowed and more code will change than intended. Apply anyway?`,
@@ -108,11 +114,39 @@ export async function runWriteBlock(
           );
           return choice === "Apply changes";
         },
-      });
+        shouldPreview: (request) => {
+          const mode = vscode.workspace
+            .getConfiguration("reptclip", vscode.Uri.file(rootDir))
+            .get<PreviewMode>("previewBeforeApply", "always");
+          return decidePreview(mode, {
+            changedFiles: request.changes.length,
+            fuzzy: request.fuzzy,
+            destructive: request.destructive.length,
+          });
+        },
+        preview: (request) => showPreview(rootDir, request),
+        });
+      } catch (err) {
+        // The edit may have landed even though the call failed; keep the
+        // recovery entry so the user can undo a change they can see.
+        if (
+          err instanceof ApplyFailure &&
+          err.phase === "after-edit" &&
+          err.checkpoint !== undefined
+        ) {
+          history.pushUndo(rootDir, err.checkpoint, fingerprint);
+          history.clearRedo(rootDir);
+        }
+        throw err;
+      }
       applied = result;
-      await saveLastAppliedFingerprint(context, rootDir, fingerprint);
-      history.pushUndo(rootDir, result.checkpoint, fingerprint);
-      history.clearRedo(rootDir);
+      // A no-op block changed nothing: no recovery entry, no fingerprint, and
+      // no redo invalidation for an apply that wrote nothing.
+      if (result.modified + result.created + result.deleted > 0) {
+        await saveLastAppliedFingerprint(context, rootDir, fingerprint);
+        history.pushUndo(rootDir, result.checkpoint, fingerprint);
+        history.clearRedo(rootDir);
+      }
       return { kind: "applied" as const, result };
     });
 
@@ -140,6 +174,11 @@ export async function runWriteBlock(
     };
   } catch (err) {
     const message_ = err instanceof Error ? err.message : String(err);
+    if (/^Cancelled: /.test(message_)) {
+      // A decision the user made, not a failure: keep it out of the clipboard,
+      // so a timeout cannot overwrite what the user copied.
+      return { success: false, statusText: message_ };
+    }
     if (applied) {
       // The files were written; the failure is in the bookkeeping that
       // follows, so the undo entry may be missing.
@@ -148,6 +187,11 @@ export async function runWriteBlock(
         success: true,
         statusText: `${summary} The result could not be recorded (undo may be unavailable): ${message_}`,
       };
+    }
+    if (err instanceof ApplyFailure && err.phase === "after-edit") {
+      // The edit already ran (or was refused after it): never claim "no files
+      // were changed", and do not paste a claim the tree is untouched.
+      return { success: false, statusText: message_ };
     }
     const copiedText = `Not applied. No files were changed. ${message_}`;
     await copyToClipboard(copiedText);

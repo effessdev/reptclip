@@ -124,8 +124,18 @@ export async function handleRun(
             additionalAiInstructions,
           );
 
-    if (copyToClipboardEnabled) {
-      if (!(await confirmCopy(result.markdown))) {
+    // The secret gate covers every sink, not just the clipboard: a file write
+    // can carry the same text out of the extension, so it must not depend on
+    // the clipboard switch.
+    const writesFile = outputFileSetting.trim().length > 0;
+    if (copyToClipboardEnabled || writesFile) {
+      if (
+        !(await confirmCopy(
+          result.markdown,
+          rootDir,
+          copyToClipboardEnabled ? "copy" : "write",
+        ))
+      ) {
         post({
           type: "runResult",
           ok: false,
@@ -134,6 +144,8 @@ export async function handleRun(
         });
         return;
       }
+    }
+    if (copyToClipboardEnabled) {
       await copyToClipboard(result.markdown);
     }
     if (outputFileSetting.trim()) {
@@ -234,14 +246,23 @@ export async function runReadBlock(
     );
 
     let copiedText: string | undefined;
-    if (copyToClipboardEnabled) {
-      if (!(await confirmCopy(result.markdown))) {
+    const writesFile = outputFileSetting.trim().length > 0;
+    if (copyToClipboardEnabled || writesFile) {
+      if (
+        !(await confirmCopy(
+          result.markdown,
+          rootDir,
+          copyToClipboardEnabled ? "copy" : "write",
+        ))
+      ) {
         return {
           success: false,
           statusText:
             "Cancelled: the text looks like it contains a secret. Nothing was copied or written.",
         };
       }
+    }
+    if (copyToClipboardEnabled) {
       await copyToClipboard(result.markdown);
       copiedText = result.markdown;
       onCopied?.(result.markdown);

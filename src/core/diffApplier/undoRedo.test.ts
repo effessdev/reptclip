@@ -181,6 +181,31 @@ test("E3 undo asks before overwriting a file edited after the apply", async () =
   assert.equal(await fs.readFile(file, "utf8"), "v1\n");
 });
 
+test("a delete re-reads the disk after the conflict confirmation", async () => {
+  const root = await makeRoot("reptclip-delete-race-");
+  const file = await writeFile(root, "new.txt", "foreign\n");
+
+  await assert.rejects(
+    () =>
+      applySnapshot(
+        root,
+        [
+          {
+            relPath: "new.txt",
+            before: undefined,
+            after: "created\n",
+            unsaved: true,
+            diskAtFailure: "",
+          },
+        ],
+        "undo",
+        { confirmConflict: async () => true },
+      ),
+    /Nothing was applied/,
+  );
+  assert.equal(await fs.readFile(file, "utf8"), "foreign\n");
+});
+
 test("E3 matches against the editor buffer, not the stale disk copy", async () => {
   const root = await makeRoot("reptclip-e3b-");
   const file = await writeFile(root, "a.ts", "const a = 1;\n");

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import { commitPlans } from "./commit";
+import { ApplyFailure } from "./errors";
 import { assertWritableTarget, readCurrentContent } from "./files";
 import { parseDiffBlocks } from "./parser";
 import { isProtectionFile, resolveFile } from "./paths";
@@ -15,6 +16,8 @@ import type {
   DiffBlock,
   FilePlan,
   FileSnapshot,
+  PreviewOutcome,
+  PreviewRequest,
   ResolvedPath,
   SnapshotOptions,
 } from "./types";
@@ -35,10 +38,13 @@ export type {
   Checkpoint,
   DestructiveOperation,
   FileSnapshot,
+  PreviewOutcome,
+  PreviewRequest,
   SnapshotOptions,
 } from "./types";
 
-export { findBufferOverride } from "./files";
+export { ApplyFailure, type ApplyFailurePhase } from "./errors";
+export { findBufferOverride, isFileDocument, isSameFile } from "./files";
 export { fingerprintDiff, parseDiffBlocks } from "./parser";
 
 // ============================================================================
@@ -48,14 +54,19 @@ export { fingerprintDiff, parseDiffBlocks } from "./parser";
 /**
  * Deletes and moves remove the old path, so they need their own confirmation
  * even though clicking Execute is already a deliberate act. Protection files
- * are excluded: `confirmGitignoreEdits` asks about those, and asking twice for
- * one file is noise.
+ * are excluded from that confirmation: `confirmGitignoreEdits` asks about
+ * those, and asking twice for one file is noise.
+ *
+ * The preview needs the opposite: it reviews the operation itself, so a delete
+ * or move of `.gitignore` must reach it, or `auto` would skip the diff the
+ * documentation promises. `includeProtectionFiles` serves that caller only.
  */
 function collectDestructiveOperations(
   blocks: DiffBlock[],
   targets: ResolvedPath[],
   destinations: (ResolvedPath | undefined)[],
   protectedBlocks: Set<number>,
+  includeProtectionFiles: boolean = false,
 ): Array<{
   operation: DestructiveOperation;
   absPath: string;
@@ -66,19 +77,21 @@ function collectDestructiveOperations(
     absPath: string;
     destinationAbsPath?: string;
   }> = [];
+  const isProtection = (path: string): boolean =>
+    !includeProtectionFiles && isProtectionFile(path);
   for (let index = 0; index < blocks.length; index += 1) {
-    if (protectedBlocks.has(index)) {
+    if (protectedBlocks.has(index) && !includeProtectionFiles) {
       continue;
     }
     const block = blocks[index];
     const absPath = targets[index].absPath;
-    if (block.kind === "delete" && !isProtectionFile(block.file)) {
+    if (block.kind === "delete" && !isProtection(block.file)) {
       operations.push({ operation: { kind: "delete", path: block.file }, absPath });
     }
     if (
       block.kind === "move" &&
-      !isProtectionFile(block.file) &&
-      !isProtectionFile(block.destination ?? "")
+      !isProtection(block.file) &&
+      !isProtection(block.destination ?? "")
     ) {
       operations.push({
         operation: {
@@ -105,6 +118,17 @@ export function formatDestructiveOperation(
 
 function describeDestructive(operations: DestructiveOperation[]): string {
   return operations.map(formatDestructiveOperation).join(", ");
+}
+
+/** A plan that would actually change the file; no-op blocks are ignored. */
+function planChanges(plan: FilePlan): boolean {
+  if (plan.deleted) {
+    return plan.existed;
+  }
+  if (!plan.existed) {
+    return true;
+  }
+  return plan.content !== plan.original;
 }
 
 /**
@@ -172,6 +196,42 @@ export async function applyDiffs(
     destinations,
     protectedBlocks,
   );
+
+  // The preview shows the operation, so it must see a protected delete or move
+  // too; the dialog above keeps the filtered list and stays the only ask for a
+  // protection file.
+  const previewDestructive = collectDestructiveOperations(
+    blocks,
+    targets,
+    destinations,
+    protectedBlocks,
+    true,
+  );
+
+  // A host may want to review the prepared result before anything is written.
+  // The preview is additive: it never replaces the destructive dialog, which
+  // still asks for every delete or move. Trading one gate for another needs
+  // the maintainer's agreement (issue #48), so both run.
+  const changes = Array.from(plans.values()).filter(planChanges);
+  const previewRequest: PreviewRequest = {
+    changes,
+    fuzzy,
+    destructive: previewDestructive.map((entry) => entry.operation),
+  };
+  const wantsPreview =
+    options.preview !== undefined &&
+    (options.shouldPreview?.(previewRequest) ?? false);
+
+  let previewOutcome: PreviewOutcome | undefined;
+  if (wantsPreview) {
+    previewOutcome = await options.preview!(previewRequest);
+    // Anything the host did not explicitly report as applied or partially
+    // shown is treated as a cancel: the gate must fail closed.
+    if (previewOutcome !== "apply" && previewOutcome !== "incomplete") {
+      throw new Error("Cancelled: nothing was applied.");
+    }
+  }
+
   if (destructive.length > 0) {
     const summary = describeDestructive(
       destructive.map((entry) => entry.operation),
@@ -187,6 +247,9 @@ export async function applyDiffs(
     if (!confirmed) {
       throw new Error(`Cancelled: ${summary}. Nothing was applied.`);
     }
+  }
+
+  if (destructive.length > 0) {
     // The dialog is time for something else to change the files, and the plans
     // were built before it. Refuse if a source changed or a move destination
     // appeared under us.
@@ -218,14 +281,45 @@ export async function applyDiffs(
   const snapshot = createCheckpoint(plans.values());
 
   // 7. Commit the plans.
-  options.assertBuffersCurrent?.();
+  await options.assertBuffersCurrent?.(Array.from(plans.keys()));
 
-  const { modified, created, deleted } = await commitPlans(
-    rootDir,
-    plans.values(),
-    options.assertBuffersCurrent,
-    options.bufferOverrides,
-  );
+  let committed: { modified: number; created: number; deleted: number };
+  try {
+    committed = await commitPlans(
+      rootDir,
+      plans.values(),
+      options.assertBuffersCurrent,
+      options.bufferOverrides,
+    );
+  } catch (err) {
+    // The edit may have landed even though it was reported as failed (a refused
+    // bulk edit, or a failed save). Carry the snapshot so the caller can offer
+    // Undo for a change the user can see; mark the files whose new text stayed
+    // in the buffer, so Undo judges them by its content, not by the disk.
+    if (
+      err instanceof ApplyFailure &&
+      err.phase === "after-edit" &&
+      err.attributable !== false
+    ) {
+      const unsaved = new Map(
+        (err.unsaved ?? []).map((file) => [file.relPath, file.disk]),
+      );
+      err.checkpoint = {
+        files: snapshot.map((file) =>
+          unsaved.has(file.relPath)
+            ? {
+                ...file,
+                unsaved: true,
+                diskAtFailure: unsaved.get(file.relPath),
+              }
+            : file,
+        ),
+      };
+      throw err;
+    }
+    throw err;
+  }
+  const { modified, created, deleted } = committed;
 
   return {
     modified,
@@ -285,6 +379,15 @@ export async function applySnapshot(
           original: currentContent,
           content: "",
           deleted: true,
+          // The pre-check above reads the disk; re-read it synchronously right
+          // before the edit, because a delete removes whatever is there now.
+          checkDisk: true,
+          diskOriginal:
+            direction === "undo"
+              ? file.unsaved === true
+                ? file.diskAtFailure
+                : file.after
+              : file.before,
         });
       }
 
@@ -327,7 +430,7 @@ export async function applySnapshot(
   }
 
   // 3. Commit the restored state.
-  options.assertBuffersCurrent?.();
+  await options.assertBuffersCurrent?.(plans.map((plan) => plan.absPath));
 
   const { modified, created, deleted } = await commitPlans(
     rootDir,
