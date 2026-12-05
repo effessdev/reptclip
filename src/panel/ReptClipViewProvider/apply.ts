@@ -140,9 +140,13 @@ export async function runWriteBlock(
         throw err;
       }
       applied = result;
-      await saveLastAppliedFingerprint(context, rootDir, fingerprint);
-      history.pushUndo(rootDir, result.checkpoint, fingerprint);
-      history.clearRedo(rootDir);
+      // A no-op block changed nothing: no recovery entry, no fingerprint, and
+      // no redo invalidation for an apply that wrote nothing.
+      if (result.modified + result.created + result.deleted > 0) {
+        await saveLastAppliedFingerprint(context, rootDir, fingerprint);
+        history.pushUndo(rootDir, result.checkpoint, fingerprint);
+        history.clearRedo(rootDir);
+      }
       return { kind: "applied" as const, result };
     });
 

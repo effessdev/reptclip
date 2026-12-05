@@ -243,8 +243,8 @@ export async function commitPlans(
   // Creates are checked synchronously here too: with `overwrite: false` VS Code
   // refuses a file that appeared, but a mixed edit may already have applied its
   // other operations by then (no rollback is promised), so the check must fail
-  // before anything runs. It is synchronous, so the version scan above stays
-  // the last read before the edit.
+  // before anything runs. The checks from the version scan to the delete
+  // re-read below are synchronous, so no await lets the disk change under them.
   const appeared = items
     .filter((plan) => !plan.existed && existsSync(plan.absPath))
     .map((plan) => plan.relPath);
@@ -254,16 +254,21 @@ export async function commitPlans(
     );
   }
 
-  // A deletion removes whatever is on the disk now. The conflict check ran
+  // A deletion removes whatever is on the disk now. The content check ran
   // before every await above; re-read the disk synchronously, so a write that
-  // landed in between cannot be deleted without the warning.
+  // landed in between cannot be deleted without the warning. Undo/redo carry
+  // the baseline the user accepted; a diff apply uses the commit-time read.
   const movedOnDisk = items
-    .filter((plan) => plan.deleted && plan.checkDisk === true)
+    .filter((plan) => plan.deleted)
     .filter((plan) => {
+      const expected =
+        plan.checkDisk === true
+          ? plan.diskOriginal
+          : diskBefore.get(plan.relPath);
       const actual = existsSync(plan.absPath)
         ? readFileSync(plan.absPath, "utf8")
         : undefined;
-      return actual !== plan.diskOriginal;
+      return actual !== expected;
     })
     .map((plan) => plan.relPath);
   if (movedOnDisk.length > 0) {

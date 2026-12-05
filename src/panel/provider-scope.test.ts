@@ -1661,6 +1661,8 @@ test("a no-op block does not save an unchanged dirty buffer", async () => {
     posts.find((post) => post.type === "executeResult")?.status ?? "",
     /0 modified/,
   );
+  const state = posts.filter((post) => post.type === "undoRedoState").at(-1);
+  assert.equal(state?.canUndo, false, "a no-op does not push an undo entry");
   assert.equal(await fs.readFile(file, "utf8"), "same\n");
 });
 
