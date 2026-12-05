@@ -158,6 +158,10 @@ export interface FilePlan {
   original: string | undefined;
   content: string;
   deleted: boolean;
+  /** Re-read the disk for this deletion immediately before the edit. */
+  checkDisk?: boolean;
+  /** The disk content the deletion expects; `undefined` means absent. */
+  diskOriginal?: string | undefined;
 }
 
 /** A diff path resolved against the workspace root. */

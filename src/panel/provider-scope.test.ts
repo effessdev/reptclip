@@ -1625,6 +1625,43 @@ test("a refused workspace edit does not claim nothing changed", async () => {
   assert.match(result?.status ?? "", /Some files may have changed/);
   assert.doesNotMatch(result?.status ?? "", /No files were changed/);
   assert.equal(await fs.readFile(file, "utf8"), "refuse-one\n");
+  const state = posts.filter((post) => post.type === "undoRedoState").at(-1);
+  assert.equal(
+    state?.canUndo,
+    false,
+    "a refused edit records no recovery entry",
+  );
+});
+
+test("a no-op block does not save an unchanged dirty buffer", async () => {
+  const root = await makeRoot("reptclip-noop-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "same\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "never");
+  fakeVscode.workspace.textDocuments = [
+    {
+      uri: { scheme: "file", fsPath: file, toString: () => `file://${file}` },
+      isDirty: true,
+      isClosed: false,
+      version: 1,
+      getText: () => "same\n",
+    },
+  ];
+  try {
+    clipboardQueue.push(writeBlock("a.txt", "same", "same"));
+    await execute();
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+
+  assert.equal(events.includes("edit"), false, "a no-op is not an edit");
+  assert.match(
+    posts.find((post) => post.type === "executeResult")?.status ?? "",
+    /0 modified/,
+  );
+  assert.equal(await fs.readFile(file, "utf8"), "same\n");
 });
 
 test("an accepted secret is written to the output file", async () => {

@@ -4,9 +4,14 @@
 
 import * as vscode from "vscode";
 import * as fs from "fs/promises";
-import { existsSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import { createEmbeddingGuard } from "../gitignoreScanner";
-import { assertWritableTarget, isFileDocument, readCurrentContent } from "./files";
+import {
+  assertWritableTarget,
+  findBufferOverride,
+  isFileDocument,
+  readCurrentContent,
+} from "./files";
 import { ApplyFailure } from "./errors";
 import { resolveFile } from "./paths";
 import type { FilePlan } from "./types";
@@ -32,6 +37,8 @@ export async function commitPlans(
   let modified = 0;
   let created = 0;
   let deleted = 0;
+  /** Whether the workspace edit has any operation at all. */
+  let operations = 0;
 
   // Files whose edits land in an in-memory document buffer.
   const touched: Array<{ uri: vscode.Uri; relPath: string }> = [];
@@ -46,9 +53,17 @@ export async function commitPlans(
   for (const plan of items) {
     const uri = vscode.Uri.file(plan.absPath);
 
+    // An existing file whose planned content equals its original is not a
+    // change. Editing and saving it would persist a dirty buffer that the
+    // preview never showed.
+    if (plan.existed && !plan.deleted && plan.content === plan.original) {
+      continue;
+    }
+
     if (plan.deleted) {
       edit.deleteFile(uri, { ignoreIfNotExists: true });
       deleted++;
+      operations += 1;
       continue;
     }
 
@@ -59,6 +74,7 @@ export async function commitPlans(
       edit.createFile(uri, { overwrite: false, ignoreIfExists: false });
       edit.insert(uri, new vscode.Position(0, 0), plan.content);
       created++;
+      operations += 1;
       touched.push({ uri, relPath: plan.relPath });
       continue;
     }
@@ -69,7 +85,13 @@ export async function commitPlans(
 
     edit.replace(doc.uri, fullRange, plan.content);
     modified++;
+    operations += 1;
     touched.push({ uri, relPath: plan.relPath });
+  }
+
+  // A set made only of no-ops has nothing to edit or save.
+  if (operations === 0) {
+    return { modified, created, deleted };
   }
 
   // Last line of defence, after every await and dialog. Every target — a
@@ -109,15 +131,18 @@ export async function commitPlans(
   // the buffer text when the editor had unsaved changes.
   const diskBefore = new Map<string, string | undefined>();
   for (const plan of items) {
-    const current = await readCurrentContent(
+    const override = await findBufferOverride(bufferOverrides, plan.absPath);
+    // One disk read serves both the check and the baseline when no buffer
+    // overrides the file; with an override the check is the buffer text and
+    // the baseline still needs the disk. A second read would let another
+    // process change the file between the check and the recorded baseline.
+    const disk = await readCurrentContent(
       plan.absPath,
-      bufferOverrides,
-      enforceEditLimit,
+      undefined,
+      override === undefined ? enforceEditLimit : false,
     );
-    diskBefore.set(
-      plan.relPath,
-      await readCurrentContent(plan.absPath, undefined, false),
-    );
+    const current = override ?? disk;
+    diskBefore.set(plan.relPath, disk);
     const unchanged = plan.existed
       ? current === plan.original
       : current === undefined;
@@ -229,15 +254,35 @@ export async function commitPlans(
     );
   }
 
+  // A deletion removes whatever is on the disk now. The conflict check ran
+  // before every await above; re-read the disk synchronously, so a write that
+  // landed in between cannot be deleted without the warning.
+  const movedOnDisk = items
+    .filter((plan) => plan.deleted && plan.checkDisk === true)
+    .filter((plan) => {
+      const actual = existsSync(plan.absPath)
+        ? readFileSync(plan.absPath, "utf8")
+        : undefined;
+      return actual !== plan.diskOriginal;
+    })
+    .map((plan) => plan.relPath);
+  if (movedOnDisk.length > 0) {
+    throw new Error(
+      `Files changed while the diff was being prepared: ${movedOnDisk.join(", ")}. Nothing was applied.`,
+    );
+  }
+
   const applied = await vscode.workspace.applyEdit(edit);
 
   if (!applied) {
-    // The last-moment create check above narrows this to a race between it and
+    // The last-moment checks above narrow this to a race between them and
     // `applyEdit`; VS Code does not promise rollback for a refused bulk edit,
-    // so the message must not claim the tree is untouched.
+    // so the message must not claim the tree is untouched. Nothing can be
+    // attributed to this operation, so no recovery entry is recorded.
     throw new ApplyFailure(
       "after-edit",
       "VS Code refused to apply the workspace edit. Some files may have changed; check them before retrying.",
+      { attributable: false },
     );
   }
 

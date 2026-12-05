@@ -26,6 +26,11 @@ export interface UnsavedFile {
 export class ApplyFailure extends Error {
   readonly unsaved?: readonly UnsavedFile[];
   /**
+   * False when the operation cannot attribute any change to itself (a refused
+   * workspace edit): the caller must not record a recovery entry for it.
+   */
+  readonly attributable: boolean;
+  /**
    * Filled in by the layer that holds the pre-apply snapshot, once the edit is
    * known to have landed. Keeping the same error object preserves the stack.
    */
@@ -34,10 +39,11 @@ export class ApplyFailure extends Error {
   constructor(
     public readonly phase: ApplyFailurePhase,
     message: string,
-    details: { unsaved?: readonly UnsavedFile[] } = {},
+    details: { unsaved?: readonly UnsavedFile[]; attributable?: boolean } = {},
   ) {
     super(message);
     this.name = "ApplyFailure";
     this.unsaved = details.unsaved;
+    this.attributable = details.attributable ?? true;
   }
 }

@@ -296,7 +296,11 @@ export async function applyDiffs(
     // bulk edit, or a failed save). Carry the snapshot so the caller can offer
     // Undo for a change the user can see; mark the files whose new text stayed
     // in the buffer, so Undo judges them by its content, not by the disk.
-    if (err instanceof ApplyFailure && err.phase === "after-edit") {
+    if (
+      err instanceof ApplyFailure &&
+      err.phase === "after-edit" &&
+      err.attributable !== false
+    ) {
       const unsaved = new Map(
         (err.unsaved ?? []).map((file) => [file.relPath, file.disk]),
       );
@@ -375,6 +379,15 @@ export async function applySnapshot(
           original: currentContent,
           content: "",
           deleted: true,
+          // The pre-check above reads the disk; re-read it synchronously right
+          // before the edit, because a delete removes whatever is there now.
+          checkDisk: true,
+          diskOriginal:
+            direction === "undo"
+              ? file.unsaved === true
+                ? file.diskAtFailure
+                : file.after
+              : file.before,
         });
       }
 
