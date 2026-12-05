@@ -94,6 +94,12 @@
           "default": true,
           "markdownDescription": "Whether the **Files** section is checked by default on a project that has no saved ReptClip state yet."
         },
+        "reptclip.includeProjectInstructions": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "markdownDescription": "Include project-specific instructions from `REPTCLIP.md` in the project root as a section below **AI instructions** when generating initial context."
+        },
         "reptclip.includePromptSection": {
           "type": "boolean",
           "default": true,

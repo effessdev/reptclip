@@ -262,6 +262,42 @@ test("buildMarkdown replaces AI instructions with the configured override", () =
   assert.ok(!markdown.includes("Search/Replace"));
 });
 
+test("buildMarkdown adds project-specific instructions below AI instructions", () => {
+  const markdown = buildMarkdown({
+    allFiles: [],
+    attachedFiles: [],
+    fileContents: {},
+    includeStructure: false,
+    includeDiffFormat: true,
+    includeFiles: false,
+    includePromptTail: false,
+    projectInstructions: "## Project rules\n\nUse pnpm.",
+  });
+
+  const aiAt = markdown.indexOf("# AI instructions");
+  const projectAt = markdown.indexOf("# Project-specific instructions");
+  assert.ok(aiAt >= 0);
+  assert.ok(projectAt > aiAt);
+  assert.ok(markdown.includes("## Project rules"));
+  assert.ok(markdown.includes("Use pnpm."));
+});
+
+test("buildMarkdown omits project-specific instructions when AI instructions are disabled", () => {
+  const markdown = buildMarkdown({
+    allFiles: [],
+    attachedFiles: [],
+    fileContents: {},
+    includeStructure: false,
+    includeDiffFormat: false,
+    includeFiles: false,
+    includePromptTail: false,
+    projectInstructions: "## Project rules",
+  });
+
+  assert.ok(!markdown.includes("Project-specific instructions"));
+  assert.ok(!markdown.includes("Project rules"));
+});
+
 test("buildMarkdown removes HTML comments from the built-in AI instructions", () => {
   const markdown = buildMarkdown({
     allFiles: [],

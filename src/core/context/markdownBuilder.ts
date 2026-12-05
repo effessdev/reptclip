@@ -14,6 +14,8 @@ export interface BuildMarkdownInput {
   includePromptTail: boolean;
   /** Replaces the built-in AI instructions block when non-empty. */
   aiInstructions?: string;
+  /** Project-root REPTCLIP.md content, already normalized for heading levels. */
+  projectInstructions?: string;
   /**
    * Per-file raw line counts to append next to each path in the "Project
    * structure" listing, e.g. `main.py (120)`. A path missing from the map
@@ -50,6 +52,13 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
     const override = input.aiInstructions?.trim();
     parts.push(
       removeHtmlComments(override ? override : generateAIInstructions()),
+    );
+  }
+
+  const projectInstructions = input.projectInstructions?.trim();
+  if (input.includeDiffFormat && projectInstructions) {
+    parts.push(
+      `# Project-specific instructions\n\n${removeHtmlComments(projectInstructions)}`,
     );
   }
 

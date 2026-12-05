@@ -13,6 +13,7 @@ import { selectFiles } from "../files/patternMatcher";
 import { tokenize } from "../tokens/tokenizer";
 import { readFileSafe, countFileLines, countLines } from "../files/fileGuards";
 import { mapLimit } from "../util/mapLimit";
+import { loadProjectInstructions } from "./projectInstructions";
 
 /** How many files the "Context" click may have open at once. */
 const READ_CONCURRENCY = 32;
@@ -50,6 +51,7 @@ export async function generateContext(
   scanner: ScannerOptions = {},
   onProgress?: (text: string) => void,
   includePromptSection: boolean = true,
+  includeProjectInstructions: boolean = true,
 ): Promise<GenerateResult> {
   onProgress?.("Scanning project files…");
   const allFiles = await collectNonIgnoredFiles(rootDir, scanner);
@@ -91,6 +93,9 @@ export async function generateContext(
       includeFiles: state.files,
       includePromptTail: includePromptSection,
       aiInstructions,
+      projectInstructions: includeProjectInstructions
+        ? await loadProjectInstructions(rootDir)
+        : undefined,
       lineCounts,
       computeLineCounts,
     },
@@ -247,6 +252,7 @@ interface SectionOptions {
   includeFiles: boolean;
   includePromptTail: boolean;
   aiInstructions?: string;
+  projectInstructions?: string;
   /** Per-file raw line counts for the project structure listing. */
   lineCounts?: Record<string, number | undefined>;
   /**
@@ -330,6 +336,7 @@ async function buildContext(
     includePromptTail: options.includePromptTail,
     lineCounts: options.computeLineCounts ? lineCounts : options.lineCounts,
     aiInstructions: options.aiInstructions,
+    projectInstructions: options.projectInstructions,
   });
 
   return {

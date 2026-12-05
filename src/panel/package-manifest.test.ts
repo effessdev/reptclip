@@ -12,9 +12,7 @@ import * as path from "node:path";
  * declarations that carry a security or support decision, so removing one is a
  * failing test rather than a silent regression.
  */
-const pkg = JSON.parse(
-  readFileSync(path.resolve("package.json"), "utf8"),
-) as {
+const pkg = JSON.parse(readFileSync(path.resolve("package.json"), "utf8")) as {
   capabilities?: {
     untrustedWorkspaces?: { supported?: unknown; description?: unknown };
   };
@@ -30,6 +28,24 @@ test("the extension declares that it needs a trusted workspace", () => {
     (untrusted.description as string).length > 20,
     "the trust prompt needs a sentence the user can act on",
   );
+});
+
+test("project instructions are enabled by default", () => {
+  const manifest = JSON.parse(
+    readFileSync(path.resolve("package.json"), "utf8"),
+  ) as {
+    contributes?: {
+      configuration?: {
+        properties?: Record<string, { default?: unknown }>;
+      };
+    };
+  };
+  const setting =
+    manifest.contributes?.configuration?.properties?.[
+      "reptclip.includeProjectInstructions"
+    ];
+  assert.ok(setting, "reptclip.includeProjectInstructions is missing");
+  assert.equal(setting.default, true);
 });
 
 test("the minimum editor version is still declared", () => {

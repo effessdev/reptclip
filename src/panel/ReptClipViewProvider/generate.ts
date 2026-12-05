@@ -5,7 +5,10 @@
 import * as vscode from "vscode";
 import { copyToClipboard } from "../clipboard";
 import { generateContext } from "../../core/context/generateContext";
-import { outputWritePolicy, writeOutputFile } from "../../core/context/outputWriter";
+import {
+  outputWritePolicy,
+  writeOutputFile,
+} from "../../core/context/outputWriter";
 import { saveProjectState } from "../projectStorage";
 import { confirmCopy } from "./secrets";
 import { createOutlineProvider } from "./outline";
@@ -87,6 +90,9 @@ export async function handleRun(
     const includePromptSection = vscode.workspace
       .getConfiguration("reptclip")
       .get<boolean>("includePromptSection", true);
+    const includeProjectInstructions = vscode.workspace
+      .getConfiguration("reptclip")
+      .get<boolean>("includeProjectInstructions", true);
     const result = await generateContext(
       rootDir,
       message.state,
@@ -95,6 +101,7 @@ export async function handleRun(
       { overrideGitignore },
       (text) => post({ type: "runProgress", text }),
       includePromptSection,
+      includeProjectInstructions,
     );
 
     if (copyToClipboardEnabled) {
