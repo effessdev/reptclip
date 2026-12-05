@@ -52,6 +52,28 @@ test("the minimum editor version is still declared", () => {
   assert.match(pkg.engines?.vscode ?? "", /^\^1\.\d+\.0$/);
 });
 
+test("additional AI instructions default to empty", () => {
+  const manifest = JSON.parse(
+    readFileSync(path.resolve("package.json"), "utf8"),
+  ) as {
+    contributes?: {
+      configuration?: {
+        properties?: Record<
+          string,
+          { default?: unknown; editPresentation?: unknown }
+        >;
+      };
+    };
+  };
+  const setting =
+    manifest.contributes?.configuration?.properties?.[
+      "reptclip.additionalAiInstructions"
+    ];
+  assert.ok(setting, "reptclip.additionalAiInstructions is missing");
+  assert.equal(setting.default, "");
+  assert.equal(setting.editPresentation, "multilineText");
+});
+
 test("the AI instructions line threshold defaults to 500", () => {
   const manifest = JSON.parse(
     readFileSync(path.resolve("package.json"), "utf8"),

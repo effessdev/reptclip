@@ -262,6 +262,44 @@ test("buildMarkdown replaces AI instructions with the configured override", () =
   assert.ok(!markdown.includes("Search/Replace"));
 });
 
+test("buildMarkdown appends configured user AI instructions below AI instructions", () => {
+  const markdown = buildMarkdown({
+    allFiles: [],
+    attachedFiles: [],
+    fileContents: {},
+    includeStructure: false,
+    includeDiffFormat: true,
+    includeFiles: false,
+    includePromptTail: false,
+    additionalAiInstructions: "# Custom rules\n\n## Prefer explicit types",
+  });
+
+  const aiAt = markdown.indexOf("# AI instructions");
+  const userAt = markdown.indexOf("# AI instructions (by user)");
+  assert.ok(aiAt >= 0);
+  assert.ok(userAt > aiAt);
+  assert.ok(markdown.includes("## Custom rules"));
+  assert.ok(markdown.includes("### Prefer explicit types"));
+});
+
+test("buildMarkdown appends user AI instructions after an override", () => {
+  const markdown = buildMarkdown({
+    allFiles: [],
+    attachedFiles: [],
+    fileContents: {},
+    includeStructure: false,
+    includeDiffFormat: true,
+    includeFiles: false,
+    includePromptTail: false,
+    aiInstructions: "# Replaced rules",
+    additionalAiInstructions: "Be concise.",
+  });
+
+  assert.ok(markdown.startsWith("# Replaced rules"));
+  assert.ok(markdown.includes("# AI instructions (by user)"));
+  assert.ok(markdown.includes("Be concise."));
+});
+
 test("buildMarkdown adds project-specific instructions below AI instructions", () => {
   const markdown = buildMarkdown({
     allFiles: [],

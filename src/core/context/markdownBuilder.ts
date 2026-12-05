@@ -3,6 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import { fenceFor, fencedSection } from "./fence";
+import {
+  generateAdditionalAIInstructions,
+  generateAIInstructions,
+} from "./aiInstructions";
 
 export interface BuildMarkdownInput {
   allFiles: string[];
@@ -27,14 +31,14 @@ export interface BuildMarkdownInput {
   lineCounts?: Record<string, number | undefined>;
   /** Maximum line count described by the built-in AI instructions. */
   aiInstructionsLineThreshold?: number;
+  /** Appends custom Markdown below the built-in or overridden AI instructions. */
+  additionalAiInstructions?: string;
 }
 
 // Instruction block placed before the project structure when the
 // "AI instructions" checkbox is on. It lives in a plain TypeScript module
 // (`./aiInstructions`) rather than a Markdown file, so it needs no bundler
 // text loader and can be imported and tested directly.
-import { generateAIInstructions } from "./aiInstructions";
-
 function removeHtmlComments(markdown: string): string {
   return markdown.replace(/<!--[\s\S]*?-->/g, "").trim();
 }
@@ -52,13 +56,16 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
 
   if (input.includeDiffFormat) {
     const override = input.aiInstructions?.trim();
-    parts.push(
-      removeHtmlComments(
-        override
-          ? override
-          : generateAIInstructions(input.aiInstructionsLineThreshold),
-      ),
+    const additionalSection = generateAdditionalAIInstructions(
+      input.additionalAiInstructions,
     );
+    const aiInstructions = override
+      ? `${override}${additionalSection}`
+      : generateAIInstructions(
+          input.aiInstructionsLineThreshold,
+          input.additionalAiInstructions,
+        );
+    parts.push(removeHtmlComments(aiInstructions));
   }
 
   const projectInstructions = input.projectInstructions?.trim();

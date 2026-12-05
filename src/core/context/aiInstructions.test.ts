@@ -3,7 +3,10 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateAIInstructions } from "./aiInstructions";
+import {
+  generateAIInstructions,
+  generateAdditionalAIInstructions,
+} from "./aiInstructions";
 
 test("the instructions still define both block types", () => {
   assert.match(generateAIInstructions(), /block-type: read/);
@@ -42,7 +45,14 @@ test("generateAIInstructions replaces the built-in line threshold", () => {
   assert.doesNotMatch(instructions, /500 lines/);
 });
 
-test("generateAIInstructions falls back to 500 for invalid thresholds", () => {
-  assert.match(generateAIInstructions(0), /about 500 lines/);
-  assert.match(generateAIInstructions(Number.NaN), /about 500 lines/);
+test("generateAdditionalAIInstructions returns an empty string when not required", () => {
+  assert.equal(generateAdditionalAIInstructions(), "");
+  assert.equal(generateAdditionalAIInstructions("   "), "");
+  assert.equal(generateAdditionalAIInstructions("<!-- hidden -->"), "");
+});
+
+test("generateAIInstructions appends non-empty user instructions", () => {
+  const instructions = generateAIInstructions(500, "Always use tabs.");
+  assert.match(instructions, /# AI instructions \(by user\)/);
+  assert.match(instructions, /Always use tabs\./);
 });

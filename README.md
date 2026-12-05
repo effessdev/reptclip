@@ -108,6 +108,12 @@ Create a `REPTCLIP.md` file in the project root to include persistent project in
 
 This feature is enabled by default with `reptclip.includeProjectInstructions`. It also requires the **AI instructions** section to be enabled. If `REPTCLIP.md` contains at least one level 1 ATX heading (`# Heading`), ReptClip lowers every heading outside code fences by one level before adding it to the context, such as `# Rules` becoming `## Rules` and `## Details` becoming `### Details`. Headings already inside code fences are left unchanged.
 
+### Add custom AI instructions
+
+Set `reptclip.additionalAiInstructions` in VS Code settings to append your own Markdown instructions below the built-in or overridden **AI instructions** section. ReptClip adds them under `# AI instructions (by user)`. Leave the setting empty to omit the section.
+
+If the additional instructions contain at least one level 1 ATX heading (`# Heading`), ReptClip lowers every heading outside code fences by one level before adding it to the context. For example, `# Rules` becomes `## Rules` and `## Details` becomes `### Details`. Headings already inside code fences are unchanged.
+
 ### Exclude certain files from attached files
 
 Enable the `reptclip.showExcludeField` setting to show a "Files to exclude from attached files" textarea. The files that match this textarea are removed from the attached files.
@@ -392,6 +398,7 @@ The `default…` settings configure the default panel state used for any project
 | `reptclip.showLineCounts`              | `true`    | Show each file's raw line count in the **Project structure** section.                                                                                                                                                       |
 | `reptclip.warnOnSecrets`               | `true`    | Ask before copying text that looks like it contains a credential.                                                                                                                                                           |
 | `reptclip.aiInstructions`              | `""`      | Markdown that replaces the built-in **AI instructions** section; empty uses the default.                                                                                                                                    |
+| `reptclip.additionalAiInstructions`    | `""`      | Markdown appended below the built-in or overridden **AI instructions** section under **AI instructions (by user)**; empty omits the section.                                                                                |
 | `reptclip.searchBatchSize`             | `4194304` | Target combined file size in bytes for each `grep` search batch.                                                                                                                                                            |
 | `reptclip.searchTimeout`               | `15000`   | Overall wall-clock timeout in milliseconds for one `grep` search.                                                                                                                                                           |
 | `reptclip.overrideGitignore`           | `false`   | Let `.reptclipignore` negations (`!`) re-include git-ignored files. Reads only.                                                                                                                                             |

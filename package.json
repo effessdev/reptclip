@@ -131,6 +131,12 @@
           "editPresentation": "multilineText",
           "markdownDescription": "Optional Markdown that replaces the built-in **AI instructions** section. Leave empty to use ReptClip's default instructions."
         },
+        "reptclip.additionalAiInstructions": {
+          "type": "string",
+          "default": "",
+          "editPresentation": "multilineText",
+          "markdownDescription": "Optional Markdown appended below the built-in or overridden **AI instructions** section in a separate **AI instructions (by user)** section."
+        },
         "reptclip.aiInstructionsLineThreshold": {
           "type": "number",
           "default": 500,

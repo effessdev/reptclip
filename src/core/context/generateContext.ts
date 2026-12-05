@@ -53,6 +53,7 @@ export async function generateContext(
   includePromptSection: boolean = true,
   includeProjectInstructions: boolean = true,
   aiInstructionsLineThreshold: number = 500,
+  additionalAiInstructions: string = "",
 ): Promise<GenerateResult> {
   onProgress?.("Scanning project files…");
   const allFiles = await collectNonIgnoredFiles(rootDir, scanner);
@@ -95,6 +96,7 @@ export async function generateContext(
       includePromptTail: includePromptSection,
       aiInstructions,
       aiInstructionsLineThreshold,
+      additionalAiInstructions,
       projectInstructions: includeProjectInstructions
         ? await loadProjectInstructions(rootDir)
         : undefined,
@@ -255,6 +257,7 @@ interface SectionOptions {
   includePromptTail: boolean;
   aiInstructions?: string;
   aiInstructionsLineThreshold?: number;
+  additionalAiInstructions?: string;
   projectInstructions?: string;
   /** Per-file raw line counts for the project structure listing. */
   lineCounts?: Record<string, number | undefined>;
@@ -331,6 +334,7 @@ async function buildContext(
     lineCounts: options.computeLineCounts ? lineCounts : options.lineCounts,
     aiInstructions: options.aiInstructions,
     aiInstructionsLineThreshold: options.aiInstructionsLineThreshold,
+    additionalAiInstructions: options.additionalAiInstructions,
     projectInstructions: options.projectInstructions,
   });
 

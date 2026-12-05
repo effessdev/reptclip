@@ -11,11 +11,42 @@
  * runtime everywhere, and `markdownBuilder` still lets `reptclip.aiInstructions`
  * replace it when the user has set a custom override.
  */
-export function generateAIInstructions(lineThreshold: number = 500): string {
+import {
+  hasLevelOneMarkdownHeading,
+  lowerMarkdownHeadings,
+} from "../util/markdown";
+
+function cleanAdditionalInstructions(markdown: string): string {
+  return markdown.replace(/<!--[\s\S]*?-->/g, "").trim();
+}
+
+/** Returns the optional user-added AI instructions section, or an empty string. */
+export function generateAdditionalAIInstructions(
+  additionalInstructions?: string,
+): string {
+  const cleaned = cleanAdditionalInstructions(additionalInstructions ?? "");
+  if (!cleaned) {
+    return "";
+  }
+
+  const normalized = hasLevelOneMarkdownHeading(cleaned)
+    ? lowerMarkdownHeadings(cleaned)
+    : cleaned;
+
+  return `\n\n# AI instructions (by user)\n\nThis AI instructions were also added by ReptClip, but specified by the user via ReptClip.\n\n${normalized}`;
+}
+
+export function generateAIInstructions(
+  lineThreshold: number = 500,
+  additionalInstructions?: string,
+): string {
   const threshold =
     Number.isFinite(lineThreshold) && lineThreshold >= 1
       ? Math.floor(lineThreshold)
       : 500;
+  const additionalSection = generateAdditionalAIInstructions(
+    additionalInstructions,
+  );
   return `# AI instructions
 
 The user prepared this context using the ReptClip VS Code extension. This "AI Instructions" section was automatically inserted by the extension because the user enabled this feature. So, you must follow all instructions contained in this section.
@@ -138,5 +169,5 @@ All file operations (reading, searching, creating, editing, moving, renaming, an
 
 - \`.reptclipignore\` uses the same syntax as \`.gitignore\` and adds ReptClip-specific exclusions on top of \`.gitignore\`.
 - Never attempt to access or modify excluded files. ReptClip enforces these restrictions.
-- Modifying either ignore file requires user confirmation from ReptClip.`;
+- Modifying either ignore file requires user confirmation from ReptClip.${additionalSection}`;
 }
