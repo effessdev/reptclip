@@ -3,6 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import { fenceFor, fencedSection } from "./fence";
+import {
+  generateAdditionalAIInstructions,
+  generateAIInstructions,
+} from "./aiInstructions";
 
 export interface BuildMarkdownInput {
   allFiles: string[];
@@ -14,6 +18,8 @@ export interface BuildMarkdownInput {
   includePromptTail: boolean;
   /** Replaces the built-in AI instructions block when non-empty. */
   aiInstructions?: string;
+  /** Project-root REPTCLIP.md content, already normalized for heading levels. */
+  projectInstructions?: string;
   /**
    * Per-file raw line counts to append next to each path in the "Project
    * structure" listing, e.g. `main.py (120)`. A path missing from the map
@@ -23,14 +29,16 @@ export interface BuildMarkdownInput {
    * too.
    */
   lineCounts?: Record<string, number | undefined>;
+  /** Maximum line count described by the built-in AI instructions. */
+  aiInstructionsLineThreshold?: number;
+  /** Appends custom Markdown below the built-in or overridden AI instructions. */
+  additionalAiInstructions?: string;
 }
 
 // Instruction block placed before the project structure when the
 // "AI instructions" checkbox is on. It lives in a plain TypeScript module
 // (`./aiInstructions`) rather than a Markdown file, so it needs no bundler
 // text loader and can be imported and tested directly.
-import { generateAIInstructions } from "./aiInstructions";
-
 function removeHtmlComments(markdown: string): string {
   return markdown.replace(/<!--[\s\S]*?-->/g, "").trim();
 }
@@ -48,8 +56,22 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
 
   if (input.includeDiffFormat) {
     const override = input.aiInstructions?.trim();
+    const additionalSection = generateAdditionalAIInstructions(
+      input.additionalAiInstructions,
+    );
+    const aiInstructions = override
+      ? `${override}${additionalSection}`
+      : generateAIInstructions(
+          input.aiInstructionsLineThreshold,
+          input.additionalAiInstructions,
+        );
+    parts.push(removeHtmlComments(aiInstructions));
+  }
+
+  const projectInstructions = input.projectInstructions?.trim();
+  if (input.includeDiffFormat && projectInstructions) {
     parts.push(
-      removeHtmlComments(override ? override : generateAIInstructions()),
+      `# Project-specific instructions\n\n${removeHtmlComments(projectInstructions)}`,
     );
   }
 

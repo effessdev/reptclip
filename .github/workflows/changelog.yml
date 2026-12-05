@@ -1,0 +1,72 @@
+name: Update changelog
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing tag; regenerating it replaces its changelog section
+        required: true
+        type: string
+      release_name:
+        description: Release version without v (for example, 3.2.0)
+        required: true
+        type: string
+      dry_run:
+        description: Preview without creating a pull request
+        type: boolean
+        default: true
+
+permissions: {}
+
+jobs:
+  preview:
+    if: inputs.dry_run
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: necoz-oss/changelog-bot@efe221418b57b6a1c527c0c3d7299390dfe10920 # v0.13.0
+        with:
+          npm-version: '0.13.0'
+          release-tag: ${{ inputs.release_tag }}
+          release-name: ${{ inputs.release_name }}
+          dry-run: 'true'
+          no-ai: 'true'
+          audience: user
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  pull-request:
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          fetch-depth: 0
+          # The action pushes its changelog branch with git.
+          persist-credentials: true
+      # If PR creation fails after a push, inspect chore/changelog-v<version>.
+      # Remove it only after confirming no PR or other work needs it, then retry.
+      - uses: necoz-oss/changelog-bot@efe221418b57b6a1c527c0c3d7299390dfe10920 # v0.13.0
+        with:
+          npm-version: '0.13.0'
+          base-branch: main
+          release-tag: ${{ inputs.release_tag }}
+          release-name: ${{ inputs.release_name }}
+          dry-run: 'false'
+          no-ai: 'true'
+          audience: user
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

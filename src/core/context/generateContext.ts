@@ -13,6 +13,7 @@ import { selectFiles } from "../files/patternMatcher";
 import { tokenize } from "../tokens/tokenizer";
 import { readFileSafe, countFileLines, countLines } from "../files/fileGuards";
 import { mapLimit } from "../util/mapLimit";
+import { loadProjectInstructions } from "./projectInstructions";
 
 /** How many files the "Context" click may have open at once. */
 const READ_CONCURRENCY = 32;
@@ -50,6 +51,9 @@ export async function generateContext(
   scanner: ScannerOptions = {},
   onProgress?: (text: string) => void,
   includePromptSection: boolean = true,
+  includeProjectInstructions: boolean = true,
+  aiInstructionsLineThreshold: number = 500,
+  additionalAiInstructions: string = "",
 ): Promise<GenerateResult> {
   onProgress?.("Scanning project files…");
   const allFiles = await collectNonIgnoredFiles(rootDir, scanner);
@@ -91,8 +95,59 @@ export async function generateContext(
       includeFiles: state.files,
       includePromptTail: includePromptSection,
       aiInstructions,
+      aiInstructionsLineThreshold,
+      additionalAiInstructions,
+      projectInstructions: includeProjectInstructions
+        ? await loadProjectInstructions(rootDir)
+        : undefined,
       lineCounts,
       computeLineCounts,
+    },
+    attachedFiles,
+    allFiles,
+    scanner,
+    onProgress &&
+      throttledPercent(attachedFiles.length, (percent) =>
+        onProgress(`Reading files… ${percent}%`),
+      ),
+  );
+}
+
+/**
+ * Files-only variant of `generateContext`: selects files with the attach and
+ * exclude patterns and embeds just their contents. No AI instructions, project
+ * structure or project instructions. The trailing `# Prompt` section is kept
+ * unless `includePromptSection` is false. Throws when nothing matches, so the
+ * caller never replaces the clipboard with an empty result.
+ */
+export async function generateFilesContext(
+  rootDir: string,
+  state: UiState,
+  scanner: ScannerOptions = {},
+  onProgress?: (text: string) => void,
+  includePromptSection: boolean = true,
+): Promise<GenerateResult> {
+  onProgress?.("Scanning project files…");
+  const allFiles = await collectNonIgnoredFiles(rootDir, scanner);
+  const attachedFiles = selectFiles(
+    allFiles,
+    tokenize(state.attach),
+    tokenize(state.exclude),
+  );
+  if (attachedFiles.length === 0) {
+    throw new Error(
+      "No files match the patterns in Files to include. Nothing was copied.",
+    );
+  }
+
+  onProgress?.(`Reading ${attachedFiles.length} file(s)…`);
+  return buildContext(
+    rootDir,
+    {
+      includeStructure: false,
+      includeDiffFormat: false,
+      includeFiles: true,
+      includePromptTail: includePromptSection,
     },
     attachedFiles,
     allFiles,
@@ -247,6 +302,9 @@ interface SectionOptions {
   includeFiles: boolean;
   includePromptTail: boolean;
   aiInstructions?: string;
+  aiInstructionsLineThreshold?: number;
+  additionalAiInstructions?: string;
+  projectInstructions?: string;
   /** Per-file raw line counts for the project structure listing. */
   lineCounts?: Record<string, number | undefined>;
   /**
@@ -283,38 +341,29 @@ async function buildContext(
       try {
         const verdict = await guard(relPath);
         if (!verdict.ok) {
-          if (options.computeLineCounts) {
-            lineCounts[relPath] = undefined;
+          if (verdict.reason === "ignored by .gitignore") {
+            return `<!-- Ignored by .gitignore: ${relPath} -->`;
           }
-          return `[Skipped: ${verdict.reason}]`;
+          return `<!-- ${verdict.reason ?? "Cannot embed"}: ${relPath} -->`;
         }
 
-        // Read the canonical path the guard validated; re-joining the user
-        // path would follow a link the guard just rejected.
         const absPath = verdict.absPath ?? path.join(rootDir, relPath);
-        try {
-          const result = await readFileSafe(absPath);
-          // This file is already being read for embedding; derive its line
-          // count from this same content instead of letting
-          // `collectLineCounts` open and read it a second time.
-          if (options.computeLineCounts) {
-            lineCounts[relPath] = result.skipped
-              ? undefined
-              : countLines(result.content ?? "");
-          }
-          return result.skipped ? `[${result.reason}]` : (result.content ?? "");
-        } catch {
-          if (options.computeLineCounts) {
-            lineCounts[relPath] = undefined;
-          }
-          return "[File not found]";
+        const result = await readFileSafe(absPath);
+        if (options.computeLineCounts) {
+          lineCounts[relPath] = result.skipped
+            ? undefined
+            : countLines(result.content ?? "");
         }
+        return result.skipped ? `[${result.reason}]` : (result.content ?? "");
+      } catch (e) {
+        return `<!-- Error reading file: ${relPath} (${String(e)}) -->`;
       } finally {
         done += 1;
         onProgress?.(done);
       }
     },
   );
+
   const fileContents: Record<string, string> = {};
   attachedFiles.forEach((relPath, index) => {
     fileContents[relPath] = contents[index];
@@ -322,7 +371,7 @@ async function buildContext(
 
   const markdown = buildMarkdown({
     allFiles,
-    attachedFiles: attachedFiles,
+    attachedFiles,
     fileContents,
     includeStructure: options.includeStructure,
     includeDiffFormat: options.includeDiffFormat,
@@ -330,6 +379,9 @@ async function buildContext(
     includePromptTail: options.includePromptTail,
     lineCounts: options.computeLineCounts ? lineCounts : options.lineCounts,
     aiInstructions: options.aiInstructions,
+    aiInstructionsLineThreshold: options.aiInstructionsLineThreshold,
+    additionalAiInstructions: options.additionalAiInstructions,
+    projectInstructions: options.projectInstructions,
   });
 
   return {

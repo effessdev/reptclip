@@ -94,6 +94,12 @@
           "default": true,
           "markdownDescription": "Whether the **Files** section is checked by default on a project that has no saved ReptClip state yet."
         },
+        "reptclip.includeProjectInstructions": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "markdownDescription": "Include project-specific instructions from `REPTCLIP.md` in the project root as a section below **AI instructions** when generating initial context."
+        },
         "reptclip.includePromptSection": {
           "type": "boolean",
           "default": true,
@@ -124,6 +130,19 @@
           "default": "",
           "editPresentation": "multilineText",
           "markdownDescription": "Optional Markdown that replaces the built-in **AI instructions** section. Leave empty to use ReptClip's default instructions."
+        },
+        "reptclip.additionalAiInstructions": {
+          "type": "string",
+          "default": "",
+          "editPresentation": "multilineText",
+          "markdownDescription": "Optional Markdown appended below the built-in or overridden **AI instructions** section in a separate **AI instructions (by user)** section."
+        },
+        "reptclip.aiInstructionsLineThreshold": {
+          "type": "number",
+          "default": 500,
+          "minimum": 1,
+          "scope": "resource",
+          "markdownDescription": "The line-count threshold used by the built-in AI instructions when recommending `outline` instead of `cat`. Default: 500 lines."
         },
         "reptclip.searchBatchSize": {
           "type": "number",

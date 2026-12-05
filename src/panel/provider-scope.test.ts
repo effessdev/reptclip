@@ -2483,3 +2483,78 @@ test("a multi-file fallback names the unseen files before applying", async () =>
     assert.equal(await fs.readFile(path.join(root, name), "utf8"), "two\n");
   }
 });
+
+test("runFiles copies only the matched files, without scaffolding", async () => {
+  const root = await makeRoot("reptclip-run-files-");
+  await fs.writeFile(path.join(root, "a.ts"), "export const a = 1;\n", "utf8");
+  await fs.writeFile(path.join(root, "README.md"), "NOT-MATCHED\n", "utf8");
+
+  mount(root);
+  await handler!({
+    type: "runFiles",
+    state: { ...runState(), diffFormat: true, projectStructure: true },
+  });
+
+  assert.equal(clipboardWrites.length, 1, JSON.stringify(clipboardWrites));
+  const copied = clipboardWrites[0];
+  assert.match(copied, /export const a = 1;/);
+  assert.doesNotMatch(copied, /NOT-MATCHED/);
+  assert.doesNotMatch(copied, /AI instructions/);
+  assert.doesNotMatch(copied, /Project structure/);
+  assert.match(copied, /# Prompt\s*$/);
+
+  const result = posts.find((post) => post.type === "runResult");
+  assert.equal(result?.ok, true, JSON.stringify(result));
+  assert.equal(result.filesOnly, true);
+  assert.equal(result.fileCount, 1);
+  assert.equal(result.structureFileCount, undefined);
+  assert.equal(result.copiedToClipboard, true);
+  assert.ok(result.tokenCount > 0);
+});
+
+test("a plain run is not marked files-only", async () => {
+  const root = await makeRoot("reptclip-run-not-files-only-");
+  await fs.writeFile(path.join(root, "a.ts"), "export const a = 1;\n", "utf8");
+
+  mount(root);
+  await handler!({ type: "run", state: runState() });
+
+  const result = posts.find((post) => post.type === "runResult");
+  assert.equal(result?.ok, true, JSON.stringify(result));
+  assert.equal(result.filesOnly, false);
+  assert.equal(typeof result.structureFileCount, "number");
+});
+
+test("runFiles with no matching files reports an error and leaves the clipboard alone", async () => {
+  const root = await makeRoot("reptclip-run-files-none-");
+  await fs.writeFile(path.join(root, "a.ts"), "export const a = 1;\n", "utf8");
+
+  mount(root);
+  await handler!({
+    type: "runFiles",
+    state: { ...runState(), attach: "nothing-matches-this.xyz" },
+  });
+
+  assert.equal(clipboardWrites.length, 0, JSON.stringify(clipboardWrites));
+  const result = posts.find((post) => post.type === "runResult");
+  assert.equal(result?.ok, false, JSON.stringify(result));
+  assert.match(result.error, /No files match/);
+});
+
+test("runFiles still asks before copying a file that looks like it holds a secret", async () => {
+  const root = await makeRoot("reptclip-run-files-secret-");
+  await fs.writeFile(
+    path.join(root, "a.ts"),
+    `export const ${"apiKey"} = "abcd1234efgh5678";\n`,
+    "utf8",
+  );
+
+  mount(root);
+  await handler!({ type: "runFiles", state: runState() });
+
+  const warning = posts.find((post) => post.type === "warning");
+  assert.match(warning.message, /a\.ts \(credential assignment\)/);
+  assert.equal(clipboardWrites.length, 0);
+  const result = posts.find((post) => post.type === "runResult");
+  assert.equal(result?.ok, false, JSON.stringify(result));
+  assert.match(result.error, /Cancelled/);});

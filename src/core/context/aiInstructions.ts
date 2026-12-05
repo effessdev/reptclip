@@ -1,7 +1,53 @@
 // SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
 // SPDX-License-Identifier: GPL-3.0-only
 
-export const AI_INSTRUCTIONS = `# AI instructions
+/**
+ * Returns the built-in "AI instructions" section of the generated context:
+ * the contract the model is asked to follow for Read Blocks and Write Blocks.
+ *
+ * This used to be `ai-instructions.md` loaded through esbuild's text loader,
+ * which meant the string could not be imported or tested without a bundler.
+ * Keeping it as a plain TypeScript module makes the section available at
+ * runtime everywhere, and `markdownBuilder` still lets `reptclip.aiInstructions`
+ * replace it when the user has set a custom override.
+ */
+import {
+  hasLevelOneMarkdownHeading,
+  lowerMarkdownHeadings,
+} from "../util/markdown";
+
+function cleanAdditionalInstructions(markdown: string): string {
+  return markdown.replace(/<!--[\s\S]*?-->/g, "").trim();
+}
+
+/** Returns the optional user-added AI instructions section, or an empty string. */
+export function generateAdditionalAIInstructions(
+  additionalInstructions?: string,
+): string {
+  const cleaned = cleanAdditionalInstructions(additionalInstructions ?? "");
+  if (!cleaned) {
+    return "";
+  }
+
+  const normalized = hasLevelOneMarkdownHeading(cleaned)
+    ? lowerMarkdownHeadings(cleaned)
+    : cleaned;
+
+  return `\n\n# AI instructions (by user)\n\nThis AI instructions were also added by ReptClip, but specified by the user via ReptClip.\n\n${normalized}`;
+}
+
+export function generateAIInstructions(
+  lineThreshold: number = 500,
+  additionalInstructions?: string,
+): string {
+  const threshold =
+    Number.isFinite(lineThreshold) && lineThreshold >= 1
+      ? Math.floor(lineThreshold)
+      : 500;
+  const additionalSection = generateAdditionalAIInstructions(
+    additionalInstructions,
+  );
+  return `# AI instructions
 
 The user prepared this context using the ReptClip VS Code extension. This "AI Instructions" section was automatically inserted by the extension because the user enabled this feature. So, you must follow all instructions contained in this section.
 
@@ -32,8 +78,8 @@ The first line **inside** a read block is \`block-type: read\`. It supports the 
 Choose the cheapest command that answers the question:
 
 - Unknown file: \`grep -l\` (names) or \`grep -n\` (file:line) first; do not ask for files blindly.
-- Known file, unknown place, larger than about 500 lines: \`outline <path>\` first, followed by \`read-lines\` to read the relevant lines only.
-- \`cat\` is for files of about 500 lines or fewer, for tests, for configs, and for when the user explicitly asks for the whole file.
+- Known file, unknown place, larger than about ${threshold} lines: \`outline <path>\` first, followed by \`read-lines\` to read the relevant lines only.
+- \`cat\` is for files of about ${threshold} lines or fewer, for tests, for configs, and for when the user explicitly asks for the whole file.
 - Before a Write Block, make sure you have the full current contents of the lines you are going to edit.
 - If a section says the file changed since its outline, request a new outline before trusting its line numbers.
 
@@ -123,18 +169,5 @@ All file operations (reading, searching, creating, editing, moving, renaming, an
 
 - \`.reptclipignore\` uses the same syntax as \`.gitignore\` and adds ReptClip-specific exclusions on top of \`.gitignore\`.
 - Never attempt to access or modify excluded files. ReptClip enforces these restrictions.
-- Modifying either ignore file requires user confirmation from ReptClip.`;
-
-/**
- * Returns the built-in "AI instructions" section of the generated context:
- * the contract the model is asked to follow for Read Blocks and Write Blocks.
- *
- * This used to be `ai-instructions.md` loaded through esbuild's text loader,
- * which meant the string could not be imported or tested without a bundler.
- * Keeping it as a plain TypeScript module makes the section available at
- * runtime everywhere, and `markdownBuilder` still lets `reptclip.aiInstructions`
- * replace it when the user has set a custom override.
- */
-export function generateAIInstructions(): string {
-  return AI_INSTRUCTIONS;
+- Modifying either ignore file requires user confirmation from ReptClip.${additionalSection}`;
 }

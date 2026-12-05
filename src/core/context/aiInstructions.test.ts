@@ -3,34 +3,26 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { AI_INSTRUCTIONS, generateAIInstructions } from "./aiInstructions";
-
-/**
- * The "AI instructions" section is the product's contract with the model.
- * Nothing else pins it: `markdownBuilder` happily renders whatever string it
- * is handed, so a lost heading or a mangled Write Block rule would ship
- * silently. These checks hold the parts the read/apply pipelines depend on.
- */
-
-test("generateAIInstructions returns the exported constant", () => {
-  assert.equal(generateAIInstructions(), AI_INSTRUCTIONS);
-});
+import {
+  generateAIInstructions,
+  generateAdditionalAIInstructions,
+} from "./aiInstructions";
 
 test("the instructions still define both block types", () => {
-  assert.match(AI_INSTRUCTIONS, /block-type: read/);
-  assert.match(AI_INSTRUCTIONS, /block-type: write/);
+  assert.match(generateAIInstructions(), /block-type: read/);
+  assert.match(generateAIInstructions(), /block-type: write/);
 });
 
 test("the write rules still show a path above every SEARCH marker", () => {
-  assert.match(AI_INSTRUCTIONS, /<<<<<<< SEARCH/);
-  assert.match(AI_INSTRUCTIONS, /=======/);
-  assert.match(AI_INSTRUCTIONS, />>>>>>> REPLACE/);
+  assert.match(generateAIInstructions(), /<<<<<<< SEARCH/);
+  assert.match(generateAIInstructions(), /=======/);
+  assert.match(generateAIInstructions(), />>>>>>> REPLACE/);
 });
 
 test("the instructions document every read command", () => {
   for (const command of ["cat", "outline", "grep", "read-lines"]) {
     assert.match(
-      AI_INSTRUCTIONS,
+      generateAIInstructions(),
       new RegExp(`\`${command} `),
       `${command} is not documented`,
     );
@@ -39,9 +31,28 @@ test("the instructions document every read command", () => {
 
 test("the section is substantial, starts with its heading, has no HTML comments", () => {
   assert.ok(
-    AI_INSTRUCTIONS.length > 2000,
-    `only ${AI_INSTRUCTIONS.length} bytes`,
+    generateAIInstructions().length > 2000,
+    `only ${generateAIInstructions().length} bytes`,
   );
-  assert.match(AI_INSTRUCTIONS, /^# AI instructions/);
-  assert.doesNotMatch(AI_INSTRUCTIONS, /<!--[\s\S]*?-->/);
+  assert.match(generateAIInstructions(), /^# AI instructions/);
+  assert.doesNotMatch(generateAIInstructions(), /<!--[\s\S]*?-->/);
+});
+
+test("generateAIInstructions replaces the built-in line threshold", () => {
+  const instructions = generateAIInstructions(250);
+  assert.match(instructions, /larger than about 250 lines/);
+  assert.match(instructions, /about 250 lines or fewer/);
+  assert.doesNotMatch(instructions, /500 lines/);
+});
+
+test("generateAdditionalAIInstructions returns an empty string when not required", () => {
+  assert.equal(generateAdditionalAIInstructions(), "");
+  assert.equal(generateAdditionalAIInstructions("   "), "");
+  assert.equal(generateAdditionalAIInstructions("<!-- hidden -->"), "");
+});
+
+test("generateAIInstructions appends non-empty user instructions", () => {
+  const instructions = generateAIInstructions(500, "Always use tabs.");
+  assert.match(instructions, /# AI instructions \(by user\)/);
+  assert.match(instructions, /Always use tabs\./);
 });

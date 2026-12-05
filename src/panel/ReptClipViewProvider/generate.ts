@@ -4,8 +4,14 @@
 
 import * as vscode from "vscode";
 import { copyToClipboard } from "../clipboard";
-import { generateContext } from "../../core/context/generateContext";
-import { outputWritePolicy, writeOutputFile } from "../../core/context/outputWriter";
+import {
+  generateContext,
+  generateFilesContext,
+} from "../../core/context/generateContext";
+import {
+  outputWritePolicy,
+  writeOutputFile,
+} from "../../core/context/outputWriter";
 import { saveProjectState } from "../projectStorage";
 import { confirmCopy } from "./secrets";
 import { createOutlineProvider } from "./outline";
@@ -48,7 +54,7 @@ function formatTokenCount(count: number): string {
 }
 
 export async function handleRun(
-  message: Extract<WebviewToHostMessage, { type: "run" }>,
+  message: Extract<WebviewToHostMessage, { type: "run" | "runFiles" }>,
   rootDir: string | undefined,
   post: Post,
   context: vscode.ExtensionContext,
@@ -71,6 +77,12 @@ export async function handleRun(
     const aiInstructions = vscode.workspace
       .getConfiguration("reptclip")
       .get<string>("aiInstructions", "");
+    const aiInstructionsLineThreshold = vscode.workspace
+      .getConfiguration("reptclip")
+      .get<number>("aiInstructionsLineThreshold", 500);
+    const additionalAiInstructions = vscode.workspace
+      .getConfiguration("reptclip")
+      .get<string>("additionalAiInstructions", "");
     const overrideGitignore = vscode.workspace
       .getConfiguration("reptclip")
       .get<boolean>("overrideGitignore", false);
@@ -87,15 +99,30 @@ export async function handleRun(
     const includePromptSection = vscode.workspace
       .getConfiguration("reptclip")
       .get<boolean>("includePromptSection", true);
-    const result = await generateContext(
-      rootDir,
-      message.state,
-      showLineCounts,
-      aiInstructions,
-      { overrideGitignore },
-      (text) => post({ type: "runProgress", text }),
-      includePromptSection,
-    );
+    const includeProjectInstructions = vscode.workspace
+      .getConfiguration("reptclip")
+      .get<boolean>("includeProjectInstructions", true);
+    const result =
+      message.type === "runFiles"
+        ? await generateFilesContext(
+            rootDir,
+            message.state,
+            { overrideGitignore },
+            (text) => post({ type: "runProgress", text }),
+            includePromptSection,
+          )
+        : await generateContext(
+            rootDir,
+            message.state,
+            showLineCounts,
+            aiInstructions,
+            { overrideGitignore },
+            (text) => post({ type: "runProgress", text }),
+            includePromptSection,
+            includeProjectInstructions,
+            aiInstructionsLineThreshold,
+            additionalAiInstructions,
+          );
 
     // The secret gate covers every sink, not just the clipboard: a file write
     // can carry the same text out of the extension, so it must not depend on
@@ -144,7 +171,9 @@ export async function handleRun(
       type: "runResult",
       ok: true,
       fileCount: result.attachedFiles.length,
-      structureFileCount: result.allFiles.length,
+      structureFileCount:
+        message.type === "runFiles" ? undefined : result.allFiles.length,
+      filesOnly: message.type === "runFiles",
       copiedToClipboard: copyToClipboardEnabled,
       writtenToFile: outputFileSetting.trim().length > 0,
       tokenCount: result.tokenCount,

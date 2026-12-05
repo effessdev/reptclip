@@ -250,7 +250,8 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
             return;
           }
 
-          case "run": {
+          case "run":
+          case "runFiles": {
             if (refuseWhenBusy()) {
               return;
             }

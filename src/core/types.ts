@@ -51,6 +51,8 @@ export type HostToWebviewMessage =
       structureFileCount?: number;
       copiedToClipboard: boolean;
       writtenToFile: boolean;
+      /** True when only the attached files were copied (Enter in a pattern box). */
+      filesOnly?: boolean;
       tokenCount: number;
       searchCount?: number;
       searchResultCount?: number;
@@ -88,6 +90,7 @@ export type HostToWebviewMessage =
 export type WebviewToHostMessage =
   | { type: "stateChanged"; state: UiState }
   | { type: "run"; state: UiState }
+  | { type: "runFiles"; state: UiState }
   | { type: "execute"; state: UiState }
   | { type: "applyPreview" }
   | { type: "undo" }

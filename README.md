@@ -18,7 +18,7 @@ Installing the extension adds a **ReptClip** tab to the bottom panel in VS Code.
 
 ### Step 1: Click the "Initial Context" button
 
-It copies the initial context to the clipboard. It contains:
+It copies the initial context to the clipboard. By default, it contains:
 
 1. **AI instructions**: For the chatbot.
 2. **Project structure**: A list of the relative paths to all un-ignored files along with a raw line count.
@@ -55,6 +55,7 @@ Every checkbox and input is remembered per project, so returning to a project re
 The generated context has the following sections, each can be toggled ON or OFF from the panel:
 
 - **AI instructions:** contains the instructions regarding how to generate the output.
+- **Project-specific instructions:** includes the contents of `REPTCLIP.md` when that file exists in the project root. The section appears directly below **AI instructions**.
 - **Project structure:** lists the relative paths to all files in the project that have not been ignored using `.gitignore`, with their line count.
 - **Files:** the files you attached (specified in "Files to attach" text box).
 
@@ -69,6 +70,11 @@ Example generated context when all sections are enabled and only `AGENTS.md` is 
 
 [Skipped here due to large length]
 [It will be included in the actual context]
+
+# Project-specific instructions
+
+[Content of REPTCLIP.md]
+[Headings are lowered when required]
 
 # Project structure
 
@@ -96,6 +102,18 @@ You can type your prompt in the `# Prompt` section. It's left empty.
 
 To view the full contents of the "AI instructions" section, see [aiInstructions.ts](./src/core/context/aiInstructions.ts).
 
+### Add project-specific instructions
+
+Create a `REPTCLIP.md` file in the project root to include persistent project instructions in generated initial context. ReptClip adds the file content in a `# Project-specific instructions` section directly below `# AI instructions`. Nested `REPTCLIP.md` files are not included.
+
+This feature is enabled by default with `reptclip.includeProjectInstructions`. It also requires the **AI instructions** section to be enabled. If `REPTCLIP.md` contains at least one level 1 ATX heading (`# Heading`), ReptClip lowers every heading outside code fences by one level before adding it to the context, such as `# Rules` becoming `## Rules` and `## Details` becoming `### Details`. Headings already inside code fences are left unchanged.
+
+### Add custom AI instructions
+
+Set `reptclip.additionalAiInstructions` in VS Code settings to append your own Markdown instructions below the built-in or overridden **AI instructions** section. ReptClip adds them under `# AI instructions (by user)`. Leave the setting empty to omit the section.
+
+If the additional instructions contain at least one level 1 ATX heading (`# Heading`), ReptClip lowers every heading outside code fences by one level before adding it to the context. For example, `# Rules` becomes `## Rules` and `## Details` becomes `### Details`. Headings already inside code fences are unchanged.
+
 ### Exclude certain files from attached files
 
 Enable the `reptclip.showExcludeField` setting to show a "Files to exclude from attached files" textarea. The files that match this textarea are removed from the attached files.
@@ -120,13 +138,19 @@ This gives the following order:
 
 `src/secret.py` and all files in the `src/tests/` folder are not attached.
 
-### Enter inside any input runs "Context"
+### Enter inside "Files to include" or "Files to exclude" copies only the files
 
-You never have to reach for the button. While the suggestion dropdown is open, Enter/Tab _accepts_ the highlighted file instead, and `Shift + Enter` always inserts a newline.
+Press Enter in either text area to copy just the files they match, without reaching for a button. Unlike the "Initial Context" button, this copies **only** the attached files: no AI instructions, no project-specific instructions, and no project structure. The output is a `# Attached files` heading followed by one `## <path>` section per file, then an empty `# Prompt` section to type into (omitted when `reptclip.includePromptSection` is off).
+
+- **Same patterns, same order:** the include and exclude patterns, and the order rules above, work exactly as they do for the "Initial Context" button. The checkboxes for the other sections have no effect on this copy.
+- **Status line:** it says that only the files were copied, followed by the number of files and a rough token estimate, e.g. `Files copied to clipboard (files only: no AI instructions or project structure). 3 file(s), ~1.2K token(s).`
+- **Nothing matches:** you get an error and your clipboard is left untouched, so an empty box never overwrites what you had copied.
+- **Same safety checks:** the `.gitignore` rules, size and binary guards, secret warning, `reptclip.copyToClipboard` and `reptclip.outputFile` all apply here too.
+- **Dropdown and newlines:** while the suggestion dropdown is open, Enter/Tab _accepts_ the highlighted file instead, and `Shift + Enter` always inserts a newline.
 
 ### Rough token estimate
 
-After generating context via the "Context" button or executing a read block, the status area shows a rough estimate of its token count (e.g. `~1.2K token(s)` or `~1.2M token(s)`), computed as characters divided by 4: a quick ballpark for how much of a chatbot's context window the output will use, not an exact count for any particular model's tokenizer.
+After generating context via the "Context" button, copying files with Enter, or executing a read block, the status area shows a rough estimate of its token count (e.g. `~1.2K token(s)` or `~1.2M token(s)`), computed as characters divided by 4: a quick ballpark for how much of a chatbot's context window the output will use, not an exact count for any particular model's tokenizer.
 
 ### Write context to a file and disable clipboard
 
@@ -354,7 +378,7 @@ The UI consists of the following sections:
   - **Files:** Includes attatched files (continue reading to learn how to attach files!)
 
 - **Text boxes:**
-  - **Files to attach:** Specify which files you want to include in the context. Enter relative file paths or glob patterns to match multiple files. Syntax highlighting and suggestions are supported!
+  - **Files to attach:** Specify which files you want to include in the context. Enter relative file paths or glob patterns to match multiple files. Syntax highlighting and suggestions are supported! Press Enter to copy only the matched files, or click "Initial Context" for the full initial context with those files attached.
   - **Files to exclude (hidden by default):** Specify which files to exclude from the attached files. Enable it with the `reptclip.showExcludeField` setting.
 
 - **Status:** Displays status messages and errors, like the number of files attached or in the project structure, rough token count, etc.
@@ -373,27 +397,29 @@ The "Initial Context" button turns to "Context" and "Execute Block" button turns
 
 Open VS Code's Settings (`Ctrl+,` / `Cmd+,`) and search for **"ReptClip"** to configure the extension.
 
-The `default…` settings configure the default panel state used for any project that hasn't been opened in the panel yet (i.e. has no saved per-project state). Once a project has been used with the panel, its saved state takes over and these settings no longer apply to it. The other settings (clipboard, output file, exclude field visibility, secrets warning, AI instructions, search, and ignore handling) apply at all times.
+The `default…` settings configure the default panel state used for any project that hasn't been opened in the panel yet (i.e. has no saved per-project state). Once a project has been used with the panel, its saved state takes over and these settings no longer apply to it. The other settings (clipboard, output file, exclude field visibility, secrets warning, AI instructions, project instructions, search, and ignore handling) apply at all times.
 
-| Setting                            | Default   | Description                                                                                                                                                                                                                 |
-| ---------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `reptclip.defaultAttach`           | `""`      | Default value for the **Files to attach** field.                                                                                                                                                                            |
-| `reptclip.defaultExclude`          | `""`      | Default value for the **Files to exclude** field.                                                                                                                                                                           |
-| `reptclip.showExcludeField`        | `false`   | Show the **Files to exclude** text area in the panel.                                                                                                                                                                       |
-| `reptclip.defaultProjectStructure` | `true`    | Whether the **Project structure** section is checked by default.                                                                                                                                                            |
-| `reptclip.defaultDiffFormat`       | `true`    | Whether the **AI instructions** section is checked by default.                                                                                                                                                              |
-| `reptclip.defaultFiles`            | `false`   | Whether the **Files** section is checked by default.                                                                                                                                                                        |
-| `reptclip.includePromptSection`    | `true`    | Include the empty **Prompt** section at the end of the generated context.                                                                                                                                                   |
-| `reptclip.copyToClipboard`         | `true`    | Copy the generated context to the clipboard when **Context** or **Execute** runs.                                                                                                                                           |
-| `reptclip.outputFile`              | `""`      | Path to also write the generated context to, e.g. `out.md`. Relative paths resolve against the workspace; a path outside it is allowed only when set in user settings, never by a workspace. Empty disables the file write. |
-| `reptclip.showLineCounts`          | `true`    | Show each file's raw line count in the **Project structure** section.                                                                                                                                                       |
-| `reptclip.warnOnSecrets`           | `true`    | Ask before copying or writing text that looks like it contains a credential. A workspace value can turn this on, not off. |
-| `reptclip.aiInstructions`          | `""`      | Markdown that replaces the built-in **AI instructions** section; empty uses the default.                                                                                                                                    |
-| `reptclip.searchBatchSize`         | `4194304` | Target combined file size in bytes for each `grep` search batch.                                                                                                                                                            |
-| `reptclip.searchTimeout`           | `15000`   | Overall wall-clock timeout in milliseconds for one `grep` search.                                                                                                                                                           |
-| `reptclip.overrideGitignore`       | `false`   | Let `.reptclipignore` negations (`!`) re-include git-ignored files. Reads only.                                                                                                                                             |
-| `reptclip.previewBeforeApply`      | `always`  | Show a before/after diff before writing: `always` (default), `auto` (fuzzy, delete/move, >3 files), or `never`.                                                                                                               |
-
+| Setting                                | Default   | Description                                                                                                                                                                                                                 |
+| -------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reptclip.defaultAttach`               | `""`      | Default value for the **Files to attach** field.                                                                                                                                                                            |
+| `reptclip.defaultExclude`              | `""`      | Default value for the **Files to exclude** field.                                                                                                                                                                           |
+| `reptclip.showExcludeField`            | `false`   | Show the **Files to exclude** text area in the panel.                                                                                                                                                                       |
+| `reptclip.defaultProjectStructure`     | `true`    | Whether the **Project structure** section is checked by default.                                                                                                                                                            |
+| `reptclip.defaultDiffFormat`           | `true`    | Whether the **AI instructions** section is checked by default.                                                                                                                                                              |
+| `reptclip.defaultFiles`                | `false`   | Whether the **Files** section is checked by default.                                                                                                                                                                        |
+| `reptclip.includeProjectInstructions`  | `true`    | Include project-root `REPTCLIP.md` content in a **Project-specific instructions** section immediately below **AI instructions**.                                                                                            |
+| `reptclip.includePromptSection`        | `true`    | Include the empty **Prompt** section at the end of the generated context.                                                                                                                                                   |
+| `reptclip.copyToClipboard`             | `true`    | Copy the generated context to the clipboard when **Context** or **Execute** runs.                                                                                                                                           |
+| `reptclip.outputFile`                  | `""`      | Path to also write the generated context to, e.g. `out.md`. Relative paths resolve against the workspace; a path outside it is allowed only when set in user settings, never by a workspace. Empty disables the file write. |
+| `reptclip.showLineCounts`              | `true`    | Show each file's raw line count in the **Project structure** section.                                                                                                                                                       |
+| `reptclip.warnOnSecrets`               | `true`    | Ask before copying or writing text that looks like it contains a credential. A workspace value can turn this on, not off. |
+| `reptclip.aiInstructions`              | `""`      | Markdown that replaces the built-in **AI instructions** section; empty uses the default.                                                                                                                                    |
+| `reptclip.additionalAiInstructions`    | `""`      | Markdown appended below the built-in or overridden **AI instructions** section under **AI instructions (by user)**; empty omits the section.                                                                                |
+| `reptclip.searchBatchSize`             | `4194304` | Target combined file size in bytes for each `grep` search batch.                                                                                                                                                            |
+| `reptclip.searchTimeout`               | `15000`   | Overall wall-clock timeout in milliseconds for one `grep` search.                                                                                                                                                           |
+| `reptclip.overrideGitignore`           | `false`   | Let `.reptclipignore` negations (`!`) re-include git-ignored files. Reads only.                                                                                                                                             |
+| `reptclip.aiInstructionsLineThreshold` | `500`     | Line-count threshold used by the built-in AI instructions to recommend `outline` instead of `cat`. Custom Markdown overrides this setting.                                                                                  |
+| `reptclip.previewBeforeApply`          | `always`  | Show a before/after diff before writing: `always` (default), `auto` (fuzzy, delete/move, >3 files), or `never`. |
 ## Frequently Asked Questions (FAQs)
 
 **Q: Why can't I see the ReptClip tab in the bottom panel?**

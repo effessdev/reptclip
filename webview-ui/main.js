@@ -215,6 +215,13 @@
     vscode.postMessage({ type: "run", state: currentState() });
   }
 
+  // Enter in "Files to include" / "Files to exclude": copies only the matched
+  // files, without AI instructions, project structure or the prompt tail.
+  function runFiles() {
+    setStatus("Copying files…");
+    vscode.postMessage({ type: "runFiles", state: currentState() });
+  }
+
   // The host reads the clipboard (the webview sandbox has no clipboard
   // access), reads its block-type header, and runs it through the matching
   // pipeline (cat/outline/grep/read-lines, or Search/Replace diffs).
@@ -545,7 +552,7 @@
       if (event.key === "Enter" && !event.shiftKey) {
         event.preventDefault();
         if (!event.repeat) {
-          run();
+          runFiles();
         }
       }
     });
@@ -670,6 +677,20 @@
     }
 
     if (message.type === "runResult") {
+      if (message.ok && message.filesOnly) {
+        const filesDestination =
+          message.copiedToClipboard && message.writtenToFile
+            ? "Files copied to clipboard and written to file"
+            : message.copiedToClipboard
+              ? "Files copied to clipboard"
+              : message.writtenToFile
+                ? "Files written to file"
+                : "Files read but not written anywhere (please enable Copy to clipboard or specify Output file path)";
+        setStatus(
+          `${filesDestination} (files only: no AI instructions or project structure). ${message.fileCount} file(s), ~${formatTokenCount(message.tokenCount)} token(s).`,
+        );
+        return;
+      }
       if (message.ok) {
         const destinationStatus =
           message.copiedToClipboard && message.writtenToFile
