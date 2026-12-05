@@ -72,7 +72,7 @@ The first line inside a Write Block is `block-type: write`. This allows you to e
 Example:
 
 <!--
-Note: In the final AI instructions, "<<< SEARCH", "===", and ">>> REPLACE" are replaced with "<<<<<<< SEARCH", "=======", ">>>>>>> REPLACE" respectively.
+Note: In the final AI instructions, "<<< SEARCH", "===", and ">>> REPLACE" are replaced with "<<<<<<< SEARCH", "=======", ">>>>>>> REPLACE" respectively if they are in their own line.
 -->
 
 ```
@@ -163,5 +163,5 @@ All file operations (reading, searching, creating, editing, moving, renaming, an
 
 ## Don't forget these rules
 
-- Each `<<< SEARCH` / `>>> REPLACE` pair needs its own path line immediately above it, even when every operation edits the same file.
+- Each `SEARCH`/`REPLACE` pair needs its own path line immediately above it, even when every operation edits the same file.
 - The first line **inside** each block must be either `block-type: read` or `block-type: write`.
