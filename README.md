@@ -112,6 +112,8 @@ This feature is enabled by default with `reptclip.includeProjectInstructions`. I
 
 Set `reptclip.additionalAiInstructions` in VS Code settings to append your own Markdown instructions below the built-in or overridden **AI instructions** section. ReptClip adds them under `# AI instructions (by user)`. Leave the setting empty to omit the section.
 
+This custom section and the `REPTCLIP.md` project-specific section are both omitted when the **AI instructions** checkbox is disabled.
+
 If the additional instructions contain at least one level 1 ATX heading (`# Heading`), ReptClip lowers every heading outside code fences by one level before adding it to the context. For example, `# Rules` becomes `## Rules` and `## Details` becomes `### Details`. Headings already inside code fences are unchanged.
 
 ### Exclude certain files from attached files
