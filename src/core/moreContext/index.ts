@@ -266,7 +266,7 @@ function attachmentKey(absPath: string): string {
 
 /**
  * Executes a validated command list in order. Only the listed files and
- * search output are embedded — no project structure, AI instructions, or
+ * search output are embedded — no project info, AI instructions, or
  * prompt scaffolding — so the supplement pastes cleanly onto existing context.
  */
 export async function moreContext(

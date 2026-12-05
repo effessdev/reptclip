@@ -7,6 +7,7 @@ import {
   generateAdditionalAIInstructions,
   generateAIInstructions,
 } from "./aiInstructions";
+import { normalizeMarkdownHeadingLevel } from "../util/markdown";
 
 export interface BuildMarkdownInput {
   allFiles: string[];
@@ -35,7 +36,7 @@ export interface BuildMarkdownInput {
   additionalAiInstructions?: string;
 }
 
-// Instruction block placed before the project structure when the
+// Instruction block placed before the project info when the
 // "AI instructions" checkbox is on. It lives in a plain TypeScript module
 // (`./aiInstructions`) rather than a Markdown file, so it needs no bundler
 // text loader and can be imported and tested directly.
@@ -46,7 +47,7 @@ function removeHtmlComments(markdown: string): string {
 /**
  * Produces the same overall shape as the original CLI's output:
  *   # AI instructions     (optional, Search/Replace instructions)
- *   # Project structure   (optional, full non-ignored tree)
+ *   # Project info   (optional, full non-ignored tree)
  *   # Attached files               (optional, one section containing attached files)
  *     ## <path>           (one subsection per attached file)
  *   # Prompt              (optional tail)
@@ -59,20 +60,25 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
     const additionalSection = generateAdditionalAIInstructions(
       input.additionalAiInstructions,
     );
-    const aiInstructions = override
-      ? `${override}${additionalSection}`
-      : generateAIInstructions(
-          input.aiInstructionsLineThreshold,
-          input.additionalAiInstructions,
-        );
-    parts.push(removeHtmlComments(aiInstructions));
-  }
 
-  const projectInstructions = input.projectInstructions?.trim();
-  if (input.includeDiffFormat && projectInstructions) {
-    parts.push(
-      `# Project-specific instructions\n\n${removeHtmlComments(projectInstructions)}`,
-    );
+    if (override) {
+      const overrideBody = normalizeMarkdownHeadingLevel(
+        removeHtmlComments(override),
+        3,
+      );
+      parts.push(
+        `# AI instructions\n\n## AI instructions from ReptClip\n\n${overrideBody}${additionalSection}`,
+      );
+    } else {
+      parts.push(
+        removeHtmlComments(
+          generateAIInstructions(
+            input.aiInstructionsLineThreshold,
+            input.additionalAiInstructions,
+          ),
+        ),
+      );
+    }
   }
 
   if (input.includeStructure) {
@@ -82,12 +88,29 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
           return count === undefined ? file : `${file} (${count})`;
         })
       : input.allFiles;
-    const heading = input.lineCounts
-      ? "# Project structure\n\nThe number in parentheses after a file is its raw line count (including blank lines). Binary or unreadable files are listed without a line count. Files excluded by `.gitignore` or `.reptclipignore` are not shown here. The `.reptclipignore` file follows the same syntax and rules as `.gitignore`, but its exclusions apply only to ReptClip, applied on top of what `.gitignore` already excludes."
-      : "# Project structure";
     const listing = lines.join("\n");
     const fence = fenceFor(listing);
-    parts.push(`${heading}\n\n${fence}\n${listing}\n${fence}`);
+    const unignoredDescription = input.lineCounts
+      ? "A list of the relative paths of all files not excluded by `.gitignore` or `.reptclipignore` are shown in this section. The `.reptclipignore` file follows the same syntax and rules as `.gitignore`, but its exclusions apply only to ReptClip VS Code extension, applied on top of what `.gitignore` already excludes. The number in parentheses after a file is its raw line count (including blank lines). Binary or unreadable files are listed without a line count. Ignored files are completely hidden from you."
+      : "A list of the relative paths of all files not excluded by `.gitignore` or `.reptclipignore`.";
+    const projectParts = [
+      `## Un-ignored files in the project\n\n${unignoredDescription}\n\n${fence}\n${listing}\n${fence}`,
+    ];
+
+    const projectInstructions = input.projectInstructions?.trim();
+    if (projectInstructions) {
+      const normalized = normalizeMarkdownHeadingLevel(
+        removeHtmlComments(projectInstructions),
+        3,
+      );
+      projectParts.push(
+        `## Project specific instructions from user\n\nThese are instructions specific to this project only, specified by the user. The content comes from REPTCLIP.md, with headings lowered to preserve the hierarchy.\n\n${normalized}`,
+      );
+    }
+
+    parts.push(
+      `# Project-specific instructions\n\n${projectParts.join("\n\n")}`,
+    );
   }
 
   if (input.includeFiles) {

@@ -82,7 +82,7 @@
         "reptclip.defaultProjectStructure": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Whether the **Project structure** section is checked by default on a project that has no saved ReptClip state yet."
+          "markdownDescription": "Whether the **Project info** section is checked by default on a project that has no saved ReptClip state yet."
         },
         "reptclip.defaultDiffFormat": {
           "type": "boolean",
@@ -98,7 +98,7 @@
           "type": "boolean",
           "default": true,
           "scope": "resource",
-          "markdownDescription": "Include project-specific instructions from `REPTCLIP.md` in the project root as a section below **AI instructions** when generating initial context."
+          "markdownDescription": "Include project-specific instructions from `REPTCLIP.md` in the project root when **Project info** is enabled."
         },
         "reptclip.includePromptSection": {
           "type": "boolean",
@@ -118,7 +118,7 @@
         "reptclip.showLineCounts": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show each file's raw line count in parentheses next to it in the **Project structure** section, e.g. `main.py (120)`. Binary or unreadable files are listed without one."
+          "markdownDescription": "Show each file's raw line count in parentheses next to it in the **Project info** section, e.g. `main.py (120)`. Binary or unreadable files are listed without one."
         },
         "reptclip.warnOnSecrets": {
           "type": "boolean",
@@ -135,7 +135,7 @@
           "type": "string",
           "default": "",
           "editPresentation": "multilineText",
-          "markdownDescription": "Optional Markdown appended below the built-in or overridden **AI instructions** section in a separate **AI instructions (by user)** section."
+          "markdownDescription": "Optional Markdown shown under **## AI instructions from the user** inside **AI instructions**; empty omits the subsection."
         },
         "reptclip.aiInstructionsLineThreshold": {
           "type": "number",

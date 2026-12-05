@@ -11,10 +11,7 @@
  * real markers here.
  */
 import template from "./ai-instructions.md";
-import {
-  hasLevelOneMarkdownHeading,
-  lowerMarkdownHeadings,
-} from "../util/markdown";
+import { normalizeMarkdownHeadingLevel } from "../util/markdown";
 
 // Removes HTML comments and trims whitespace from both ends
 function stripHtmlComments(markdown: string): string {
@@ -30,11 +27,9 @@ export function generateAdditionalAIInstructions(
     return "";
   }
 
-  const normalized = hasLevelOneMarkdownHeading(cleaned)
-    ? lowerMarkdownHeadings(cleaned)
-    : cleaned;
+  const normalized = normalizeMarkdownHeadingLevel(cleaned, 3);
 
-  return `\n\n# AI instructions (by user)\n\nThis AI instructions were also added by ReptClip, but specified by the user via ReptClip.\n\n${normalized}`;
+  return `\n\n## AI instructions from the user\n\n${normalized}`;
 }
 
 export function generateAIInstructions(
@@ -47,10 +42,12 @@ export function generateAIInstructions(
       : 500;
 
   const body = stripHtmlComments(template)
+    .replace(/^# AI instructions\s*\n+/m, "")
     .replaceAll("{{LINE_THRESHOLD}}", String(threshold))
     .replace(/^<+ SEARCH$/gm, "<<<<<<< SEARCH")
     .replace(/^={3,}$/gm, "=======")
     .replace(/^>+ REPLACE$/gm, ">>>>>>> REPLACE");
 
-  return body + generateAdditionalAIInstructions(additionalInstructions);
+  const normalizedBody = normalizeMarkdownHeadingLevel(body, 3);
+  return `# AI instructions\n\n## AI instructions from ReptClip\n\n${normalizedBody}${generateAdditionalAIInstructions(additionalInstructions)}`;
 }

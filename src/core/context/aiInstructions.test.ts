@@ -85,7 +85,7 @@ test("generateAdditionalAIInstructions returns an empty string when not required
 
 test("generateAIInstructions appends non-empty user instructions", () => {
   const instructions = generateAIInstructions(500, "Always use tabs.");
-  assert.match(instructions, /# AI instructions \(by user\)/);
+  assert.match(instructions, /## AI instructions from the user/);
   assert.match(instructions, /Always use tabs\./);
 });
 

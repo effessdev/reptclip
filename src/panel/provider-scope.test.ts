@@ -1451,7 +1451,7 @@ test("runFiles copies only the matched files, without scaffolding", async () => 
   assert.match(copied, /export const a = 1;/);
   assert.doesNotMatch(copied, /NOT-MATCHED/);
   assert.doesNotMatch(copied, /AI instructions/);
-  assert.doesNotMatch(copied, /Project structure/);
+  assert.doesNotMatch(copied, /Project info/);
   assert.match(copied, /# Prompt\s*$/);
 
   const result = posts.find((post) => post.type === "runResult");
