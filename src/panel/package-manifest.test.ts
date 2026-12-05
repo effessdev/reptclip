@@ -51,3 +51,22 @@ test("project instructions are enabled by default", () => {
 test("the minimum editor version is still declared", () => {
   assert.match(pkg.engines?.vscode ?? "", /^\^1\.\d+\.0$/);
 });
+
+test("the AI instructions line threshold defaults to 500", () => {
+  const manifest = JSON.parse(
+    readFileSync(path.resolve("package.json"), "utf8"),
+  ) as {
+    contributes?: {
+      configuration?: {
+        properties?: Record<string, { default?: unknown; minimum?: unknown }>;
+      };
+    };
+  };
+  const setting =
+    manifest.contributes?.configuration?.properties?.[
+      "reptclip.aiInstructionsLineThreshold"
+    ];
+  assert.ok(setting, "reptclip.aiInstructionsLineThreshold is missing");
+  assert.equal(setting.default, 500);
+  assert.equal(setting.minimum, 1);
+});

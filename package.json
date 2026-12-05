@@ -131,6 +131,13 @@
           "editPresentation": "multilineText",
           "markdownDescription": "Optional Markdown that replaces the built-in **AI instructions** section. Leave empty to use ReptClip's default instructions."
         },
+        "reptclip.aiInstructionsLineThreshold": {
+          "type": "number",
+          "default": 500,
+          "minimum": 1,
+          "scope": "resource",
+          "markdownDescription": "The line-count threshold used by the built-in AI instructions when recommending `outline` instead of `cat`. Default: 500 lines."
+        },
         "reptclip.searchBatchSize": {
           "type": "number",
           "default": 4194304,

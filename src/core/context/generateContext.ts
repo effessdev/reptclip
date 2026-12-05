@@ -52,6 +52,7 @@ export async function generateContext(
   onProgress?: (text: string) => void,
   includePromptSection: boolean = true,
   includeProjectInstructions: boolean = true,
+  aiInstructionsLineThreshold: number = 500,
 ): Promise<GenerateResult> {
   onProgress?.("Scanning project files…");
   const allFiles = await collectNonIgnoredFiles(rootDir, scanner);
@@ -93,6 +94,7 @@ export async function generateContext(
       includeFiles: state.files,
       includePromptTail: includePromptSection,
       aiInstructions,
+      aiInstructionsLineThreshold,
       projectInstructions: includeProjectInstructions
         ? await loadProjectInstructions(rootDir)
         : undefined,
@@ -252,6 +254,7 @@ interface SectionOptions {
   includeFiles: boolean;
   includePromptTail: boolean;
   aiInstructions?: string;
+  aiInstructionsLineThreshold?: number;
   projectInstructions?: string;
   /** Per-file raw line counts for the project structure listing. */
   lineCounts?: Record<string, number | undefined>;
@@ -289,38 +292,29 @@ async function buildContext(
       try {
         const verdict = await guard(relPath);
         if (!verdict.ok) {
-          if (options.computeLineCounts) {
-            lineCounts[relPath] = undefined;
+          if (verdict.reason === "ignored by .gitignore") {
+            return `<!-- Ignored by .gitignore: ${relPath} -->`;
           }
-          return `[Skipped: ${verdict.reason}]`;
+          return `<!-- ${verdict.reason ?? "Cannot embed"}: ${relPath} -->`;
         }
 
-        // Read the canonical path the guard validated; re-joining the user
-        // path would follow a link the guard just rejected.
         const absPath = verdict.absPath ?? path.join(rootDir, relPath);
-        try {
-          const result = await readFileSafe(absPath);
-          // This file is already being read for embedding; derive its line
-          // count from this same content instead of letting
-          // `collectLineCounts` open and read it a second time.
-          if (options.computeLineCounts) {
-            lineCounts[relPath] = result.skipped
-              ? undefined
-              : countLines(result.content ?? "");
-          }
-          return result.skipped ? `[${result.reason}]` : (result.content ?? "");
-        } catch {
-          if (options.computeLineCounts) {
-            lineCounts[relPath] = undefined;
-          }
-          return "[File not found]";
+        const result = await readFileSafe(absPath);
+        if (options.computeLineCounts) {
+          lineCounts[relPath] = result.skipped
+            ? undefined
+            : countLines(result.content ?? "");
         }
+        return result.skipped ? `[${result.reason}]` : (result.content ?? "");
+      } catch (e) {
+        return `<!-- Error reading file: ${relPath} (${String(e)}) -->`;
       } finally {
         done += 1;
         onProgress?.(done);
       }
     },
   );
+
   const fileContents: Record<string, string> = {};
   attachedFiles.forEach((relPath, index) => {
     fileContents[relPath] = contents[index];
@@ -328,7 +322,7 @@ async function buildContext(
 
   const markdown = buildMarkdown({
     allFiles,
-    attachedFiles: attachedFiles,
+    attachedFiles,
     fileContents,
     includeStructure: options.includeStructure,
     includeDiffFormat: options.includeDiffFormat,
@@ -336,6 +330,7 @@ async function buildContext(
     includePromptTail: options.includePromptTail,
     lineCounts: options.computeLineCounts ? lineCounts : options.lineCounts,
     aiInstructions: options.aiInstructions,
+    aiInstructionsLineThreshold: options.aiInstructionsLineThreshold,
     projectInstructions: options.projectInstructions,
   });
 

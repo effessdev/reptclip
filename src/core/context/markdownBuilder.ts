@@ -25,6 +25,8 @@ export interface BuildMarkdownInput {
    * too.
    */
   lineCounts?: Record<string, number | undefined>;
+  /** Maximum line count described by the built-in AI instructions. */
+  aiInstructionsLineThreshold?: number;
 }
 
 // Instruction block placed before the project structure when the
@@ -51,7 +53,11 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
   if (input.includeDiffFormat) {
     const override = input.aiInstructions?.trim();
     parts.push(
-      removeHtmlComments(override ? override : generateAIInstructions()),
+      removeHtmlComments(
+        override
+          ? override
+          : generateAIInstructions(input.aiInstructionsLineThreshold),
+      ),
     );
   }
 

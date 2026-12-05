@@ -74,6 +74,9 @@ export async function handleRun(
     const aiInstructions = vscode.workspace
       .getConfiguration("reptclip")
       .get<string>("aiInstructions", "");
+    const aiInstructionsLineThreshold = vscode.workspace
+      .getConfiguration("reptclip")
+      .get<number>("aiInstructionsLineThreshold", 500);
     const overrideGitignore = vscode.workspace
       .getConfiguration("reptclip")
       .get<boolean>("overrideGitignore", false);
@@ -102,6 +105,7 @@ export async function handleRun(
       (text) => post({ type: "runProgress", text }),
       includePromptSection,
       includeProjectInstructions,
+      aiInstructionsLineThreshold,
     );
 
     if (copyToClipboardEnabled) {
