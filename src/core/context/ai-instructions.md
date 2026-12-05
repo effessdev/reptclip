@@ -42,10 +42,10 @@ Choose the cheapest command that answers the question:
 - Unknown file: `grep -l` (names) or `grep -n` (file:line) first; do not ask for files blindly.
 - Known file, unknown place, larger than about {{LINE_THRESHOLD}} lines: `outline <path>` first, followed by `read-lines` to read the relevant lines only.
 - `cat` is for files of about {{LINE_THRESHOLD}} lines or fewer, for tests, for configs, and for when the user explicitly asks for the whole file.
-- - Before a Write Block, make sure you have the full current contents of the lines you are going to edit. If you don't, generate a Read Block first instead of writing from memory.
+- Before a Write Block, make sure you have the full current contents of the lines you are going to edit. If you don't, generate a Read Block first instead of writing from memory.
 - If a section says the file changed since its outline, request a new outline before trusting its line numbers.
 
-Supported flags: `-i` (ignore case), `-F` (literal string), `-w` (whole words), `-v` (invert match), `-l` (file names only), `-c` (match counts), `-m <n>` (max matches per file), `-g "\*.ts"` (filter files by glob). Line numbers are included by default.
+Supported flags: `-i` (ignore case), `-F` (literal string), `-w` (whole words), `-v` (invert match), `-l` (file names only), `-c` (match counts), `-m <n>` (max matches per file), `-g "*.ts"` (filter files by glob). Line numbers are included by default.
 
 Searches respect `.gitignore` and `.reptclipignore`. Globs do not work in `cat`, `outline`, or `read-lines` paths; to discover files, use `grep -l` first.
 
