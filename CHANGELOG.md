@@ -2,6 +2,18 @@
 
 Selected highlights; dates are the tagged commits' dates. Directly linked commits are by [EffessDev](https://github.com/effessdev); PR authors are named below.
 
+## [v4.0.0](https://github.com/effessdev/reptclip/compare/v3.2.0...v4.0.0) - 2026-12-06
+
+- **BREAKING:** Move per-project state out of VS Code's global storage into a hidden `.reptclip` folder in the project itself (panel UI state, the last-applied fingerprint, and undo/redo checkpoint stacks), with a new `reptclip.storeProjectState` setting and an explicit "ReptClip: Initialize Project" command that creates the folder and adds it to `.gitignore`. ([source](https://github.com/effessdev/reptclip/commit/ac1afbd))
+- Preview write blocks as a read-only before/after diff before applying, via a new `reptclip.previewBeforeApply` setting, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/49))
+- Require a trusted workspace, bound the outline fingerprint cache, and stop retrying a language server that keeps timing out, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/41))
+- Keep generated context output files inside the workspace, refusing writes that escape it via `../`, absolute paths, symlinks, or junctions, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/47))
+- Clear the applied-diff fingerprint when an edit is undone, so reapplying the same block no longer warns that it was already applied, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/46))
+- Add configurable custom AI instructions and a project-specific `REPTCLIP.md` file, included in the generated context and checked against the same embedding guard as any other file. ([source](https://github.com/effessdev/reptclip/commit/e9e1ba3))
+- Pressing Enter in the "Files to include" / "Files to exclude" boxes now copies only the matched files instead of running full context generation. ([source](https://github.com/effessdev/reptclip/commit/779addf))
+- Reorganize the panel's bottom action bar and hide the file-pattern fields by default. ([reorder](https://github.com/effessdev/reptclip/commit/673a1d4), [hide fields](https://github.com/effessdev/reptclip/commit/d6906c5))
+- Change the defaults for `reptclip.confirmDestructiveOperations` and `reptclip.defaultFiles` to false. ([source](https://github.com/effessdev/reptclip/commit/73196b6))
+
 ## [v3.2.0](https://github.com/effessdev/reptclip/compare/v3.1.0...v3.2.0) - 2026-12-03
 
 - Retry the last block when the clipboard holds ReptClip output, and accurately report when a write succeeded but its summary or bookkeeping failed, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/44))
