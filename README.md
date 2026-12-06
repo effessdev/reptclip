@@ -14,14 +14,14 @@ Paste your project as clean Markdown context into any free Chatbot, and execute 
 
 ## Getting started
 
-Installing the extension adds a **ReptClip** tab to the bottom panel in VS Code. You can move it anywhere you want (like the sidebar), and the ReptClip UI will adapt.
+Installing the extension adds a **ReptClip** tab to the bottom panel in VS Code.
 
 ### Step 1: Click the "Initial Context" button
 
-It copies the initial context to the clipboard. By default, it contains:
+This copies the initial context to the clipboard. By default, it contains:
 
-1. **AI instructions**: For the chatbot.
-2. **Project info**: A list of the relative paths to all un-ignored files along with a raw line count.
+1. **AI instructions**: Rules the chatbot must follow.
+2. **Project info**: Basic information about your project.
 
 ### Step 2: Paste it into your chatbot, type the prompt, and hit Send
 
@@ -44,28 +44,38 @@ Clicking Execute will execute whatever that block was meant to do, and writes th
 
 ReptClip has no runtime dependencies of its own: it doesn't need Git, `grep`, or anything else installed, and it works even without a `.git` folder (though without one there's nothing to scope the project to or revert to). All ignore-rule parsing, searching, and applying Edit Blocks happen in-process.
 
-#### UI state is stored project-wise
+#### UI state is stored project-wise in a .reptclip folder
 
-Every checkbox and input is remembered per project, so returning to a project restores exactly how you left it, and nothing bleeds across projects.
+#### Project state is stored in a .reptclip folder
 
-Everything ReptClip remembers about a project is saved in a `.reptclip` folder in the project root. The first write block you apply creates the folder and adds a `.reptclip/` entry (with an explanatory comment) to the project's `.gitignore`; that change is part of the write block's preview. Until then, your settings are kept in memory and saved as soon as the folder exists. The folder is hidden from the chatbot exactly like `.git`: it is never read into context, and a write block can never touch it. Turn off `reptclip.storeProjectState` to store nothing at all: no folder, no `.gitignore` entry, and the state lasts only until VS Code reloads.
+**Run "ReptClip: Initialize Project" from the command palette to turn this feature on.** It creates a `.reptclip` folder in your project root and adds it to `.gitignore`.
+
+Once initialized, this folder stores your undo/redo history, all your checkbox and input settings, and other information. So, everything is right where you left it when you come back.
+
+A few things to know:
+- The folder is hidden from the chatbot, just like `.git`: never read into context, never touched by a write block.
+- If you don't initialize, your settings still work during the session, but nothing is saved, and you lose undo/redo history as soon as VS Code reloads.
+- To disable this entirely, turn off `reptclip.storeProjectState`. Simply not initializing the project has the same effect — this setting is for when you already have a `.reptclip` folder in your project and want to make sure ReptClip never touches it.
 
 #### Adaptive UI
 
 You can dock the ReptClip tab in the bottom panel, the sidebar, or right below the Explorer, keeping ReptClip, your files, and the terminal all in view at the same time. The ReptClip UI will adapt to fit the location. It takes a very minimal amount of space, especially when Files is turned off.
 
-### Building the context
+### Building the initial context
 
-#### Context customization
+#### Initial context customization
 
 The generated context has the following sections, each can be toggled ON or OFF from the panel:
 
-- **AI instructions:** contains the instructions regarding how to generate the output.
-- **Project-specific instructions:** includes the contents of `REPTCLIP.md` when that file exists in the project root. This section is included by the **Project info** checkbox.
-- **Project info:** includes the project structure and the `REPTCLIP.md` project-specific instructions when present.
-- **Files:** the files you attached (specified in "Files to attach" text box).
+- **AI instructions:**
+  - **AI instructions from ReptClip:** Defines how to generate Read and Write blocks and other ReptClip tool-specific info.
+  - **AI instructions from the user:** Add it via the `reptclip.additionalAiInstructions` setting.
+- **Project-specific instructions:**
+  1. A list of the relative file paths of all un-ignored files in the project.
+  2. Content of `REPTCLIP.md` (if present).
+- **Attached files:** Along with their relative paths.
 
-The values of these checkboxes are stored **per project** (in the project's `.reptclip` folder), so they persist when you come back, and also won't be mixed up with other projects.
+Unchecking the "AI instructions" checkbox removes the whole "# AI instructions" section from the initial context. Unchecking "Project info" removes the whole "# Project-specific instructions" section. Unchecking "Files" hides the text areas to attach files and also ensures no files are attached.
 
 <a id="example-context"></a>
 
@@ -118,7 +128,7 @@ You can type your prompt in the `# Prompt` section. It's left empty.
 
 To view the full contents of the "AI instructions" section, see [aiInstructions.ts](./src/core/context/aiInstructions.ts).
 
-#### Add project-specific instructions
+#### Add project-specific instructions via REPTCLIP.md
 
 Create a `REPTCLIP.md` file in the project root to include persistent project instructions in generated initial context. ReptClip adds the file under `## Project specific instructions from user` inside `# Project-specific instructions` when Project info is enabled. Nested `REPTCLIP.md` files are not included.
 
@@ -154,6 +164,8 @@ Enable the `reptclip.showExcludeField` setting to show a "Files to exclude from 
 
 Both "Files to include" and "Files to exclude" text areas get **live suggestion dropdowns** and **syntax highlighting**: a pattern in "Files to attach" turns **green** once it matches at least one file and **yellow** if it matches none, while in "Files to exclude" green means it matches at least one _attached_ file.
 
+While the suggestion dropdown is open, Enter/Tab _accepts_ the highlighted file instead, and `Shift + Enter` always inserts a newline.
+
 #### Grandular control over the order of attached files
 
 **Order is preserved and the last match wins.** Patterns are applied in the order you typed them, and when a file matches more than one attach pattern, the _last_ matching pattern decides where it lands in the output. For example:
@@ -172,15 +184,15 @@ This gives the following order:
 
 #### Enter inside "Files to include" or "Files to exclude" copies only the files
 
-Press Enter in either text area to copy just the files they match, without reaching for a button. Unlike the "Initial Context" button, this copies **only** the attached files: no AI instructions, no project-specific instructions, and no project info. This is particuarly useful when you want to attach files to the chatbot manually mid-conversation.
+Press Enter in either text area to copy just the files they match, without reaching for a button. Unlike the "Initial Context" button, this copies **only** the attached files: no AI instructions, no project-specific instructions, and no project info.
+
+**Use this mid-conversation**, when you just need to hand the model one or two more files and don't want to resend instructions or project info it already has, or re-copy the whole context just to add a file.
 
 The output is a `# Attached files` heading followed by one `## <path>` section per file, then an empty `# Prompt` section to type into (omitted when `reptclip.includePromptSection` is off).
 
-- **Same patterns, same order:** the include and exclude patterns, and the order rules above, work exactly as they do for the "Initial Context" button. The checkboxes for the other sections have no effect on this copy.
 - **Status line:** it says that only the files were copied, followed by the number of files and a rough token estimate, e.g. `Files copied to clipboard (files only: no AI instructions or project info). 3 file(s), ~1.2K token(s).`
 - **Nothing matches:** you get an error and your clipboard is left untouched, so an empty box never overwrites what you had copied.
-- **Same safety checks:** the `.gitignore` rules, size and binary guards, secret warning, `reptclip.copyToClipboard` and `reptclip.outputFile` all apply here too.
-- **Dropdown and newlines:** while the suggestion dropdown is open, Enter/Tab _accepts_ the highlighted file instead, and `Shift + Enter` always inserts a newline.
+
 
 ### Reading & executing blocks
 
@@ -202,7 +214,7 @@ Copy the entire block, including its header, and click **Execute**. ReptClip val
 
 #### Undo and redo applied Edit Blocks
 
-Next to the status message, **Undo** and **Redo** buttons step backward and forward through your last 10 applied Edit Blocks (each **Execute** click that applies an edit block counts as one checkpoint). Undo restores every file touched by that Edit Block to its exact pre-apply state, including recreating a file the Edit Block deleted, or deleting one it created, and Redo reverses that. Both buttons are greyed out when there's nothing to step to. This history is separate from your regular per-file `Ctrl + Z` undo. When the project has a `.reptclip` folder (see **Initialize ReptClip for a project**), the undo/redo stacks are saved there too, so they survive closing and reopening VS Code; without the folder, or with `reptclip.storeProjectState` off, they last only for the current session, same as the single remembered "already applied" fingerprint used to warn against re-applying the same Edit Block.
+Next to the status message, **Undo** and **Redo** buttons step backward and forward through your last 10 applied Edit Blocks (each **Execute** click that applies an edit block counts as one checkpoint). Undo restores every file touched by that Edit Block to its exact pre-apply state, including recreating a file the Edit Block deleted, or deleting one it created, and Redo reverses that. Both buttons are greyed out when there's nothing to step to. This history is separate from your regular per-file `Ctrl + Z` undo.
 
 ## Safety features
 
