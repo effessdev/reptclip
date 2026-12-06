@@ -7,14 +7,23 @@ import { readFileSync } from "node:fs";
 import * as path from "node:path";
 
 /**
- * The last `--test-timeout=` wins, so a pin must assert the effective value:
- * appending a larger one would keep the literal present and the run unbounded.
+ * The last timeout flag wins. Node accepts both `--test-timeout=1000` and
+ * `--test-timeout 1000`, plus the underscore alias, so a pin that reads only
+ * the `=` form misses a larger space-separated flag appended after it.
  */
-function effectiveTimeout(text: string): number | undefined {
-  const values = [...text.matchAll(/--test[-_]timeout=(\d+)/g)].map((match) =>
+function timeoutFlags(text: string): number[] {
+  return [...text.matchAll(/--test[-_]timeout(?:[=\s]+)(\d+)/g)].map((match) =>
     Number(match[1]),
   );
-  return values.at(-1);
+}
+
+function effectiveTimeout(text: string): number | undefined {
+  return timeoutFlags(text).at(-1);
+}
+
+/** Presence only: a malformed duplicate is still a second flag and must be seen. */
+function timeoutFlagMentions(text: string): number {
+  return [...text.matchAll(/--test[-_]timeout(?=[=\s])/g)].length;
 }
 
 /**
@@ -116,7 +125,7 @@ test("the per-test ceiling is pinned in npm and in the CI gate", () => {
     "utf8",
   );
   assert.equal(
-    [...gate.matchAll(/--test[-_]timeout=/g)].length,
+    timeoutFlagMentions(gate),
     1,
     "the gate should set the ceiling once; a second flag would win",
   );
@@ -125,6 +134,27 @@ test("the per-test ceiling is pinned in npm and in the CI gate", () => {
     30000,
     "the CI gate's effective ceiling is not 30 seconds",
   );
+});
+
+test("the pin sees a space-separated timeout flag", () => {
+  // Node 24 accepted `--test-timeout 1000`, and the last flag won over an
+  // earlier `--test-timeout=1000`. A pin must see the same effective value.
+  const withLaterSpaceFlag =
+    "tsx --test --test-timeout=30000 --test-timeout 600000";
+  assert.equal(
+    effectiveTimeout(withLaterSpaceFlag),
+    600000,
+    "a later space-separated flag wins in Node and must win in the pin",
+  );
+  assert.equal(timeoutFlags(withLaterSpaceFlag).length, 2);
+  assert.equal(timeoutFlagMentions(withLaterSpaceFlag), 2);
+  assert.equal(effectiveTimeout("tsx --test --test-timeout 30000"), 30000);
+
+  // Node rejects a malformed value, but the "set once" assertion must still
+  // see the duplicate flag rather than silently narrowing its own claim.
+  const malformed = "tsx --test --test-timeout=30000 --test-timeout=abc";
+  assert.equal(timeoutFlagMentions(malformed), 2);
+  assert.equal(effectiveTimeout(malformed), 30000);
 });
 
 test("the pin sees Node's underscore alias for the timeout flag", () => {
