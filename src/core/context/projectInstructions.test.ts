@@ -8,6 +8,9 @@ import * as esbuild from "esbuild";
 import * as os from "node:os";
 import * as path from "node:path";
 
+const { createEmbeddingGuard } =
+  require("../gitignoreScanner") as typeof import("../gitignoreScanner");
+
 async function loadBundledProjectInstructions(): Promise<
   typeof import("./projectInstructions")
 > {
@@ -128,6 +131,91 @@ test("a binary or non-UTF-8 REPTCLIP.md is skipped like any other embedded file"
 
   assert.equal(await loadProjectInstructions(root), undefined);
   await fs.rm(root, { recursive: true, force: true });
+});
+
+test("REPTCLIP.md may be a symlink to a file inside the project", async (t) => {
+  const { loadProjectInstructions } = await loadBundledProjectInstructions();
+  const root = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-project-root-"),
+  );
+  await fs.writeFile(path.join(root, "instructions.md"), "# Linked\n", "utf8");
+
+  try {
+    await fs.symlink(
+      path.join(root, "instructions.md"),
+      path.join(root, "REPTCLIP.md"),
+      "file",
+    );
+  } catch {
+    t.skip("cannot create a file link in this environment");
+    await fs.rm(root, { recursive: true, force: true });
+    return;
+  }
+
+  assert.equal(
+    await loadProjectInstructions(root, createEmbeddingGuard(root)),
+    "## Linked",
+  );
+  await fs.rm(root, { recursive: true, force: true });
+});
+
+test("REPTCLIP.md may be a symlink to a gitignored file inside the project", async (t) => {
+  const { loadProjectInstructions } = await loadBundledProjectInstructions();
+  const root = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-project-root-"),
+  );
+  await fs.writeFile(path.join(root, ".gitignore"), "private.md\n", "utf8");
+  await fs.writeFile(path.join(root, "private.md"), "# Secret\n", "utf8");
+
+  try {
+    await fs.symlink(
+      path.join(root, "private.md"),
+      path.join(root, "REPTCLIP.md"),
+      "file",
+    );
+  } catch {
+    t.skip("cannot create a file link in this environment");
+    await fs.rm(root, { recursive: true, force: true });
+    return;
+  }
+
+  // The link itself is un-ignored, but the guard judges the canonical target.
+  assert.equal(
+    await loadProjectInstructions(root, createEmbeddingGuard(root)),
+    undefined,
+  );
+  await fs.rm(root, { recursive: true, force: true });
+});
+
+test("REPTCLIP.md may be a symlink to a file outside the project", async (t) => {
+  const { loadProjectInstructions } = await loadBundledProjectInstructions();
+  const root = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-project-root-"),
+  );
+  const outside = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-project-outside-"),
+  );
+  await fs.writeFile(path.join(outside, "secret.md"), "# Outside\n", "utf8");
+
+  try {
+    await fs.symlink(
+      path.join(outside, "secret.md"),
+      path.join(root, "REPTCLIP.md"),
+      "file",
+    );
+  } catch {
+    t.skip("cannot create a file link in this environment");
+    await fs.rm(root, { recursive: true, force: true });
+    await fs.rm(outside, { recursive: true, force: true });
+    return;
+  }
+
+  assert.equal(
+    await loadProjectInstructions(root, createEmbeddingGuard(root)),
+    undefined,
+  );
+  await fs.rm(root, { recursive: true, force: true });
+  await fs.rm(outside, { recursive: true, force: true });
 });
 
 test("project instructions read the guard's canonical path when it approves", async () => {
