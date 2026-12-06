@@ -386,9 +386,22 @@ export function getPendingSession(rootDir: string): number | undefined {
   return pendings.get(rootDir)?.session;
 }
 
-/** Applies the pending preview here, exactly as the Apply button does. */
-export function approvePendingPreview(rootDir: string): boolean {
-  if (!pendings.has(rootDir)) {
+/**
+ * Applies the pending preview here, exactly as the Apply button does.
+ * The identity check lives at the sink: every caller that has a session must
+ * pass it, and the comparison is the last act before settle (no await between).
+ * Callers without a session are the legacy status-bar/test path; the webview
+ * always supplies one.
+ */
+export function approvePendingPreview(
+  rootDir: string,
+  expectedSession?: number,
+): boolean {
+  const pending = pendings.get(rootDir);
+  if (!pending) {
+    return false;
+  }
+  if (expectedSession !== undefined && pending.session !== expectedSession) {
     return false;
   }
   settle(rootDir, true);

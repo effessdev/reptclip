@@ -2896,6 +2896,41 @@ test("an Apply for a different preview cannot approve the current one", async ()
   assert.equal(await fs.readFile(file, "utf8"), after);
 });
 
+test("an Apply without a session fails closed in the handler", async () => {
+  const root = await makeRoot("reptclip-preview-no-session-");
+  const file = path.join(root, "a.js");
+  const before = "if (value) {\n    run(value);\n}\n";
+  const after = "if (value) {\n    stop(value);\n}\n";
+  await fs.writeFile(file, before, "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "auto");
+  clipboardQueue.push(
+    writeBlock("a.js", "if (value) {\nrun(value);\n}", "if (value) {\n    stop(value);\n}"),
+  );
+
+  const running = execute();
+  await waitForPreview(root);
+  assert.equal(typeof previewSession, "number", "the panel learned the identity");
+
+  posts.length = 0;
+  await handler!({ type: "applyPreview" });
+  // The settle continues in a microtask; reading immediately would pass even
+  // if a rejected click had scheduled the write. Wait past that boundary.
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  assert.equal(
+    await fs.readFile(file, "utf8"),
+    before,
+    "a click with no session must not write",
+  );
+  // A busy writer may return without a status post; the invariant is the
+  // disk: no session, no write. The status message is not part of the guard.
+
+  await handler!({ type: "applyPreview", session: previewSession ?? 0 });
+  await running;
+  assert.equal(await fs.readFile(file, "utf8"), after);
+});
+
 test("both init paths carry the pending preview identity", async () => {
   const root = await makeRoot("reptclip-preview-init-identity-");
   const file = path.join(root, "a.js");

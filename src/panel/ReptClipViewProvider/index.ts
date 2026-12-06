@@ -265,9 +265,14 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
             const pendingSession = rootDir
               ? getPendingSession(rootDir)
               : undefined;
-            if (rootDir && pendingSession !== undefined) {
-              if (message.session === pendingSession) {
-                approvePendingPreview(rootDir);
+            if (
+              rootDir &&
+              pendingSession !== undefined &&
+              typeof message.session === "number"
+            ) {
+              // The sink rechecks identity immediately before settling; there
+              // is no await between this call and the write.
+              if (approvePendingPreview(rootDir, message.session)) {
                 return;
               }
               // The click was meant for a preview that already settled. Do not
