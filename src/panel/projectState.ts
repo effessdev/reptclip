@@ -93,7 +93,7 @@ function stateDirPath(rootDir: string): string {
  * Whether `.reptclip` exists as a real folder. A link is not accepted: writing
  * through it could leave the project.
  */
-export async function stateFolderExists(rootDir: string): Promise<boolean> {
+async function stateFolderExists(rootDir: string): Promise<boolean> {
   try {
     const info = await fs.lstat(stateDirPath(rootDir));
     return info.isDirectory();

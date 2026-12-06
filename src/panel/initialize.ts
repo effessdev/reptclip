@@ -1,9 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
 // SPDX-License-Identifier: GPL-3.0-only
 
+import * as fs from "fs/promises";
+import * as path from "path";
 import * as vscode from "vscode";
 import { addStateIgnoreEntry } from "../core/diffApplier/stateFolder";
-import { prepareStateFolder, stateFolderExists } from "./projectState";
+import { STATE_DIR_NAME } from "../core/gitignoreScanner/types";
+import { prepareStateFolder } from "./projectState";
 import { chooseRootDir } from "./rootDir";
 
 /** Same "current project" rule the panel uses, without a remembered root. */
@@ -18,6 +21,19 @@ function pickRootDir(): string | undefined {
   );
   return chooseRootDir(activeUri?.scheme, activeFolder, folders, undefined)
     .root;
+}
+
+async function stateFolderExists(rootDir: string): Promise<boolean> {
+  try {
+    const info = await fs.lstat(path.join(rootDir, STATE_DIR_NAME));
+    return info.isDirectory();
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") {
+      return false;
+    }
+    throw err;
+  }
 }
 
 /**

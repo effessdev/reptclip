@@ -17,7 +17,6 @@ import { handleRun } from "./generate";
 import { CheckpointHistory, type Post } from "./history";
 import { handleRedo, handleUndo } from "./undoRedo";
 import { chooseRootDir } from "../rootDir";
-import { maybePromptInitialize } from "../initializePrompt";
 import {
   approvePendingPreview,
   hasPendingPreview,
@@ -68,10 +67,7 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
    */
   private readonly writes = createWriteCounter();
 
-  constructor(
-    private readonly extensionUri: vscode.Uri,
-    private readonly globalState?: vscode.Memento,
-  ) {}
+  constructor(private readonly extensionUri: vscode.Uri) {}
 
   resolveWebviewView(webviewView: vscode.WebviewView): void {
     // NOTE: the view's context is kept alive across panel-tab switches via
@@ -197,7 +193,6 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
         switch (message.type) {
           case "ready": {
             await sendInit();
-            await maybePromptInitialize(rootDir, this.globalState);
             return;
           }
 

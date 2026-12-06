@@ -10,7 +10,7 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "sourceMap": true,
-    "types": ["node", "vscode"],
+    "types": ["node"],
     "moduleResolution": "NodeNext"
   },
   "include": ["src/**/*.ts"]
