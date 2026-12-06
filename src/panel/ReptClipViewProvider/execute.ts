@@ -2,9 +2,11 @@
 // SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
 // SPDX-License-Identifier: GPL-3.0-only
 
+import * as vscode from "vscode";
 import { copyToClipboard, readClipboard } from "../clipboard";
 import { parseExecuteBlock } from "../../core/executeParser";
 import { saveProjectState } from "../projectState";
+import { maybePromptInitialize } from "../initializePrompt";
 import type { WebviewToHostMessage } from "../../core/types";
 import { runReadBlock } from "./generate";
 import { runWriteBlock } from "./apply";
@@ -30,6 +32,7 @@ export async function handleExecute(
 
   history: CheckpointHistory,
   onWriteState?: (writing: boolean) => void,
+  globalState?: vscode.Memento,
 ): Promise<void> {
   // Read the clipboard in this same tick, before queueing anything: a click
   // must act on what was on the clipboard when it was made, not on what a
@@ -117,6 +120,9 @@ export async function handleExecute(
       status: outcome.statusText,
       isError: !outcome.success,
     });
+    if (outcome.success) {
+      await maybePromptInitialize(rootDir, globalState);
+    }
     return;
   }
 
@@ -143,6 +149,9 @@ export async function handleExecute(
   // A failed save may still have recorded a recovery entry and cleared redo,
   // so the panel is told after every write outcome, not only on success.
   history.sendState(rootDir, post);
+  if (outcome.success) {
+    await maybePromptInitialize(rootDir, globalState);
+  }
 }
 
 /**

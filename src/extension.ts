@@ -7,7 +7,10 @@ import { ReptclipViewProvider } from "./panel/ReptClipViewProvider";
 import { disposePreview } from "./panel/ReptClipViewProvider/preview";
 
 export function activate(context: vscode.ExtensionContext): void {
-  const provider = new ReptclipViewProvider(context.extensionUri);
+  const provider = new ReptclipViewProvider(
+    context.extensionUri,
+    context.globalState,
+  );
 
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider(

@@ -48,7 +48,11 @@ ReptClip has no runtime dependencies of its own: it doesn't need Git, `grep`, or
 
 Every checkbox and input is remembered per project, so returning to a project restores exactly how you left it, and nothing bleeds across projects.
 
-Everything ReptClip remembers about a project is saved in a `.reptclip` folder in the project root. The first write block you apply creates the folder and adds a `.reptclip/` entry (with an explanatory comment) to the project's `.gitignore`; that change is part of the write block's preview. Until then, your settings are kept in memory and saved as soon as the folder exists. The folder is hidden from the chatbot exactly like `.git`: it is never read into context, and a write block can never touch it. Turn off `reptclip.storeProjectState` to store nothing at all: no folder, no `.gitignore` entry, and the state lasts only until VS Code reloads.
+Everything ReptClip remembers about a project is saved in a `.reptclip` folder in the project root. Run **ReptClip: Initialize Project** (`reptclip.initialize`) from the Command Palette to create `.reptclip` and add a `.reptclip/` entry (with an explanatory comment) to the project's `.gitignore`. Until `.reptclip` exists, your settings are kept in memory and saved as soon as the folder is created.
+
+After you have used ReptClip a few times in a project where `.reptclip` does not yet exist and `reptclip.storeProjectState` is enabled, ReptClip shows a notification offering to run **ReptClip: Initialize Project** to persist checkboxes, textboxes, last edit block hashes, and undo/redo state. It does not prompt immediately on first install, triggers at most once per VS Code session, and lets you choose **Initialize Project**, **Not Now**, or **Don't Ask Again** (which saves a dismissal flag in VS Code's global state so the prompt is not shown again).
+
+The `.reptclip` folder is hidden from the chatbot exactly like `.git`: it is never read into context, and a write block can never touch it. Turn off `reptclip.storeProjectState` to store nothing at all: no folder, no `.gitignore` entry, no initialization prompt, and the state lasts only until VS Code reloads.
 
 #### Adaptive UI
 
