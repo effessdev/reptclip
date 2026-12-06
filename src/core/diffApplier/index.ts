@@ -222,16 +222,9 @@ export async function applyDiffs(
     fuzzy,
     destructive: previewDestructive.map((entry) => entry.operation),
   };
-  // The housekeeping `.gitignore` entry is shown in the preview, but it must
-  // not count towards the host's "is this risky?" policy (more than three
-  // files, and so on): the user did not ask for it.
   const wantsPreview =
     options.preview !== undefined &&
-    (options.shouldPreview?.({
-      ...previewRequest,
-      changes: changes.filter((plan) => plan !== stateIgnorePlan),
-    }) ??
-      false);
+    (options.shouldPreview?.(previewRequest) ?? false);
 
   let previewOutcome: PreviewOutcome | undefined;
   if (wantsPreview) {
@@ -292,11 +285,7 @@ export async function applyDiffs(
   }
 
   // 6. Capture undo/redo information before committing.
-  // The housekeeping entry stays out of the checkpoint: undoing the diff must
-  // not un-ignore the state folder.
-  const snapshot = createCheckpoint(
-    Array.from(plans.values()).filter((plan) => plan !== stateIgnorePlan),
-  );
+  const snapshot = createCheckpoint(Array.from(plans.values()));
 
   // 7. Commit the plans.
   await options.assertBuffersCurrent?.(Array.from(plans.keys()));

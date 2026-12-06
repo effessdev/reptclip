@@ -53,9 +53,8 @@ export async function handleUndo(
   // between the check and the restore.
   try {
     const outcome = await withLock(rootDir, async () => {
-      const stack = history.undoStacks.get(rootDir);
-      const checkpoint = stack?.pop();
-      if (!stack || !checkpoint) {
+      const checkpoint = history.popUndo(rootDir);
+      if (!checkpoint) {
         return { kind: "empty" as const };
       }
       try {
@@ -92,7 +91,7 @@ export async function handleUndo(
             "Continue",
           );
           if (choice !== "Continue") {
-            stack.push(checkpoint); // put it back
+            history.restoreUndo(rootDir, checkpoint); // put it back
             return {
               kind: "cancelled" as const,
               error: "Undo cancelled: files changed on disk.",
@@ -121,7 +120,7 @@ export async function handleUndo(
         }
         return { kind: "ok" as const, summary };
       } catch (err) {
-        stack.push(checkpoint); // the undo didn't take, keep it available
+        history.restoreUndo(rootDir, checkpoint); // the undo didn't take, keep it available
         throw err;
       }
     });
@@ -166,9 +165,8 @@ export async function handleRedo(
   // touches the disk before the lock is held.
   try {
     const outcome = await withLock(rootDir, async () => {
-      const stack = history.redoStacks.get(rootDir);
-      const checkpoint = stack?.pop();
-      if (!stack || !checkpoint) {
+      const checkpoint = history.popRedo(rootDir);
+      if (!checkpoint) {
         return { kind: "empty" as const };
       }
       try {
@@ -190,7 +188,7 @@ export async function handleRedo(
             "Continue",
           );
           if (choice !== "Continue") {
-            stack.push(checkpoint); // put it back
+            history.restoreRedo(rootDir, checkpoint); // put it back
             return {
               kind: "cancelled" as const,
               error: "Redo cancelled: files changed on disk.",
@@ -221,7 +219,7 @@ export async function handleRedo(
         }
         return { kind: "ok" as const, summary };
       } catch (err) {
-        stack.push(checkpoint); // the redo didn't take, keep it available
+        history.restoreRedo(rootDir, checkpoint); // the redo didn't take, keep it available
         throw err;
       }
     });

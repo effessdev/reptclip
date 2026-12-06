@@ -113,6 +113,9 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
     };
 
     const sendInit = async (): Promise<void> => {
+      if (rootDir) {
+        await this.history.ensureHydrated(rootDir);
+      }
       const state = rootDir
         ? await loadProjectState(rootDir)
         : getConfiguredDefaultUiState();
@@ -164,6 +167,7 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
             e.affectsConfiguration("reptclip") &&
             !(await hasSavedProjectState(rootDir))
           ) {
+            await this.history.ensureHydrated(rootDir);
             post({
               type: "init",
               state: getConfiguredDefaultUiState(),
@@ -280,6 +284,9 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
               });
               return;
             }
+            if (rootDir) {
+              await this.history.ensureHydrated(rootDir);
+            }
             await handleExecute(
               message,
               rootDir,
@@ -308,6 +315,9 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
             if (refuseWhenBusy()) {
               return;
             }
+            if (rootDir) {
+              await this.history.ensureHydrated(rootDir);
+            }
             await handleUndo(rootDir, post, this.history);
             return;
           }
@@ -315,6 +325,9 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
           case "redo": {
             if (refuseWhenBusy()) {
               return;
+            }
+            if (rootDir) {
+              await this.history.ensureHydrated(rootDir);
             }
             await handleRedo(rootDir, post, this.history);
             return;

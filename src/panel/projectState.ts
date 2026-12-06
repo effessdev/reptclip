@@ -4,6 +4,7 @@
 import * as fs from "fs/promises";
 import * as path from "path";
 import * as vscode from "vscode";
+import type { FileSnapshot } from "../core/diffApplier";
 import { STATE_DIR_NAME } from "../core/gitignoreScanner/types";
 import { UiState, defaultUiState } from "../core/types";
 import { projectKey } from "./projectKey";
@@ -14,21 +15,38 @@ import { projectKey } from "./projectKey";
  *
  *   ui-state.json      the panel's checkboxes and file patterns
  *   last-applied.json  hash of the last applied diff (the "already applied" guard)
+ *   undo-redo.json     the undo/redo checkpoint stacks
  *
- * The folder is created by the first write block that is applied (see
- * `prepareStateFolder`). Until it exists, changes are held in memory and are
- * written out when it appears. With `reptclip.storeProjectState` off nothing
- * is read or written: state lasts only until VS Code reloads.
+ * The folder is created by running "ReptClip: Initialize Project" from the
+ * Command Palette (see `prepareStateFolder`). Until it exists, changes are
+ * held in memory and are written out once it appears. With
+ * `reptclip.storeProjectState` off nothing is read or written: state lasts
+ * only until VS Code reloads.
  */
 const UI_STATE_FILE = "ui-state.json";
 const LAST_APPLIED_FILE = "last-applied.json";
+const HISTORY_FILE = "undo-redo.json";
 
-type Kind = "ui" | "lastApplied";
+type Kind = "ui" | "lastApplied" | "history";
+
+/** One checkpoint's worth of undo/redo state, as written to disk. */
+export interface StoredCheckpoint {
+  files: FileSnapshot[];
+  fingerprint?: string;
+}
+
+/** The undo/redo stacks, as written to `undo-redo.json`. */
+export interface StoredHistory {
+  undo: StoredCheckpoint[];
+  redo: StoredCheckpoint[];
+}
 
 interface Session {
   ui?: Partial<UiState>;
   /** undefined: not loaded yet; null: loaded, nothing remembered. */
   lastApplied?: string | null;
+  /** undefined: not loaded yet; null: loaded, nothing remembered. */
+  history?: StoredHistory | null;
   /** What still has to be written once the folder exists. */
   pending: Set<Kind>;
 }
@@ -150,6 +168,11 @@ function parseUiState(value: unknown): Partial<UiState> | undefined {
   return parsed;
 }
 
+/** Whether a stored history has nothing worth keeping. */
+function historyIsEmpty(history: StoredHistory | null | undefined): boolean {
+  return !history || (history.undo.length === 0 && history.redo.length === 0);
+}
+
 /** Writes one kind of state to disk, or remembers it for when the folder exists. */
 async function persistKind(
   rootDir: string,
@@ -159,10 +182,18 @@ async function persistKind(
   if (!isStorageEnabled()) {
     return;
   }
-  const name = kind === "ui" ? UI_STATE_FILE : LAST_APPLIED_FILE;
+  const name =
+    kind === "ui"
+      ? UI_STATE_FILE
+      : kind === "lastApplied"
+        ? LAST_APPLIED_FILE
+        : HISTORY_FILE;
   try {
     if (!(await stateFolderExists(rootDir))) {
-      if (kind === "lastApplied" && !current.lastApplied) {
+      if (
+        (kind === "lastApplied" && !current.lastApplied) ||
+        (kind === "history" && historyIsEmpty(current.history))
+      ) {
         current.pending.delete(kind); // nothing on disk to clear
       } else {
         current.pending.add(kind);
@@ -171,8 +202,14 @@ async function persistKind(
     }
     if (kind === "ui") {
       await writeJson(rootDir, name, current.ui ?? {});
-    } else if (current.lastApplied) {
-      await writeJson(rootDir, name, { fingerprint: current.lastApplied });
+    } else if (kind === "lastApplied") {
+      if (current.lastApplied) {
+        await writeJson(rootDir, name, { fingerprint: current.lastApplied });
+      } else {
+        await fs.rm(path.join(stateDirPath(rootDir), name), { force: true });
+      }
+    } else if (!historyIsEmpty(current.history)) {
+      await writeJson(rootDir, name, current.history);
     } else {
       await fs.rm(path.join(stateDirPath(rootDir), name), { force: true });
     }
@@ -309,6 +346,94 @@ export async function clearLastAppliedFingerprint(
   const current = session(rootDir);
   current.lastApplied = null;
   await serialized(rootDir, () => persistKind(rootDir, current, "lastApplied"));
+}
+
+function parseFileSnapshot(value: unknown): FileSnapshot | undefined {
+  if (typeof value !== "object" || value === null) {
+    return undefined;
+  }
+  const raw = value as Record<string, unknown>;
+  if (typeof raw.relPath !== "string") {
+    return undefined;
+  }
+  return {
+    relPath: raw.relPath,
+    before: typeof raw.before === "string" ? raw.before : undefined,
+    after: typeof raw.after === "string" ? raw.after : undefined,
+    unsaved: typeof raw.unsaved === "boolean" ? raw.unsaved : undefined,
+    diskAtFailure:
+      typeof raw.diskAtFailure === "string" ? raw.diskAtFailure : undefined,
+  };
+}
+
+function parseStoredCheckpoint(value: unknown): StoredCheckpoint | undefined {
+  if (typeof value !== "object" || value === null) {
+    return undefined;
+  }
+  const raw = value as Record<string, unknown>;
+  if (!Array.isArray(raw.files)) {
+    return undefined;
+  }
+  const files: FileSnapshot[] = [];
+  for (const entry of raw.files) {
+    const parsed = parseFileSnapshot(entry);
+    if (parsed) {
+      files.push(parsed);
+    }
+  }
+  return {
+    files,
+    fingerprint:
+      typeof raw.fingerprint === "string" ? raw.fingerprint : undefined,
+  };
+}
+
+function parseStoredHistory(value: unknown): StoredHistory | undefined {
+  if (typeof value !== "object" || value === null) {
+    return undefined;
+  }
+  const raw = value as Record<string, unknown>;
+  const parseList = (list: unknown): StoredCheckpoint[] =>
+    Array.isArray(list)
+      ? list
+          .map(parseStoredCheckpoint)
+          .filter((entry): entry is StoredCheckpoint => entry !== undefined)
+      : [];
+  return { undo: parseList(raw.undo), redo: parseList(raw.redo) };
+}
+
+/**
+ * The project's persisted undo/redo stacks, if any. `undefined` means nothing
+ * is saved (a new project, storage turned off, or no `.reptclip` yet).
+ */
+export async function loadCheckpointHistory(
+  rootDir: string,
+): Promise<StoredHistory | undefined> {
+  const current = session(rootDir);
+  if (current.history !== undefined) {
+    return current.history ?? undefined;
+  }
+  if (!isStorageEnabled()) {
+    return undefined;
+  }
+  const parsed = parseStoredHistory(await readJson(rootDir, HISTORY_FILE));
+  if (current.history === undefined) {
+    current.history = parsed ?? null;
+  }
+  return current.history ?? undefined;
+}
+
+/**
+ * Saves the project's undo/redo stacks. Held in memory until `.reptclip`
+ * exists, exactly like the panel state and the last-applied fingerprint.
+ */
+export async function saveCheckpointHistory(
+  rootDir: string,
+  history: StoredHistory,
+): Promise<void> {
+  const current = session(rootDir);
+  current.history = history;
+  await serialized(rootDir, () => persistKind(rootDir, current, "history"));
 }
 
 /**

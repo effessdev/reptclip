@@ -112,7 +112,7 @@
         "reptclip.storeProjectState": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Remember the panel's checkboxes, **Files to attach** and **Files to exclude**, and the hash of the last applied diff, per project, in a `.reptclip` folder in the project root. Run **ReptClip: Initialize Project** from the Command Palette to create the folder and add a `.reptclip/` entry to the project's `.gitignore`. When turned off, nothing is saved or read: the state lasts only until VS Code reloads."
+          "markdownDescription": "Remember the panel's checkboxes, **Files to attach** and **Files to exclude**, the hash of the last applied diff, and the undo/redo checkpoint stacks, per project, in a `.reptclip` folder in the project root. Run **ReptClip: Initialize Project** from the Command Palette to create the folder and add a `.reptclip/` entry to the project's `.gitignore`. When turned off, nothing is saved or read: the state lasts only until VS Code reloads."
         },
         "reptclip.includeProjectInstructions": {
           "type": "boolean",
