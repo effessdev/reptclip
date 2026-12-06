@@ -91,7 +91,7 @@
         },
         "reptclip.defaultFiles": {
           "type": "boolean",
-          "default": true,
+          "default": false,
           "markdownDescription": "Whether the **Files** section is checked by default on a project that has no saved ReptClip state yet."
         },
         "reptclip.storeProjectState": {
