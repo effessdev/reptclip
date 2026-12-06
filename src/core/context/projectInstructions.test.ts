@@ -93,3 +93,43 @@ test("project instructions ignore missing files and nested REPTCLIP.md files", a
   assert.equal(await loadProjectInstructions(root), undefined);
   await fs.rm(root, { recursive: true, force: true });
 });
+
+test("project instructions are skipped when the embedding guard rejects REPTCLIP.md", async () => {
+  const { loadProjectInstructions } = await loadBundledProjectInstructions();
+  const root = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-project-root-"),
+  );
+  await fs.writeFile(
+    path.join(root, "REPTCLIP.md"),
+    "# Secret\n\n- do not embed\n",
+    "utf8",
+  );
+
+  const verdicts: string[] = [];
+  const guard = async (relPath: string) => {
+    verdicts.push(relPath);
+    return { ok: false, reason: "ignored by .gitignore" };
+  };
+
+  assert.equal(await loadProjectInstructions(root, guard), undefined);
+  assert.deepEqual(verdicts, ["REPTCLIP.md"]);
+  await fs.rm(root, { recursive: true, force: true });
+});
+
+test("project instructions read the guard's canonical path when it approves", async () => {
+  const { loadProjectInstructions } = await loadBundledProjectInstructions();
+  const root = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-project-root-"),
+  );
+  const realDir = path.join(root, "real");
+  await fs.mkdir(realDir);
+  await fs.writeFile(path.join(realDir, "REPTCLIP.md"), "# Approved\n", "utf8");
+
+  const guard = async () => ({
+    ok: true,
+    absPath: path.join(realDir, "REPTCLIP.md"),
+  });
+
+  assert.equal(await loadProjectInstructions(root, guard), "## Approved");
+  await fs.rm(root, { recursive: true, force: true });
+});
