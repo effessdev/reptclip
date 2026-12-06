@@ -16,8 +16,8 @@ Rules:
 
 - Quote the hunk, never the file. No full diffs, logs or file dumps in chat;
   link to the PR files tab or name the test.
-- Every "works / fails / confirmed" carries a command, a test name or a
-  `file:line`. Untested behaviour is marked `untested` in the text.
+- Every claim carries a command, a test name or a `file:line`. Untested
+  behaviour is marked `untested` in the text.
 - The durable text lives in the PR/issue body and is edited there; chat is
   transient.
 - Split unrelated changes; a reviewer must read the PR in one pass.

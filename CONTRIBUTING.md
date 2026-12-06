@@ -33,6 +33,9 @@ approach. Once there's agreement, go ahead and open a PR, referencing the issue.
 The diff is not the explanation. The first three lines answer, in order: how big
 is it, what changed, what will I see.
 
+Quote hunks instead of whole files. Every claim carries a command, a test name or
+a `file:line`.
+
 **Size** - N files, +A/-D, head `<sha>`.
 **What** - the behaviour before -> after, one sentence.
 **What you'll see** - a screenshot of each state (before, waiting for the
