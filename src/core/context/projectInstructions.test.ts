@@ -116,6 +116,20 @@ test("project instructions are skipped when the embedding guard rejects REPTCLIP
   await fs.rm(root, { recursive: true, force: true });
 });
 
+test("a binary or non-UTF-8 REPTCLIP.md is skipped like any other embedded file", async () => {
+  const { loadProjectInstructions } = await loadBundledProjectInstructions();
+  const root = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-project-root-"),
+  );
+  await fs.writeFile(
+    path.join(root, "REPTCLIP.md"),
+    Buffer.from([0x23, 0x20, 0x41, 0x00, 0x42]),
+  );
+
+  assert.equal(await loadProjectInstructions(root), undefined);
+  await fs.rm(root, { recursive: true, force: true });
+});
+
 test("project instructions read the guard's canonical path when it approves", async () => {
   const { loadProjectInstructions } = await loadBundledProjectInstructions();
   const root = await fs.mkdtemp(

@@ -8,6 +8,7 @@ import {
   lowerMarkdownHeadings,
 } from "../util/markdown";
 import type { EmbedVerdict } from "../gitignoreScanner";
+import { readFileSafe } from "../files/fileGuards";
 
 const PROJECT_INSTRUCTIONS_FILENAME = "REPTCLIP.md";
 
@@ -20,6 +21,10 @@ const PROJECT_INSTRUCTIONS_FILENAME = "REPTCLIP.md";
  * user has `.gitignore`d (or `.reptclipignore`d) is not embedded as project
  * instructions either. The read then uses the guard's canonical path so a
  * symlinked workspace still reads the file the guard approved.
+ *
+ * The contents go through `readFileSafe`, the same read the rest of the
+ * embedding pipeline uses, so an oversized, binary, or non-UTF-8 REPTCLIP.md
+ * is skipped instead of being pasted into the context verbatim.
  */
 export async function loadProjectInstructions(
   rootDir: string,
@@ -38,8 +43,11 @@ export async function loadProjectInstructions(
     if (!stat.isFile()) {
       return undefined;
     }
-    const content = await fs.readFile(absPath, "utf8");
-    const trimmed = content.trim();
+    const result = await readFileSafe(absPath);
+    if (result.skipped) {
+      return undefined;
+    }
+    const trimmed = (result.content ?? "").trim();
     if (!trimmed) {
       return undefined;
     }
