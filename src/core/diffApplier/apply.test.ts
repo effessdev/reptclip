@@ -493,7 +493,7 @@ test("editing a deleted file with a non-empty SEARCH is still refused", async ()
   assert.equal(await fs.readFile(path.join(rootDir, "a.txt"), "utf8"), "old\n");
 });
 
-test("ensureStateFolder adds a commented .reptclip/ entry and keeps it out of the summary", async () => {
+test("applyDiffs does not create project state storage as a side effect", async () => {
   const rootDir = await fs.mkdtemp(
     path.join(os.tmpdir(), "reptclip-state-ign-"),
   );
@@ -502,35 +502,49 @@ test("ensureStateFolder adds a commented .reptclip/ entry and keeps it out of th
   const summary = await applyDiffs(
     rootDir,
     "a.txt\n<<<<<<< SEARCH\none\n=======\ntwo\n>>>>>>> REPLACE\n",
-    { ensureStateFolder: true },
   );
 
-  assert.equal(summary.stateFolderReady, true);
   assert.equal(summary.modified, 1);
   assert.equal(summary.created, 0);
   assert.deepEqual(
     summary.checkpoint.files.map((file) => file.relPath),
     ["a.txt"],
   );
-  const gitignore = await fs.readFile(path.join(rootDir, ".gitignore"), "utf8");
-  assert.match(gitignore, /^# ReptClip/m);
-  assert.match(gitignore, /^\.reptclip\/$/m);
+  assert.equal(
+    await fs.access(path.join(rootDir, ".reptclip")).then(
+      () => true,
+      () => false,
+    ),
+    false,
+  );
+  assert.equal(
+    await fs.access(path.join(rootDir, ".gitignore")).then(
+      () => true,
+      () => false,
+    ),
+    false,
+  );
 });
 
-test("ensureStateFolder does not recreate a .gitignore the block deletes", async () => {
+test("applyDiffs does not recreate a .gitignore deleted by the block", async () => {
   const rootDir = await fs.mkdtemp(
     path.join(os.tmpdir(), "reptclip-state-del-"),
   );
   await fs.writeFile(path.join(rootDir, ".gitignore"), "x\n", "utf8");
 
-  const summary = await applyDiffs(rootDir, ".gitignore\ndelete\n", {
-    ensureStateFolder: true,
+  await applyDiffs(rootDir, ".gitignore\ndelete\n", {
     confirmGitignoreEdits: async () => true,
   });
 
-  assert.equal(summary.stateFolderReady, false);
   assert.equal(
     await fs.access(path.join(rootDir, ".gitignore")).then(
+      () => true,
+      () => false,
+    ),
+    false,
+  );
+  assert.equal(
+    await fs.access(path.join(rootDir, ".reptclip")).then(
       () => true,
       () => false,
     ),

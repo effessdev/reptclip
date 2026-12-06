@@ -466,7 +466,7 @@ async function breakFingerprintStore(root: string): Promise<void> {
   await fs.mkdir(file);
 }
 
-test("panel state stays in memory until a write block creates .reptclip", async () => {
+test("panel state stays pending until project storage is initialized", async () => {
   const root = await makeRoot("Reptclip-State-");
   await fs.writeFile(path.join(root, "a.txt"), "one\n", "utf8");
   mount(root);
@@ -478,42 +478,21 @@ test("panel state stays in memory until a write block creates .reptclip", async 
   clipboardQueue.push(writeBlock("a.txt", "one", "two"));
   await handler!({ type: "execute", state: uiState });
 
-  const saved = JSON.parse(
-    await fs.readFile(path.join(root, ".reptclip", "ui-state.json"), "utf8"),
-  );
-  assert.deepEqual(saved, uiState);
-  const hash = JSON.parse(
-    await fs.readFile(
-      path.join(root, ".reptclip", "last-applied.json"),
-      "utf8",
-    ),
-  );
-  assert.equal(typeof hash.fingerprint, "string");
-
-  const gitignore = await fs.readFile(path.join(root, ".gitignore"), "utf8");
-  assert.match(gitignore, /^\.reptclip\/$/m);
-  assert.match(gitignore, /^# ReptClip/m);
+  assert.equal(await fs.readFile(path.join(root, "a.txt"), "utf8"), "two\n");
+  await assert.rejects(fs.stat(path.join(root, ".reptclip")));
+  await assert.rejects(fs.stat(path.join(root, ".gitignore")));
 
   const result = posts.filter((post) => post.type === "executeResult").at(-1);
   assert.equal(result?.isError, false, JSON.stringify(result));
   assert.match(result.status, /Applied: 1 modified, 0 created, 0 deleted/);
 
-  // From now on every change is written straight away.
+  // UI changes remain pending until the explicit initialization flow prepares
+  // the state folder.
   await handler!({
     type: "stateChanged",
     state: { ...uiState, attach: "lib/**" },
   });
-  const later = JSON.parse(
-    await fs.readFile(path.join(root, ".reptclip", "ui-state.json"), "utf8"),
-  );
-  assert.equal(later.attach, "lib/**");
-
-  // The folder is hidden from the chatbot like .git.
-  const { createEmbeddingGuard } =
-    require("../core/gitignoreScanner") as typeof import("../core/gitignoreScanner");
-  const verdict = await createEmbeddingGuard(root)(".reptclip/ui-state.json");
-  assert.equal(verdict.ok, false);
-  assert.match(verdict.reason ?? "", /\.reptclip/);
+  await assert.rejects(fs.stat(path.join(root, ".reptclip")));
 });
 
 test("turning storeProjectState off writes nothing", async () => {
@@ -530,14 +509,11 @@ test("turning storeProjectState off writes nothing", async () => {
   await assert.rejects(fs.stat(path.join(root, ".gitignore")));
 });
 
-test("an existing .reptclip/ entry in .gitignore is left alone", async () => {
+test("a write block leaves an existing .reptclip ignore entry alone", async () => {
   const root = await makeRoot("reptclip-state-ignored-");
   await fs.writeFile(path.join(root, "a.txt"), "one\n", "utf8");
-  await fs.writeFile(
-    path.join(root, ".gitignore"),
-    "node_modules/\n.reptclip/\n",
-    "utf8",
-  );
+  const originalGitignore = "node_modules/\n.reptclip/\n";
+  await fs.writeFile(path.join(root, ".gitignore"), originalGitignore, "utf8");
   mount(root);
   configOverrides.set("storeProjectState", true);
 
@@ -546,25 +522,29 @@ test("an existing .reptclip/ entry in .gitignore is left alone", async () => {
 
   assert.equal(
     await fs.readFile(path.join(root, ".gitignore"), "utf8"),
-    "node_modules/\n.reptclip/\n",
+    originalGitignore,
   );
-  assert.ok((await fs.stat(path.join(root, ".reptclip"))).isDirectory());
+  await assert.rejects(fs.stat(path.join(root, ".reptclip")));
 });
 
-test("the .reptclip entry is appended to an existing .gitignore", async () => {
+test("a write block does not append a state-folder entry to .gitignore", async () => {
   const root = await makeRoot("reptclip-state-append-");
   await fs.writeFile(path.join(root, "a.txt"), "one\n", "utf8");
-  await fs.writeFile(path.join(root, ".gitignore"), "node_modules/", "utf8");
+  const originalGitignore = "node_modules/";
+  await fs.writeFile(path.join(root, ".gitignore"), originalGitignore, "utf8");
   mount(root);
   configOverrides.set("storeProjectState", true);
 
   clipboardQueue.push(writeBlock("a.txt", "one", "two"));
   await handler!({ type: "execute", state: uiState });
 
-  const gitignore = await fs.readFile(path.join(root, ".gitignore"), "utf8");
-  assert.ok(gitignore.startsWith("node_modules/\n\n# ReptClip"), gitignore);
-  assert.ok(gitignore.endsWith("\n.reptclip/\n"), gitignore);
+  assert.equal(
+    await fs.readFile(path.join(root, ".gitignore"), "utf8"),
+    originalGitignore,
+  );
+  await assert.rejects(fs.stat(path.join(root, ".reptclip")));
   const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, false, JSON.stringify(result));
   assert.match(result.status, /Applied: 1 modified, 0 created, 0 deleted/);
 });
 

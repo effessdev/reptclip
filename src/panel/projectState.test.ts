@@ -45,6 +45,8 @@ test.after(() => {
 
 const projectState =
   require("./projectState") as typeof import("./projectState");
+const { addStateIgnoreEntry } =
+  require("../core/diffApplier/stateFolder") as typeof import("../core/diffApplier/stateFolder");
 const { defaultUiState } =
   require("../core/types") as typeof import("../core/types");
 
@@ -93,14 +95,13 @@ test("a partial ui-state.json keeps valid fields and defaults the rest", async (
 test("state saved before .reptclip exists is flushed when the folder is created", async () => {
   const root = await makeRoot("reptclip-ps-flush-");
 
-  assert.equal(await projectState.needsStateFolder(root), true);
   await projectState.saveProjectState(root, sample);
   await projectState.saveLastAppliedFingerprint(root, "abc123");
   assert.equal(await exists(path.join(root, ".reptclip")), false);
 
   await projectState.prepareStateFolder(root);
 
-  assert.equal(await projectState.needsStateFolder(root), false);
+  assert.equal(await exists(path.join(root, ".reptclip")), true);
   assert.deepEqual(
     JSON.parse(
       await fs.readFile(path.join(root, ".reptclip", "ui-state.json"), "utf8"),
@@ -186,6 +187,39 @@ test("a .reptclip that is a link is refused", async (t) => {
   assert.deepEqual(await fs.readdir(outside), []);
 });
 
+test("addStateIgnoreEntry creates a commented entry in a new .gitignore", async () => {
+  const root = await makeRoot("reptclip-ps-ignore-new-");
+
+  assert.equal(await addStateIgnoreEntry(root), true);
+
+  const gitignore = await fs.readFile(path.join(root, ".gitignore"), "utf8");
+  assert.match(gitignore, /^# ReptClip/m);
+  assert.match(gitignore, /^\.reptclip\/$/m);
+});
+
+test("addStateIgnoreEntry preserves an existing .reptclip ignore rule", async () => {
+  const root = await makeRoot("reptclip-ps-ignore-existing-");
+  const original = "node_modules/\n.reptclip/\n";
+  await fs.writeFile(path.join(root, ".gitignore"), original, "utf8");
+
+  assert.equal(await addStateIgnoreEntry(root), false);
+  assert.equal(
+    await fs.readFile(path.join(root, ".gitignore"), "utf8"),
+    original,
+  );
+});
+
+test("addStateIgnoreEntry appends its entry without replacing existing rules", async () => {
+  const root = await makeRoot("reptclip-ps-ignore-append-");
+  await fs.writeFile(path.join(root, ".gitignore"), "node_modules/", "utf8");
+
+  assert.equal(await addStateIgnoreEntry(root), true);
+
+  const gitignore = await fs.readFile(path.join(root, ".gitignore"), "utf8");
+  assert.ok(gitignore.startsWith("node_modules/\n\n# ReptClip"), gitignore);
+  assert.ok(gitignore.endsWith("\n.reptclip/\n"), gitignore);
+});
+
 test("with storeProjectState off nothing is read or written", async () => {
   const root = await makeRoot("reptclip-ps-off-");
   await fs.mkdir(path.join(root, ".reptclip"));
@@ -195,7 +229,6 @@ test("with storeProjectState off nothing is read or written", async () => {
   );
   overrides.set("storeProjectState", false);
 
-  assert.equal(await projectState.needsStateFolder(root), false);
   assert.deepEqual(await projectState.loadProjectState(root), defaultUiState());
 
   // Changes live in memory for the session only.
