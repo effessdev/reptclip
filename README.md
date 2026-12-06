@@ -10,7 +10,7 @@ SPDX-License-Identifier: GPL-3.0-only
 
 Paste your project as clean Markdown context into any free Chatbot, and execute its read requests or apply its generated diffs in one click!
 
-<img width="1920" alt="applying_edit_block_with_reptclip" src="https://github.com/user-attachments/assets/ee36af76-7a93-4394-ad74-c2065ff5488e" />
+<img width="1612" alt="ReptClip Preview" src="https://github.com/user-attachments/assets/cf87c781-8513-4460-9b69-8051a9756d1d" />
 
 ## Getting started
 
