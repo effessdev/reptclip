@@ -98,7 +98,10 @@ export async function generateContext(
       aiInstructionsLineThreshold,
       additionalAiInstructions,
       projectInstructions: includeProjectInstructions
-        ? await loadProjectInstructions(rootDir)
+        ? await loadProjectInstructions(
+            rootDir,
+            createEmbeddingGuard(rootDir, scanner),
+          )
         : undefined,
       lineCounts,
       computeLineCounts,
