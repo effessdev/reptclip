@@ -212,7 +212,7 @@
     "build": "node esbuild.js --production",
     "watch": "node esbuild.js --watch",
     "compile": "tsc --noEmit -p ./",
-    "test": "tsx --test",
+    "test": "tsx --test --test-timeout=30000",
     "package": "vsce package"
   },
   "devDependencies": {

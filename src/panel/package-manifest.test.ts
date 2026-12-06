@@ -7,6 +7,26 @@ import { readFileSync } from "node:fs";
 import * as path from "node:path";
 
 /**
+ * The last timeout flag wins. Node accepts both `--test-timeout=1000` and
+ * `--test-timeout 1000`, plus the underscore alias, so a pin that reads only
+ * the `=` form misses a larger space-separated flag appended after it.
+ */
+function timeoutFlags(text: string): number[] {
+  return [...text.matchAll(/--test[-_]timeout(?:[=\s]+)(\d+)/g)].map((match) =>
+    Number(match[1]),
+  );
+}
+
+function effectiveTimeout(text: string): number | undefined {
+  return timeoutFlags(text).at(-1);
+}
+
+/** Presence only: a malformed duplicate is still a second flag and must be seen. */
+function timeoutFlagMentions(text: string): number {
+  return [...text.matchAll(/--test[-_]timeout(?=[=\s])/g)].length;
+}
+
+/**
  * The manifest is a contract too: what the extension declares about itself is
  * enforced by VS Code before any of our code runs. These checks pin the
  * declarations that carry a security or support decision, so removing one is a
@@ -17,6 +37,7 @@ const pkg = JSON.parse(readFileSync(path.resolve("package.json"), "utf8")) as {
     untrustedWorkspaces?: { supported?: unknown; description?: unknown };
   };
   engines?: { vscode?: string };
+  scripts?: Record<string, string>;
 };
 
 test("the extension declares that it needs a trusted workspace", () => {
@@ -91,4 +112,58 @@ test("the AI instructions line threshold defaults to 500", () => {
   assert.ok(setting, "reptclip.aiInstructionsLineThreshold is missing");
   assert.equal(setting.default, 500);
   assert.equal(setting.minimum, 1);
+});
+
+test("the per-test ceiling is pinned in npm and in the CI gate", () => {
+  assert.equal(
+    effectiveTimeout(pkg.scripts?.test ?? ""),
+    30000,
+    "npm test lost its effective per-test ceiling",
+  );
+  const gate = readFileSync(
+    path.resolve("scripts", "check-test-plan.mjs"),
+    "utf8",
+  );
+  assert.equal(
+    timeoutFlagMentions(gate),
+    1,
+    "the gate should set the ceiling once; a second flag would win",
+  );
+  assert.equal(
+    effectiveTimeout(gate),
+    30000,
+    "the CI gate's effective ceiling is not 30 seconds",
+  );
+});
+
+test("the pin sees a space-separated timeout flag", () => {
+  // Node 24 accepted `--test-timeout 1000`, and the last flag won over an
+  // earlier `--test-timeout=1000`. A pin must see the same effective value.
+  const withLaterSpaceFlag =
+    "tsx --test --test-timeout=30000 --test-timeout 600000";
+  assert.equal(
+    effectiveTimeout(withLaterSpaceFlag),
+    600000,
+    "a later space-separated flag wins in Node and must win in the pin",
+  );
+  assert.equal(timeoutFlags(withLaterSpaceFlag).length, 2);
+  assert.equal(timeoutFlagMentions(withLaterSpaceFlag), 2);
+  assert.equal(effectiveTimeout("tsx --test --test-timeout 30000"), 30000);
+
+  // Node rejects a malformed value, but the "set once" assertion must still
+  // see the duplicate flag rather than silently narrowing its own claim.
+  const malformed = "tsx --test --test-timeout=30000 --test-timeout=abc";
+  assert.equal(timeoutFlagMentions(malformed), 2);
+  assert.equal(effectiveTimeout(malformed), 30000);
+});
+
+test("the pin sees Node's underscore alias for the timeout flag", () => {
+  // Node normalises `--test_timeout` to `--test-timeout`; a dash-only pin would
+  // let a second, larger flag pass silently.
+  assert.equal(
+    effectiveTimeout(
+      "tsx --test --test-timeout=30000 --test_timeout=600000",
+    ),
+    600000,
+  );
 });
