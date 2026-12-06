@@ -33,8 +33,8 @@ export function getHtml(
     <div id="top-row" class="top-row">
     <span id="status" class="status" aria-live="polite">Click "Initial Context" to copy it to your clipboard. Paste it into any chatbot, type your prompt, and hit Send.</span>
 
-    <div id="pattern-pair" class="pattern-pair">
-      <section id="attach-section" class="section pattern-column pattern-column--attach">
+    <div id="pattern-pair" class="pattern-pair" hidden>
+      <section id="attach-section" class="section pattern-column pattern-column--attach" hidden>
         <div class="pattern-editor">
           <div id="attach-backdrop" class="pattern-backdrop" aria-hidden="true"></div>
           <textarea
@@ -48,7 +48,7 @@ export function getHtml(
 
       <div class="pattern-divider" aria-hidden="true" title="Drag to resize attach/exclude columns"></div>
 
-      <section id="exclude-section" class="section pattern-column pattern-column--exclude">
+      <section id="exclude-section" class="section pattern-column pattern-column--exclude" hidden>
         <div class="pattern-editor">
           <div id="exclude-backdrop" class="pattern-backdrop" aria-hidden="true"></div>
           <textarea
