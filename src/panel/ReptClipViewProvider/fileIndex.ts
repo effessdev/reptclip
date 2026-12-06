@@ -95,7 +95,12 @@ export class FileIndex {
     const watcher = vscode.workspace.createFileSystemWatcher(
       new vscode.RelativePattern(vscode.Uri.file(rootDir), "**/*"),
     );
-    const scheduleRefresh = () => {
+    const scheduleRefresh = (uri?: vscode.Uri) => {
+      // ReptClip's own state writes are not project files; reacting to them
+      // would rescan the project on every checkbox click.
+      if (uri && /[\\/]\.reptclip([\\/]|$)/i.test(uri.fsPath)) {
+        return;
+      }
       if (this.fileChangeTimer) {
         clearTimeout(this.fileChangeTimer);
       }

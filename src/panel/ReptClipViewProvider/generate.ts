@@ -12,7 +12,7 @@ import {
   outputWritePolicy,
   writeOutputFile,
 } from "../../core/context/outputWriter";
-import { saveProjectState } from "../projectStorage";
+import { saveProjectState } from "../projectState";
 import { confirmCopy } from "./secrets";
 import { createOutlineProvider } from "./outline";
 import type { UiState, WebviewToHostMessage } from "../../core/types";
@@ -57,7 +57,6 @@ export async function handleRun(
   message: Extract<WebviewToHostMessage, { type: "run" | "runFiles" }>,
   rootDir: string | undefined,
   post: Post,
-  context: vscode.ExtensionContext,
 ): Promise<void> {
   if (!rootDir) {
     post({
@@ -68,7 +67,16 @@ export async function handleRun(
     return;
   }
 
-  await saveProjectState(context, rootDir, message.state);
+  try {
+    await saveProjectState(rootDir, message.state);
+  } catch (err) {
+    post({
+      type: "runResult",
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return;
+  }
 
   try {
     const showLineCounts = vscode.workspace

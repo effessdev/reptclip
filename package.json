@@ -94,6 +94,11 @@
           "default": true,
           "markdownDescription": "Whether the **Files** section is checked by default on a project that has no saved ReptClip state yet."
         },
+        "reptclip.storeProjectState": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Remember the panel's checkboxes, **Files to attach** and **Files to exclude**, and the hash of the last applied diff, per project, in a `.reptclip` folder in the project root. The first write block you apply creates the folder and adds a `.reptclip/` entry to the project's `.gitignore`. When turned off, nothing is saved or read: the state lasts only until VS Code reloads, and no `.reptclip` folder or `.gitignore` entry is created."
+        },
         "reptclip.includeProjectInstructions": {
           "type": "boolean",
           "default": true,

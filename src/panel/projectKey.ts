@@ -4,9 +4,8 @@
 /**
  * Stable key for an in-memory per-project map: a workspace folder may arrive
  * with a trailing separator, and Windows opens `C:\Repo` and `c:\repo` as the
- * same folder. Persisted keys keep their own rule and must not fold case —
- * user settings are keyed by the path as it was opened (see `projectStorage`),
- * so folding them would orphan state saved by an earlier version.
+ * same folder. Project state itself lives inside the project (`.reptclip`, see
+ * `projectState`); this key only addresses in-memory per-project maps.
  */
 export function projectKey(rootDir: string): string {
   // A backslash is a separator only on Windows; on POSIX it is a filename

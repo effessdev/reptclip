@@ -9,7 +9,7 @@ import {
   saveProjectState,
   getConfiguredDefaultUiState,
   hasSavedProjectState,
-} from "../projectStorage";
+} from "../projectState";
 import type { WebviewToHostMessage } from "../../core/types";
 import { handleExecute } from "./execute";
 import { FileIndex } from "./fileIndex";
@@ -67,10 +67,7 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
    */
   private readonly writes = createWriteCounter();
 
-  constructor(
-    private readonly extensionUri: vscode.Uri,
-    private readonly context: vscode.ExtensionContext,
-  ) {}
+  constructor(private readonly extensionUri: vscode.Uri) {}
 
   resolveWebviewView(webviewView: vscode.WebviewView): void {
     // NOTE: the view's context is kept alive across panel-tab switches via
@@ -115,9 +112,9 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
       return true;
     };
 
-    const sendInit = (): void => {
+    const sendInit = async (): Promise<void> => {
       const state = rootDir
-        ? loadProjectState(this.context, rootDir)
+        ? await loadProjectState(rootDir)
         : getConfiguredDefaultUiState();
       post({
         type: "init",
@@ -161,24 +158,26 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
     // so editing a `reptclip.default*` setting updates the panel immediately
     // instead of only taking effect next time the panel is opened.
     if (rootDir) {
-      const configListener = vscode.workspace.onDidChangeConfiguration((e) => {
-        if (
-          e.affectsConfiguration("reptclip") &&
-          !hasSavedProjectState(this.context, rootDir)
-        ) {
-          post({
-            type: "init",
-            state: getConfiguredDefaultUiState(),
-            hasWorkspace: true,
-            canUndo: this.history.canUndo(rootDir),
-            canRedo: this.history.canRedo(rootDir),
-            previewPending: hasPendingPreview(rootDir),
-            showExcludeField: vscode.workspace
-              .getConfiguration("reptclip")
-              .get<boolean>("showExcludeField", false),
-          });
-        }
-      });
+      const configListener = vscode.workspace.onDidChangeConfiguration(
+        async (e) => {
+          if (
+            e.affectsConfiguration("reptclip") &&
+            !(await hasSavedProjectState(rootDir))
+          ) {
+            post({
+              type: "init",
+              state: getConfiguredDefaultUiState(),
+              hasWorkspace: true,
+              canUndo: this.history.canUndo(rootDir),
+              canRedo: this.history.canRedo(rootDir),
+              previewPending: hasPendingPreview(rootDir),
+              showExcludeField: vscode.workspace
+                .getConfiguration("reptclip")
+                .get<boolean>("showExcludeField", false),
+            });
+          }
+        },
+      );
       webviewView.onDidDispose(() => configListener.dispose());
     }
 
@@ -189,13 +188,21 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
       async (message: WebviewToHostMessage) => {
         switch (message.type) {
           case "ready": {
-            sendInit();
+            await sendInit();
             return;
           }
 
           case "stateChanged": {
             if (rootDir) {
-              await saveProjectState(this.context, rootDir, message.state);
+              try {
+                await saveProjectState(rootDir, message.state);
+              } catch (err) {
+                post({
+                  type: "executeResult",
+                  status: err instanceof Error ? err.message : String(err),
+                  isError: true,
+                });
+              }
             }
             return;
           }
@@ -240,7 +247,10 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
             // Nothing waited for this folder: resynchronise the panel instead
             // of leaving it on a button that does nothing.
             if (rootDir) {
-              post({ type: "previewState", pending: hasPendingPreview(rootDir) });
+              post({
+                type: "previewState",
+                pending: hasPendingPreview(rootDir),
+              });
             }
             post({
               type: "executeResult",
@@ -255,7 +265,7 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
             if (refuseWhenBusy()) {
               return;
             }
-            await handleRun(message, rootDir, post, this.context);
+            await handleRun(message, rootDir, post);
             return;
           }
 
@@ -263,14 +273,17 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
             // A second Execute is deliberate: the apply queue serialises it and
             // the write re-enters the preview gate (see applyQueue).
             if (rootDir && hasPendingPreview(rootDir)) {
-              post({ type: "executeResult", status: PREVIEW_OPEN, isError: true });
+              post({
+                type: "executeResult",
+                status: PREVIEW_OPEN,
+                isError: true,
+              });
               return;
             }
             await handleExecute(
               message,
               rootDir,
               post,
-              this.context,
               this.history,
               (active) => {
                 if (active) {
@@ -283,7 +296,10 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
             // The write is finished by now; make sure the panel's Apply/Execute
             // state reflects the host, not the moment the decision settled.
             if (rootDir) {
-              post({ type: "previewState", pending: hasPendingPreview(rootDir) });
+              post({
+                type: "previewState",
+                pending: hasPendingPreview(rootDir),
+              });
             }
             return;
           }
@@ -292,7 +308,7 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
             if (refuseWhenBusy()) {
               return;
             }
-            await handleUndo(rootDir, post, this.history, this.context);
+            await handleUndo(rootDir, post, this.history);
             return;
           }
 
@@ -300,7 +316,7 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
             if (refuseWhenBusy()) {
               return;
             }
-            await handleRedo(rootDir, post, this.history, this.context);
+            await handleRedo(rootDir, post, this.history);
             return;
           }
         }

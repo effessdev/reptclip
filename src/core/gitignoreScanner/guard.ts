@@ -6,7 +6,7 @@ import * as fs from "fs/promises";
 import * as path from "path";
 import { inheritedLevels } from "./levels";
 import { detectIgnoreCase, readIgnoreFile } from "./repository";
-import { ALWAYS_IGNORED_DIR_NAMES, PROTECTION_FILE } from "./types";
+import { hiddenSegment, PROTECTION_FILE } from "./types";
 import type {
   EmbedVerdict,
   IgnoreSources,
@@ -123,12 +123,7 @@ export function createEmbeddingGuard(
         // Shared decision and shared base under the override: the application
         // file's exclusions stay authoritative, and a re-included ancestor
         // carries both sources.
-        const combined = combinedVerdict(
-          ancestor,
-          true,
-          sources,
-          bases.git,
-        );
+        const combined = combinedVerdict(ancestor, true, sources, bases.git);
         if (combined.verdict === "ignored") {
           return { ignored: combined.source ?? "git", bases };
         }
@@ -172,8 +167,9 @@ export function createEmbeddingGuard(
         reason: "absolute path; must be relative to the project root",
       };
     }
-    if (segments.some((s) => ALWAYS_IGNORED_DIR_NAMES.has(s))) {
-      return { ok: false, reason: "inside .git, which is never embedded" };
+    const hidden = hiddenSegment(segments);
+    if (hidden !== undefined) {
+      return { ok: false, reason: `inside ${hidden}, which is never embedded` };
     }
 
     const rootReal = await rootRealPromise;
@@ -208,8 +204,12 @@ export function createEmbeddingGuard(
       .relative(rootReal, resolved.absPath)
       .split(path.sep)
       .filter(Boolean);
-    if (realRel.some((segment) => ALWAYS_IGNORED_DIR_NAMES.has(segment))) {
-      return { ok: false, reason: "inside .git, which is never embedded" };
+    const hiddenReal = hiddenSegment(realRel);
+    if (hiddenReal !== undefined) {
+      return {
+        ok: false,
+        reason: `inside ${hiddenReal}, which is never embedded`,
+      };
     }
     if (realRel.length > 0 && realRel.join("/") !== segments.join("/")) {
       const realAbs = path.join(rootBase, ...realRel);

@@ -89,7 +89,10 @@ async function walk(
   }
 
   for (const entry of entries) {
-    if (entry.isDirectory() && ALWAYS_IGNORED_DIR_NAMES.has(entry.name)) {
+    if (
+      entry.isDirectory() &&
+      ALWAYS_IGNORED_DIR_NAMES.has(entry.name.toLowerCase())
+    ) {
       continue;
     }
 

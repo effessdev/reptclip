@@ -190,7 +190,15 @@ export async function buildFilePlans(
     );
 
     if (plan.deleted) {
-      throw new Error(`Diff edits ${block.file} after it was deleted.`);
+      // A file deleted (or moved away) earlier in the block may be created
+      // again by a later empty-SEARCH block; that replaces its content. Any
+      // other operation on a deleted file is still an error.
+      if (block.kind === undefined && block.search === "") {
+        plan.deleted = false;
+        plan.content = "";
+      } else {
+        throw new Error(`Diff edits ${block.file} after it was deleted.`);
+      }
     }
 
     if (block.kind === "delete") {

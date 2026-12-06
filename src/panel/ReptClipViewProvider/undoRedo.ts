@@ -15,7 +15,7 @@ import {
 import {
   clearLastAppliedFingerprint,
   saveLastAppliedFingerprint,
-} from "../projectStorage";
+} from "../projectState";
 import type { CheckpointHistory, Post } from "./history";
 
 /**
@@ -38,7 +38,6 @@ export async function handleUndo(
   rootDir: string | undefined,
   post: Post,
   history: CheckpointHistory,
-  context: vscode.ExtensionContext,
 ): Promise<void> {
   if (!rootDir) {
     post({
@@ -113,7 +112,7 @@ export async function handleUndo(
         // and the checkpoint is on the redo stack — so it must not roll the
         // transfer back or report the undo as failed.
         try {
-          await clearLastAppliedFingerprint(context, rootDir);
+          await clearLastAppliedFingerprint(rootDir);
         } catch (err) {
           console.warn(
             "ReptClip: could not clear the applied fingerprint after undo.",
@@ -153,7 +152,6 @@ export async function handleRedo(
   rootDir: string | undefined,
   post: Post,
   history: CheckpointHistory,
-  context: vscode.ExtensionContext,
 ): Promise<void> {
   if (!rootDir) {
     post({
@@ -213,7 +211,7 @@ export async function handleRedo(
         const fingerprint = history.fingerprintOf(checkpoint);
         if (fingerprint !== undefined) {
           try {
-            await saveLastAppliedFingerprint(context, rootDir, fingerprint);
+            await saveLastAppliedFingerprint(rootDir, fingerprint);
           } catch (err) {
             console.warn(
               "ReptClip: could not restore the applied fingerprint after redo.",

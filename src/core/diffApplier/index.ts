@@ -8,6 +8,7 @@ import { assertWritableTarget, readCurrentContent } from "./files";
 import { parseDiffBlocks } from "./parser";
 import { isProtectionFile, resolveFile } from "./paths";
 import { buildFilePlans, createCheckpoint } from "./plans";
+import { planStateIgnore } from "./stateFolder";
 import type {
   ApplyOptions,
   ApplyResult,
@@ -86,7 +87,10 @@ function collectDestructiveOperations(
     const block = blocks[index];
     const absPath = targets[index].absPath;
     if (block.kind === "delete" && !isProtection(block.file)) {
-      operations.push({ operation: { kind: "delete", path: block.file }, absPath });
+      operations.push({
+        operation: { kind: "delete", path: block.file },
+        absPath,
+      });
     }
     if (
       block.kind === "move" &&
@@ -188,6 +192,22 @@ export async function applyDiffs(
     options,
   );
 
+  // The host's state folder is created with this apply: its `.gitignore` entry
+  // joins the plans, so the preview shows it and the commit writes it. It is
+  // added after the destructive and ignore-file checks on purpose: it is the
+  // host's own housekeeping, not something the diff asked for.
+  let stateIgnorePlan: FilePlan | undefined;
+  let stateFolderReady = false;
+  if (options.ensureStateFolder) {
+    const state = await planStateIgnore(
+      rootDir,
+      plans,
+      options.bufferOverrides,
+    );
+    stateFolderReady = state.ready;
+    stateIgnorePlan = state.added;
+  }
+
   // 5. Delete and move remove the old path; ask before doing that. Without a
   //    host hook the apply refuses rather than deleting silently.
   const destructive = collectDestructiveOperations(
@@ -218,9 +238,16 @@ export async function applyDiffs(
     fuzzy,
     destructive: previewDestructive.map((entry) => entry.operation),
   };
+  // The housekeeping `.gitignore` entry is shown in the preview, but it must
+  // not count towards the host's "is this risky?" policy (more than three
+  // files, and so on): the user did not ask for it.
   const wantsPreview =
     options.preview !== undefined &&
-    (options.shouldPreview?.(previewRequest) ?? false);
+    (options.shouldPreview?.({
+      ...previewRequest,
+      changes: changes.filter((plan) => plan !== stateIgnorePlan),
+    }) ??
+      false);
 
   let previewOutcome: PreviewOutcome | undefined;
   if (wantsPreview) {
@@ -256,7 +283,10 @@ export async function applyDiffs(
     const changed = new Set<string>();
     for (const { absPath, destinationAbsPath, operation } of destructive) {
       const plan = plans.get(absPath);
-      const current = await readCurrentContent(absPath, options.bufferOverrides);
+      const current = await readCurrentContent(
+        absPath,
+        options.bufferOverrides,
+      );
       if (!plan || current !== plan.original) {
         changed.add(formatDestructiveOperation(operation));
       }
@@ -278,7 +308,11 @@ export async function applyDiffs(
   }
 
   // 6. Capture undo/redo information before committing.
-  const snapshot = createCheckpoint(plans.values());
+  // The housekeeping entry stays out of the checkpoint: undoing the diff must
+  // not un-ignore the state folder.
+  const snapshot = createCheckpoint(
+    Array.from(plans.values()).filter((plan) => plan !== stateIgnorePlan),
+  );
 
   // 7. Commit the plans.
   await options.assertBuffersCurrent?.(Array.from(plans.keys()));
@@ -321,12 +355,17 @@ export async function applyDiffs(
   }
   const { modified, created, deleted } = committed;
 
+  // The housekeeping entry is not one of the diff's changes: keep it out of
+  // the summary the user reads.
+  const extra = stateIgnorePlan;
+
   return {
-    modified,
-    created,
+    modified: extra?.existed ? modified - 1 : modified,
+    created: extra && !extra.existed ? created - 1 : created,
     deleted,
     fuzzy,
     checkpoint: { files: snapshot },
+    stateFolderReady,
   };
 }
 

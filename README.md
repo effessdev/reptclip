@@ -48,6 +48,8 @@ ReptClip has no runtime dependencies of its own: it doesn't need Git, `grep`, or
 
 Every checkbox and input is remembered per project, so returning to a project restores exactly how you left it, and nothing bleeds across projects.
 
+Everything ReptClip remembers about a project is saved in a `.reptclip` folder in the project root. The first write block you apply creates the folder and adds a `.reptclip/` entry (with an explanatory comment) to the project's `.gitignore`; that change is part of the write block's preview. Until then, your settings are kept in memory and saved as soon as the folder exists. The folder is hidden from the chatbot exactly like `.git`: it is never read into context, and a write block can never touch it. Turn off `reptclip.storeProjectState` to store nothing at all: no folder, no `.gitignore` entry, and the state lasts only until VS Code reloads.
+
 #### Adaptive UI
 
 You can dock the ReptClip tab in the bottom panel, the sidebar, or right below the Explorer, keeping ReptClip, your files, and the terminal all in view at the same time. The ReptClip UI will adapt to fit the location. It takes a very minimal amount of space, especially when Files is turned off.
@@ -63,7 +65,7 @@ The generated context has the following sections, each can be toggled ON or OFF 
 - **Project info:** includes the project structure and the `REPTCLIP.md` project-specific instructions when present.
 - **Files:** the files you attached (specified in "Files to attach" text box).
 
-The values of these checkboxes are stored **per project**, so it persists when you come back, and also won't be mixed up with other projects.
+The values of these checkboxes are stored **per project** (in the project's `.reptclip` folder), so they persist when you come back, and also won't be mixed up with other projects.
 
 <a id="example-context"></a>
 
@@ -240,6 +242,8 @@ A `.env` or key file that isn't listed there is embedded verbatim and ends up in
 
 Regardless of `.gitignore` content, `.git` is always excluded at any depth: not just a top-level `.git` folder, but a nested one too (e.g. inside a submodule).
 
+ReptClip's own `.reptclip` state folder is treated the same way: it is never listed, searched, attached or read into the context, at any depth, and no ignore file can re-include it.
+
 ### Embedding & content safety
 
 #### Every embedded file passes through one shared "embedding guard," with no way around it
@@ -310,9 +314,11 @@ A unique match is still required at every level. The number of fuzzy SEARCH bloc
 
 ### The edit Block is shown as a diff before it is applied
 
-Every write block opens the prepared changes in VS Code's diff editor instead of writing them. The proposal is a virtual document, so nothing on disk changes until you press **Apply**; closing the diff tab discards it. While the preview is open the **Execute Block** button becomes **Apply**, and the status line says *Click "Apply" to accept the changes. Close the preview to discard.* The panel's **Apply** decides; when the panel is hidden, the status-bar entry opens the same decision, and there is no notification. An unanswered preview expires after five minutes.
+Every write block opens the prepared changes in VS Code's diff editor instead of writing them. The proposal is a virtual document, so nothing on disk changes until you press **Apply**; closing the diff tab discards it. While the preview is open the **Execute Block** button becomes **Apply**, and the status line says _Click "Apply" to accept the changes. Close the preview to discard._ The panel's **Apply** decides; when the panel is hidden, the status-bar entry opens the same decision, and there is no notification. An unanswered preview expires after five minutes.
 
 If the editor cannot open the multi-file diff, only the first file is shown. If more than one file changes, a confirmation lists the files that were not shown and requires **Apply all** before anything is written. The delete/move confirmation always runs, whether every file was shown or only the first, so a file operation is never approved by the diff alone.
+
+The first write block applied in a project also creates the `.reptclip` state folder, so its preview additionally shows the `.gitignore` change that adds the `.reptclip/` entry (or creates `.gitignore`). That entry is ReptClip's own housekeeping: it does not count towards the `auto` file limit, it does not trigger the ignore-file confirmation, it is not included in the applied summary, and Undo does not revert it. If `.gitignore` already ignores `.reptclip/`, nothing is added. Nothing is created or added when `reptclip.storeProjectState` is off.
 
 If the diff cannot be opened at all, nothing is applied and the status says so; set `reptclip.previewBeforeApply` to `never` to apply without a preview.
 
@@ -350,6 +356,8 @@ The scan is a heuristic, not a guarantee: it knows the shapes listed above, and 
 
 At any depth, regardless of `.gitignore` content, `.git` is always refused. Git executes content from there (hooks, aliases, `core.fsmonitor`), so an Edit Block must never be able to write to it.
 
+The `.reptclip` state folder is refused the same way (also through a symlink or junction), so a chatbot cannot tamper with the saved panel state or the "already applied" hash.
+
 #### A Windows NTFS alternate-data-stream alias can't bypass a .gitignore rule
 
 `.env::$DATA` refers to the same file as `.env`, so an Edit Block targeting that alias is checked against `.gitignore` as if it were the plain path.
@@ -382,7 +390,7 @@ Split the block instead, or confirm to apply anyway.
 
 Clicking **Execute** with an edit block hashes the parsed SEARCH/REPLACE blocks and compares the hash against the last applied Edit Block.
 
-That hash is stored persistently per project (only the most recent one is remembered), so the check still holds after restarting VS Code.
+That hash is stored per project in `.reptclip/last-applied.json` (only the most recent one is remembered), so the check still holds after restarting VS Code. With `reptclip.storeProjectState` turned off, it is remembered only until VS Code reloads.
 
 When it matches, a confirmation dialog asks before re-applying, which you can accept to bypass the guard.
 
@@ -441,29 +449,31 @@ The "Initial Context" button turns to "Context" and "Execute Block" button turns
 
 Open VS Code's Settings (`Ctrl+,` / `Cmd+,`) and search for **"ReptClip"** to configure the extension.
 
-The `default…` settings configure the default panel state used for any project that hasn't been opened in the panel yet (i.e. has no saved per-project state). Once a project has been used with the panel, its saved state takes over and these settings no longer apply to it. The other settings (clipboard, output file, exclude field visibility, secrets warning, AI instructions, project instructions, search, and ignore handling) apply at all times.
+The `default…` settings configure the default panel state used for any project that hasn't been opened in the panel yet (i.e. has no saved state in its `.reptclip` folder). Once a project has been used with the panel, its saved state takes over and these settings no longer apply to it. With `reptclip.storeProjectState` turned off nothing is saved, so they apply again every time VS Code reloads. The other settings (clipboard, output file, exclude field visibility, secrets warning, AI instructions, project instructions, search, and ignore handling) apply at all times.
 
-| Setting                                | Default   | Description                                                                                                                                                                                                                 |
-| -------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `reptclip.defaultAttach`               | `""`      | Default value for the **Files to attach** field.                                                                                                                                                                            |
-| `reptclip.defaultExclude`              | `""`      | Default value for the **Files to exclude** field.                                                                                                                                                                           |
-| `reptclip.showExcludeField`            | `false`   | Show the **Files to exclude** text area in the panel.                                                                                                                                                                       |
-| `reptclip.defaultProjectStructure`     | `true`    | Whether the **Project info** section is checked by default.                                                                                                                                                                 |
-| `reptclip.defaultDiffFormat`           | `true`    | Whether the **AI instructions** section is checked by default.                                                                                                                                                              |
-| `reptclip.defaultFiles`                | `false`   | Whether the **Files** section is checked by default.                                                                                                                                                                        |
-| `reptclip.includeProjectInstructions`  | `true`    | Include project-root `REPTCLIP.md` content under **Project specific instructions from user** when **Project info** is enabled.                                                                                              |
-| `reptclip.includePromptSection`        | `true`    | Include the empty **Prompt** section at the end of the generated context.                                                                                                                                                   |
-| `reptclip.copyToClipboard`             | `true`    | Copy the generated context to the clipboard when **Context** or **Execute** runs.                                                                                                                                           |
-| `reptclip.outputFile`                  | `""`      | Path to also write the generated context to, e.g. `out.md`. Relative paths resolve against the workspace; a path outside it is allowed only when set in user settings, never by a workspace. Empty disables the file write. |
-| `reptclip.showLineCounts`              | `true`    | Show each file's raw line count in the **Project info** section.                                                                                                                                                            |
-| `reptclip.warnOnSecrets`               | `true`    | Ask before copying or writing text that looks like it contains a credential. A workspace value can turn this on, not off. |
-| `reptclip.aiInstructions`              | `""`      | Markdown that replaces the built-in **AI instructions** section; empty uses the default.                                                                                                                                    |
-| `reptclip.additionalAiInstructions`    | `""`      | Markdown shown under **AI instructions from the user** when **AI instructions** is enabled; empty omits the subsection.                                                                                                     |
-| `reptclip.searchBatchSize`             | `4194304` | Target combined file size in bytes for each `grep` search batch.                                                                                                                                                            |
-| `reptclip.searchTimeout`               | `15000`   | Overall wall-clock timeout in milliseconds for one `grep` search.                                                                                                                                                           |
-| `reptclip.overrideGitignore`           | `false`   | Let `.reptclipignore` negations (`!`) re-include git-ignored files. Reads only.                                                                                                                                             |
-| `reptclip.aiInstructionsLineThreshold` | `500`     | Line-count threshold used by the built-in AI instructions to recommend `outline` instead of `cat`. Custom Markdown overrides this setting.                                                                                  |
-| `reptclip.previewBeforeApply`          | `always`  | Show a before/after diff before writing: `always` (default), `auto` (fuzzy, delete/move, >3 files), or `never`. |
+| Setting                                | Default   | Description                                                                                                                                                                                                                                                                                              |
+| -------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reptclip.defaultAttach`               | `""`      | Default value for the **Files to attach** field.                                                                                                                                                                                                                                                         |
+| `reptclip.defaultExclude`              | `""`      | Default value for the **Files to exclude** field.                                                                                                                                                                                                                                                        |
+| `reptclip.showExcludeField`            | `false`   | Show the **Files to exclude** text area in the panel.                                                                                                                                                                                                                                                    |
+| `reptclip.defaultProjectStructure`     | `true`    | Whether the **Project info** section is checked by default.                                                                                                                                                                                                                                              |
+| `reptclip.defaultDiffFormat`           | `true`    | Whether the **AI instructions** section is checked by default.                                                                                                                                                                                                                                           |
+| `reptclip.defaultFiles`                | `false`   | Whether the **Files** section is checked by default.                                                                                                                                                                                                                                                     |
+| `reptclip.storeProjectState`           | `true`    | Remember the panel's checkboxes and file patterns, and the hash of the last applied diff, per project in a `.reptclip` folder (created by the first write block you apply, which also adds `.reptclip/` to `.gitignore`). When off, nothing is saved or read and state lasts only until VS Code reloads. |
+| `reptclip.includeProjectInstructions`  | `true`    | Include project-root `REPTCLIP.md` content under **Project specific instructions from user** when **Project info** is enabled.                                                                                                                                                                           |
+| `reptclip.includePromptSection`        | `true`    | Include the empty **Prompt** section at the end of the generated context.                                                                                                                                                                                                                                |
+| `reptclip.copyToClipboard`             | `true`    | Copy the generated context to the clipboard when **Context** or **Execute** runs.                                                                                                                                                                                                                        |
+| `reptclip.outputFile`                  | `""`      | Path to also write the generated context to, e.g. `out.md`. Relative paths resolve against the workspace; a path outside it is allowed only when set in user settings, never by a workspace. Empty disables the file write.                                                                              |
+| `reptclip.showLineCounts`              | `true`    | Show each file's raw line count in the **Project info** section.                                                                                                                                                                                                                                         |
+| `reptclip.warnOnSecrets`               | `true`    | Ask before copying or writing text that looks like it contains a credential. A workspace value can turn this on, not off.                                                                                                                                                                                |
+| `reptclip.aiInstructions`              | `""`      | Markdown that replaces the built-in **AI instructions** section; empty uses the default.                                                                                                                                                                                                                 |
+| `reptclip.additionalAiInstructions`    | `""`      | Markdown shown under **AI instructions from the user** when **AI instructions** is enabled; empty omits the subsection.                                                                                                                                                                                  |
+| `reptclip.searchBatchSize`             | `4194304` | Target combined file size in bytes for each `grep` search batch.                                                                                                                                                                                                                                         |
+| `reptclip.searchTimeout`               | `15000`   | Overall wall-clock timeout in milliseconds for one `grep` search.                                                                                                                                                                                                                                        |
+| `reptclip.overrideGitignore`           | `false`   | Let `.reptclipignore` negations (`!`) re-include git-ignored files. Reads only.                                                                                                                                                                                                                          |
+| `reptclip.aiInstructionsLineThreshold` | `500`     | Line-count threshold used by the built-in AI instructions to recommend `outline` instead of `cat`. Custom Markdown overrides this setting.                                                                                                                                                               |
+| `reptclip.previewBeforeApply`          | `always`  | Show a before/after diff before writing: `always` (default), `auto` (fuzzy, delete/move, >3 files), or `never`.                                                                                                                                                                                          |
+
 ## Frequently Asked Questions (FAQs)
 
 **Q: Why can't I see the ReptClip tab in the bottom panel?**

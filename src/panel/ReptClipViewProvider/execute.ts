@@ -2,10 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
 // SPDX-License-Identifier: GPL-3.0-only
 
-import * as vscode from "vscode";
 import { copyToClipboard, readClipboard } from "../clipboard";
 import { parseExecuteBlock } from "../../core/executeParser";
-import { saveProjectState } from "../projectStorage";
+import { saveProjectState } from "../projectState";
 import type { WebviewToHostMessage } from "../../core/types";
 import { runReadBlock } from "./generate";
 import { runWriteBlock } from "./apply";
@@ -28,7 +27,7 @@ export async function handleExecute(
   message: Extract<WebviewToHostMessage, { type: "execute" }>,
   rootDir: string | undefined,
   post: Post,
-  context: vscode.ExtensionContext,
+
   history: CheckpointHistory,
   onWriteState?: (writing: boolean) => void,
 ): Promise<void> {
@@ -52,7 +51,16 @@ export async function handleExecute(
   // waiting on project state, and that newer retry must survive our failure.
   const seenAtClick = peekExecution(rootDir);
 
-  await saveProjectState(context, rootDir, message.state);
+  try {
+    await saveProjectState(rootDir, message.state);
+  } catch (err) {
+    post({
+      type: "executeResult",
+      status: err instanceof Error ? err.message : String(err),
+      isError: true,
+    });
+    return;
+  }
 
   let clipboardText: string;
   try {
@@ -116,12 +124,8 @@ export async function handleExecute(
   // Only a write can conflict with undo/redo; a read block must not claim one.
   try {
     onWriteState?.(true);
-    outcome = await runWriteBlock(
-      rootDir,
-      parsed.body,
-      context,
-      history,
-      (text) => rememberExecution(rootDir, blockText, text),
+    outcome = await runWriteBlock(rootDir, parsed.body, history, (text) =>
+      rememberExecution(rootDir, blockText, text),
     );
   } catch (err) {
     clearExecution(rootDir, seenAtClick);

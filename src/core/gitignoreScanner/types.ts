@@ -4,7 +4,21 @@
 
 import type { Ignore } from "ignore";
 
-export const ALWAYS_IGNORED_DIR_NAMES = new Set([".git"]);
+/** The folder ReptClip keeps its per-project state in. */
+export const STATE_DIR_NAME = ".reptclip";
+
+/**
+ * Directories that are never read into context and never written by a diff,
+ * whatever any ignore file says.
+ */
+export const ALWAYS_IGNORED_DIR_NAMES = new Set([".git", STATE_DIR_NAME]);
+
+/** The first path segment that names one of the always-hidden directories. */
+export function hiddenSegment(segments: readonly string[]): string | undefined {
+  return segments.find((segment) =>
+    ALWAYS_IGNORED_DIR_NAMES.has(segment.toLowerCase()),
+  );
+}
 
 /** The application-specific ignore file, read next to every `.gitignore`. */
 export const PROTECTION_FILE = ".reptclipignore";

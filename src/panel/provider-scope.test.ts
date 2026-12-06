@@ -21,11 +21,9 @@ const clipboardQueue: string[] = [];
 const clipboardWrites: string[] = [];
 let clipboardReadError: string | undefined;
 let clipboardWriteError: string | undefined;
-let globalStateUpdateError: string | undefined;
 const events: string[] = [];
 const posts: any[] = [];
 let handler: ((message: any) => Promise<void>) | undefined;
-const store = new Map<string, unknown>();
 const modalAnswers: (string | undefined)[] = [];
 const configOverrides = new Map<string, unknown>();
 const configInspections = new Map<string, unknown>();
@@ -303,24 +301,8 @@ const { createWriteCounter } = require("./ReptClipViewProvider") as {
 const lastExecution =
   require("./ReptClipViewProvider/lastExecution") as typeof import("./ReptClipViewProvider/lastExecution");
 const { projectKey } = require("./projectKey") as typeof import("./projectKey");
-const { captureBuffers } = require("./ReptClipViewProvider/buffers") as typeof import("./ReptClipViewProvider/buffers");
-
-const context = {
-  globalState: {
-    get: (key: string, fallback: unknown) =>
-      store.has(key) ? store.get(key) : fallback,
-    update: async (key: string, value: unknown) => {
-      if (
-        globalStateUpdateError !== undefined &&
-        key === "reptclip.lastAppliedDiffs"
-      ) {
-        throw new Error(globalStateUpdateError);
-      }
-      store.set(key, value);
-    },
-  },
-  subscriptions: [],
-};
+const { captureBuffers } =
+  require("./ReptClipViewProvider/buffers") as typeof import("./ReptClipViewProvider/buffers");
 
 const block = (file: string, search: string, replace: string) =>
   [file, "<<<<<<< SEARCH", search, "=======", replace, ">>>>>>> REPLACE"].join(
@@ -363,12 +345,14 @@ function mount(rootDir: string): void {
   clipboardWrites.length = 0;
   clipboardReadError = undefined;
   clipboardWriteError = undefined;
-  globalStateUpdateError = undefined;
   events.length = 0;
   posts.length = 0;
   modalAnswers.length = 0;
   configOverrides.clear();
   configInspections.clear();
+  // State storage has its own tests; it would add a .gitignore edit to every
+  // write block here.
+  configOverrides.set("storeProjectState", false);
   // These tests pin the confirmation paths; preview has its own tests below.
   configOverrides.set("previewBeforeApply", "never");
   previewTabs = [];
@@ -380,10 +364,9 @@ function mount(rootDir: string): void {
   confirmDestructiveOperations = true;
   fakeVscode.workspace.workspaceFolders = [{ uri: { fsPath: rootDir } }];
 
-  const provider = new ReptclipViewProvider(
-    { fsPath: path.join(rootDir, "extension") } as any,
-    context as any,
-  );
+  const provider = new ReptclipViewProvider({
+    fsPath: path.join(rootDir, "extension"),
+  } as any);
   const view = {
     webview: {
       options: {},
@@ -463,23 +446,126 @@ test("an Undo after an Execute sees that Execute's checkpoint", async () => {
   assert.equal(undo.ok, true, JSON.stringify(undo));
 });
 
-test("saved state stays keyed by the workspace path as opened", async () => {
-  // A folder whose spelling has uppercase letters is the regression case: a
-  // canonicalised key would be a different string, so the settings saved by an
-  // earlier version would never be found again.
-  const root = await makeRoot("Reptclip-State-");
-  store.clear();
-  mount(root);
+const uiState = {
+  attach: "src/**",
+  exclude: "dist/**",
+  projectStructure: false,
+  diffFormat: true,
+  files: true,
+};
 
+/**
+ * Makes `.reptclip/last-applied.json` unwritable by putting a folder where the
+ * file belongs, so saving or clearing the fingerprint fails like a read-only
+ * disk would.
+ */
+async function breakFingerprintStore(root: string): Promise<void> {
+  const file = path.join(root, ".reptclip", "last-applied.json");
+  await fs.mkdir(path.join(root, ".reptclip"), { recursive: true });
+  await fs.rm(file, { force: true });
+  await fs.mkdir(file);
+}
+
+test("panel state stays in memory until a write block creates .reptclip", async () => {
+  const root = await makeRoot("Reptclip-State-");
+  await fs.writeFile(path.join(root, "a.txt"), "one\n", "utf8");
+  mount(root);
+  configOverrides.set("storeProjectState", true);
+
+  await handler!({ type: "stateChanged", state: uiState });
+  await assert.rejects(fs.stat(path.join(root, ".reptclip")));
+
+  clipboardQueue.push(writeBlock("a.txt", "one", "two"));
+  await handler!({ type: "execute", state: uiState });
+
+  const saved = JSON.parse(
+    await fs.readFile(path.join(root, ".reptclip", "ui-state.json"), "utf8"),
+  );
+  assert.deepEqual(saved, uiState);
+  const hash = JSON.parse(
+    await fs.readFile(
+      path.join(root, ".reptclip", "last-applied.json"),
+      "utf8",
+    ),
+  );
+  assert.equal(typeof hash.fingerprint, "string");
+
+  const gitignore = await fs.readFile(path.join(root, ".gitignore"), "utf8");
+  assert.match(gitignore, /^\.reptclip\/$/m);
+  assert.match(gitignore, /^# ReptClip/m);
+
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.equal(result?.isError, false, JSON.stringify(result));
+  assert.match(result.status, /Applied: 1 modified, 0 created, 0 deleted/);
+
+  // From now on every change is written straight away.
   await handler!({
     type: "stateChanged",
-    state: { pattern: "*.ts", gitignore: true, diffFormat: true },
+    state: { ...uiState, attach: "lib/**" },
   });
+  const later = JSON.parse(
+    await fs.readFile(path.join(root, ".reptclip", "ui-state.json"), "utf8"),
+  );
+  assert.equal(later.attach, "lib/**");
 
-  const saved = store.get("reptclip.projectStates") as
-    | Record<string, unknown>
-    | undefined;
-  assert.deepEqual(Object.keys(saved ?? {}), [root]);
+  // The folder is hidden from the chatbot like .git.
+  const { createEmbeddingGuard } =
+    require("../core/gitignoreScanner") as typeof import("../core/gitignoreScanner");
+  const verdict = await createEmbeddingGuard(root)(".reptclip/ui-state.json");
+  assert.equal(verdict.ok, false);
+  assert.match(verdict.reason ?? "", /\.reptclip/);
+});
+
+test("turning storeProjectState off writes nothing", async () => {
+  const root = await makeRoot("reptclip-state-off-");
+  await fs.writeFile(path.join(root, "a.txt"), "one\n", "utf8");
+  mount(root);
+  configOverrides.set("storeProjectState", false);
+
+  clipboardQueue.push(writeBlock("a.txt", "one", "two"));
+  await handler!({ type: "execute", state: uiState });
+
+  assert.equal(await fs.readFile(path.join(root, "a.txt"), "utf8"), "two\n");
+  await assert.rejects(fs.stat(path.join(root, ".reptclip")));
+  await assert.rejects(fs.stat(path.join(root, ".gitignore")));
+});
+
+test("an existing .reptclip/ entry in .gitignore is left alone", async () => {
+  const root = await makeRoot("reptclip-state-ignored-");
+  await fs.writeFile(path.join(root, "a.txt"), "one\n", "utf8");
+  await fs.writeFile(
+    path.join(root, ".gitignore"),
+    "node_modules/\n.reptclip/\n",
+    "utf8",
+  );
+  mount(root);
+  configOverrides.set("storeProjectState", true);
+
+  clipboardQueue.push(writeBlock("a.txt", "one", "two"));
+  await handler!({ type: "execute", state: uiState });
+
+  assert.equal(
+    await fs.readFile(path.join(root, ".gitignore"), "utf8"),
+    "node_modules/\n.reptclip/\n",
+  );
+  assert.ok((await fs.stat(path.join(root, ".reptclip"))).isDirectory());
+});
+
+test("the .reptclip entry is appended to an existing .gitignore", async () => {
+  const root = await makeRoot("reptclip-state-append-");
+  await fs.writeFile(path.join(root, "a.txt"), "one\n", "utf8");
+  await fs.writeFile(path.join(root, ".gitignore"), "node_modules/", "utf8");
+  mount(root);
+  configOverrides.set("storeProjectState", true);
+
+  clipboardQueue.push(writeBlock("a.txt", "one", "two"));
+  await handler!({ type: "execute", state: uiState });
+
+  const gitignore = await fs.readFile(path.join(root, ".gitignore"), "utf8");
+  assert.ok(gitignore.startsWith("node_modules/\n\n# ReptClip"), gitignore);
+  assert.ok(gitignore.endsWith("\n.reptclip/\n"), gitignore);
+  const result = posts.filter((post) => post.type === "executeResult").at(-1);
+  assert.match(result.status, /Applied: 1 modified, 0 created, 0 deleted/);
 });
 
 test("an apply through a linked workspace still matches the dirty buffer", async (t) => {
@@ -608,16 +694,11 @@ test("a read block never reports a write in progress", async () => {
     { type: "execute", state } as any,
     root,
     () => undefined,
-    context as any,
     {} as any,
     (active) => calls.push(active),
   );
 
-  assert.deepEqual(
-    calls,
-    [],
-    "the read branch must not enter the write state",
-  );
+  assert.deepEqual(calls, [], "the read branch must not enter the write state");
 });
 
 test("a read block does not claim an apply", async () => {
@@ -643,7 +724,8 @@ test("a read block does not claim an apply", async () => {
     await handler!({ type: "undo" });
     const refusal = posts.find(
       (post) =>
-        post.type === "executeResult" && /apply is in progress/i.test(post.status),
+        post.type === "executeResult" &&
+        /apply is in progress/i.test(post.status),
     );
     assert.equal(refusal, undefined, "a read is not an apply");
 
@@ -656,7 +738,8 @@ test("a read block does not claim an apply", async () => {
 
 test("the shipped default previews every block", () => {
   const pkg = JSON.parse(readFileSync(path.resolve("package.json"), "utf8"));
-  const setting = pkg.contributes.configuration.properties["reptclip.previewBeforeApply"];
+  const setting =
+    pkg.contributes.configuration.properties["reptclip.previewBeforeApply"];
   assert.equal(setting.default, "always", "the manifest is what users get");
 });
 
@@ -1346,7 +1429,10 @@ test("a secret is not written to the output file without asking", async () => {
   assert.match(warning.message, /AWS access key/);
   assert.match(warning.message, /Write it anyway\?/);
   assert.equal(
-    await fs.access(path.join(root, "out.md")).then(() => true, () => false),
+    await fs.access(path.join(root, "out.md")).then(
+      () => true,
+      () => false,
+    ),
     false,
     "the file is a sink and must be gated too",
   );
@@ -1367,7 +1453,11 @@ test("a failed save keeps the change undoable", async () => {
   assert.match(result?.status ?? "", /could not save/);
   assert.equal(await fs.readFile(file, "utf8"), "save-one\n");
   const state = posts.filter((post) => post.type === "undoRedoState").at(-1);
-  assert.equal(state?.canUndo, true, "the panel learns about the recovery entry");
+  assert.equal(
+    state?.canUndo,
+    true,
+    "the panel learns about the recovery entry",
+  );
 
   // A faithful host: the edit lives in the buffer, the disk still has "before".
   fakeVscode.workspace.textDocuments = [
@@ -1509,12 +1599,7 @@ test("undoing an unsaved creation asks before deleting a foreign write", async (
 
   const out: any[] = [];
   modalAnswers.push(undefined);
-  await handleUndo(
-    root,
-    (message) => out.push(message),
-    history,
-    undefined as any,
-  );
+  await handleUndo(root, (message) => out.push(message), history);
 
   const undone = out.find((post) => post.type === "undoResult");
   assert.equal(undone?.ok, false, JSON.stringify(undone));
@@ -1684,7 +1769,11 @@ test("an accepted secret is written to the output file", async () => {
 
 test("a context send is gated the same way when it writes a file", async () => {
   const root = await makeRoot("reptclip-secret-context-");
-  await fs.writeFile(path.join(root, "secret.ts"), `const key = "${awsKey}";\n`, "utf8");
+  await fs.writeFile(
+    path.join(root, "secret.ts"),
+    `const key = "${awsKey}";\n`,
+    "utf8",
+  );
 
   mount(root);
   configOverrides.set("copyToClipboard", false);
@@ -1698,7 +1787,10 @@ test("a context send is gated the same way when it writes a file", async () => {
     JSON.stringify(posts),
   );
   assert.equal(
-    await fs.access(path.join(root, "out.md")).then(() => true, () => false),
+    await fs.access(path.join(root, "out.md")).then(
+      () => true,
+      () => false,
+    ),
     false,
   );
 });
@@ -1758,7 +1850,10 @@ test("a repository cannot silence the secret prompt", async () => {
     "the prompt still runs",
   );
   assert.equal(
-    await fs.access(path.join(root, "out.md")).then(() => true, () => false),
+    await fs.access(path.join(root, "out.md")).then(
+      () => true,
+      () => false,
+    ),
     false,
   );
 });
@@ -2395,11 +2490,11 @@ test("a fingerprint failure after a write reports the edit, not 'nothing changed
   const file = path.join(root, "a.txt");
   await fs.writeFile(file, "one\n", "utf8");
   mount(root);
+  configOverrides.set("storeProjectState", true);
   clipboardQueue.push(writeBlock("a.txt", "one", "two"));
-  globalStateUpdateError = "state is read-only";
+  await breakFingerprintStore(root);
 
   await execute();
-  globalStateUpdateError = undefined;
 
   const result = posts.filter((post) => post.type === "executeResult").at(-1);
   assert.equal(result?.isError, false, JSON.stringify(result));
@@ -2486,13 +2581,13 @@ test("a failed fingerprint clear does not fail a completed undo", async () => {
   const file = path.join(root, "a.txt");
   await fs.writeFile(file, "one\n", "utf8");
   mount(root);
+  configOverrides.set("storeProjectState", true);
   clipboardQueue.push(writeBlock("a.txt", "one", "two"));
   await execute();
 
   // The files are restored first; the fingerprint write fails afterwards.
-  globalStateUpdateError = "state is read-only";
+  await breakFingerprintStore(root);
   await handler!({ type: "undo" });
-  globalStateUpdateError = undefined;
 
   const undo = posts.filter((post) => post.type === "undoResult").at(-1);
   assert.equal(undo?.ok, true, JSON.stringify(undo));
@@ -2507,14 +2602,14 @@ test("a failed fingerprint restore does not fail a completed redo", async () => 
   const file = path.join(root, "a.txt");
   await fs.writeFile(file, "one\n", "utf8");
   mount(root);
+  configOverrides.set("storeProjectState", true);
   clipboardQueue.push(writeBlock("a.txt", "one", "two"));
   await execute();
   await handler!({ type: "undo" });
 
   // The redo applies the snapshot, then the fingerprint write fails.
-  globalStateUpdateError = "state is read-only";
+  await breakFingerprintStore(root);
   await handler!({ type: "redo" });
-  globalStateUpdateError = undefined;
 
   const redo = posts.filter((post) => post.type === "redoResult").at(-1);
   assert.equal(redo?.ok, true, JSON.stringify(redo));
@@ -2683,10 +2778,7 @@ test("a multi-file fallback names the unseen files before applying", async () =>
   await running;
 
   const warning = posts.find((post) => post.type === "warning");
-  assert.match(
-    warning?.message ?? "",
-    /b\.txt[\s\S]*c\.txt[\s\S]*d\.txt/,
-  );
+  assert.match(warning?.message ?? "", /b\.txt[\s\S]*c\.txt[\s\S]*d\.txt/);
   assert.doesNotMatch(warning?.message ?? "", /a\.txt/);
   const result = posts.find((post) => post.type === "executeResult");
   assert.equal(result?.isError, false, JSON.stringify(result));
@@ -2768,4 +2860,5 @@ test("runFiles still asks before copying a file that looks like it holds a secre
   assert.equal(clipboardWrites.length, 0);
   const result = posts.find((post) => post.type === "runResult");
   assert.equal(result?.ok, false, JSON.stringify(result));
-  assert.match(result.error, /Cancelled/);});
+  assert.match(result.error, /Cancelled/);
+});
