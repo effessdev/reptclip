@@ -164,7 +164,7 @@
         },
         "reptclip.confirmDestructiveOperations": {
           "type": "boolean",
-          "default": true,
+          "default": false,
           "scope": "resource",
           "markdownDescription": "Ask for confirmation before write diffs delete or move/rename files. Set to `false` to apply ordinary destructive file operations without a confirmation warning. This setting controls only that dialog: the preview below is a separate gate and still runs. Moves into or out of `.gitignore` and `.reptclipignore` remain protected by their own confirmation."
         },
