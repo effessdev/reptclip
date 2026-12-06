@@ -13,7 +13,6 @@ import {
   writeOutputFile,
 } from "../../core/context/outputWriter";
 import { saveProjectState } from "../projectState";
-import { maybePromptInitialize } from "../initializePrompt";
 import { confirmCopy } from "./secrets";
 import { createOutlineProvider } from "./outline";
 import type { UiState, WebviewToHostMessage } from "../../core/types";
@@ -58,7 +57,6 @@ export async function handleRun(
   message: Extract<WebviewToHostMessage, { type: "run" | "runFiles" }>,
   rootDir: string | undefined,
   post: Post,
-  globalState?: vscode.Memento,
 ): Promise<void> {
   if (!rootDir) {
     post({
@@ -188,7 +186,6 @@ export async function handleRun(
       writtenToFile: outputFileSetting.trim().length > 0,
       tokenCount: result.tokenCount,
     });
-    await maybePromptInitialize(rootDir, globalState);
   } catch (err) {
     const message_ = err instanceof Error ? err.message : String(err);
     post({ type: "runResult", ok: false, error: message_ });

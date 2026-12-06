@@ -5,9 +5,9 @@ import * as vscode from "vscode";
 import { STATE_DIR_NAME } from "../core/gitignoreScanner/types";
 import { stateFolderExists } from "./projectState";
 
-const USAGE_COUNT_KEY = "reptclip.initializePromptUses";
+const OPEN_COUNT_KEY = "reptclip.initializePromptOpens";
 const DISMISSED_KEY = "reptclip.initializePromptDismissed";
-const MIN_USES_BEFORE_PROMPT = 3;
+const MIN_OPENS_BEFORE_PROMPT = 2;
 
 let promptedThisSession = false;
 let promptInFlight = false;
@@ -19,8 +19,8 @@ function isStoreProjectStateEnabled(): boolean {
 }
 
 /**
- * Records a completed user action and, once the user has tried ReptClip a few
- * times in a project without `.reptclip`, offers to run `reptclip.initialize`.
+ * Records when ReptClip opens on a project and, after the very first open,
+ * offers to run `reptclip.initialize` when `.reptclip` does not exist.
  */
 export async function maybePromptInitialize(
   rootDir: string | undefined,
@@ -30,13 +30,13 @@ export async function maybePromptInitialize(
     return;
   }
 
-  const nextCount = (globalState.get<number>(USAGE_COUNT_KEY, 0) ?? 0) + 1;
-  await globalState.update(USAGE_COUNT_KEY, nextCount);
+  const nextCount = (globalState.get<number>(OPEN_COUNT_KEY, 0) ?? 0) + 1;
+  await globalState.update(OPEN_COUNT_KEY, nextCount);
 
   if (
     promptedThisSession ||
     promptInFlight ||
-    nextCount < MIN_USES_BEFORE_PROMPT ||
+    nextCount < MIN_OPENS_BEFORE_PROMPT ||
     globalState.get<boolean>(DISMISSED_KEY, false)
   ) {
     return;

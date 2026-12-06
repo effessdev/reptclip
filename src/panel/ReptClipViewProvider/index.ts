@@ -197,6 +197,7 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
         switch (message.type) {
           case "ready": {
             await sendInit();
+            await maybePromptInitialize(rootDir, this.globalState);
             return;
           }
 
@@ -273,7 +274,7 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
             if (refuseWhenBusy()) {
               return;
             }
-            await handleRun(message, rootDir, post, this.globalState);
+            await handleRun(message, rootDir, post);
             return;
           }
 
@@ -303,7 +304,6 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
                   writes.leave();
                 }
               },
-              this.globalState,
             );
             // The write is finished by now; make sure the panel's Apply/Execute
             // state reflects the host, not the moment the decision settled.
