@@ -31,7 +31,7 @@ export function getHtml(
     <div id="warning" class="warning" hidden>Open a folder to use ReptClip.</div>
 
     <div id="top-row" class="top-row">
-    <span id="status" class="status" aria-live="polite">Click "Initial Context" to copy it to your clipboard. Paste it into any chatbot, type your prompt, and hit Send. Tip: To save this project's UI state, undo/redo history, and more in a .reptclip folder, run the "ReptClip: Initialize Project" command from the command palette.</span>
+    <span id="status" class="status" aria-live="polite">Click "Initial Context" to copy it to your clipboard. Paste it into any chatbot, type your prompt, and hit Send.</span>
 
     <div id="pattern-pair" class="pattern-pair">
       <section id="attach-section" class="section pattern-column pattern-column--attach">
