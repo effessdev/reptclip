@@ -19,6 +19,7 @@ import { handleRedo, handleUndo } from "./undoRedo";
 import { chooseRootDir } from "../rootDir";
 import {
   approvePendingPreview,
+  getPendingSession,
   hasPendingPreview,
   onPendingPreviewChange,
 } from "./preview";
@@ -45,6 +46,30 @@ export function createWriteCounter(): {
       count = Math.max(0, count - 1);
     },
     busy: () => count > 0,
+  };
+}
+
+/**
+ * The init payload, shared by the ready handshake and a live config change so
+ * neither path can omit the identity of a preview already waiting.
+ */
+export function initMessage(
+  rootDir: string | undefined,
+  state: ReturnType<typeof getConfiguredDefaultUiState>,
+  canUndo: boolean,
+  canRedo: boolean,
+) {
+  return {
+    type: "init" as const,
+    state,
+    hasWorkspace: !!rootDir,
+    canUndo,
+    canRedo,
+    previewPending: !!rootDir && hasPendingPreview(rootDir),
+    previewSession: rootDir ? getPendingSession(rootDir) : undefined,
+    showExcludeField: vscode.workspace
+      .getConfiguration("reptclip")
+      .get<boolean>("showExcludeField", false),
   };
 }
 
@@ -119,17 +144,14 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
       const state = rootDir
         ? await loadProjectState(rootDir)
         : getConfiguredDefaultUiState();
-      post({
-        type: "init",
-        state,
-        hasWorkspace: !!rootDir,
-        canUndo: !!rootDir && this.history.canUndo(rootDir),
-        canRedo: !!rootDir && this.history.canRedo(rootDir),
-        previewPending: !!rootDir && hasPendingPreview(rootDir),
-        showExcludeField: vscode.workspace
-          .getConfiguration("reptclip")
-          .get<boolean>("showExcludeField", false),
-      });
+      post(
+        initMessage(
+          rootDir,
+          state,
+          !!rootDir && this.history.canUndo(rootDir),
+          !!rootDir && this.history.canRedo(rootDir),
+        ),
+      );
     };
 
     // The webview posts "ready" once its script has attached its own message
@@ -148,7 +170,11 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
       // with a re-resolved root loses the notification as soon as the user
       // focuses a file from another workspace folder.
       if (root === rootDir) {
-        post({ type: "previewState", pending });
+        post({
+          type: "previewState",
+          pending,
+          session: getPendingSession(rootDir),
+        });
       }
     });
     webviewView.onDidDispose(() => previewListener.dispose());
@@ -168,17 +194,14 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
             !(await hasSavedProjectState(rootDir))
           ) {
             await this.history.ensureHydrated(rootDir);
-            post({
-              type: "init",
-              state: getConfiguredDefaultUiState(),
-              hasWorkspace: true,
-              canUndo: this.history.canUndo(rootDir),
-              canRedo: this.history.canRedo(rootDir),
-              previewPending: hasPendingPreview(rootDir),
-              showExcludeField: vscode.workspace
-                .getConfiguration("reptclip")
-                .get<boolean>("showExcludeField", false),
-            });
+            post(
+              initMessage(
+                rootDir,
+                getConfiguredDefaultUiState(),
+                this.history.canUndo(rootDir),
+                this.history.canRedo(rootDir),
+              ),
+            );
           }
         },
       );
@@ -239,8 +262,27 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
           }
 
           case "applyPreview": {
-            if (rootDir && hasPendingPreview(rootDir)) {
-              approvePendingPreview(rootDir);
+            const pendingSession = rootDir
+              ? getPendingSession(rootDir)
+              : undefined;
+            if (rootDir && pendingSession !== undefined) {
+              if (message.session === pendingSession) {
+                approvePendingPreview(rootDir);
+                return;
+              }
+              // The click was meant for a preview that already settled. Do not
+              // let it approve a different one the user never reviewed.
+              post({
+                type: "previewState",
+                pending: true,
+                session: pendingSession,
+              });
+              post({
+                type: "executeResult",
+                status:
+                  "The preview changed before Apply. Review the current diff, then click Apply again.",
+                isError: true,
+              });
               return;
             }
             // The first click is committing and the decision is gone: this is
@@ -254,6 +296,7 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
               post({
                 type: "previewState",
                 pending: hasPendingPreview(rootDir),
+                session: getPendingSession(rootDir),
               });
             }
             post({
@@ -306,6 +349,7 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
               post({
                 type: "previewState",
                 pending: hasPendingPreview(rootDir),
+                session: getPendingSession(rootDir),
               });
             }
             return;

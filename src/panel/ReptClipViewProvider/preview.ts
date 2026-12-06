@@ -381,6 +381,11 @@ export function hasPendingPreview(rootDir: string): boolean {
   return pendings.has(rootDir);
 }
 
+/** Identity of the preview this folder is waiting on, for Apply validation. */
+export function getPendingSession(rootDir: string): number | undefined {
+  return pendings.get(rootDir)?.session;
+}
+
 /** Applies the pending preview here, exactly as the Apply button does. */
 export function approvePendingPreview(rootDir: string): boolean {
   if (!pendings.has(rootDir)) {
