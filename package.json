@@ -61,6 +61,21 @@
         }
       ]
     },
+    "commands": [
+      {
+        "command": "reptclip.initialize",
+        "title": "Initialize Project",
+        "category": "ReptClip"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "reptclip.initialize",
+          "when": "workspaceFolderCount != 0"
+        }
+      ]
+    },
     "configuration": {
       "title": "ReptClip",
       "properties": {
@@ -97,7 +112,7 @@
         "reptclip.storeProjectState": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Remember the panel's checkboxes, **Files to attach** and **Files to exclude**, and the hash of the last applied diff, per project, in a `.reptclip` folder in the project root. The first write block you apply creates the folder and adds a `.reptclip/` entry to the project's `.gitignore`. When turned off, nothing is saved or read: the state lasts only until VS Code reloads, and no `.reptclip` folder or `.gitignore` entry is created."
+          "markdownDescription": "Remember the panel's checkboxes, **Files to attach** and **Files to exclude**, and the hash of the last applied diff, per project, in a `.reptclip` folder in the project root. Run **ReptClip: Initialize Project** from the Command Palette to create the folder and add a `.reptclip/` entry to the project's `.gitignore`. When turned off, nothing is saved or read: the state lasts only until VS Code reloads."
         },
         "reptclip.includeProjectInstructions": {
           "type": "boolean",

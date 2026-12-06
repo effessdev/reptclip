@@ -88,21 +88,6 @@ async function stateFolderExists(rootDir: string): Promise<boolean> {
   }
 }
 
-/**
- * Whether the next write block has to create `.reptclip` (storage is on and
- * the folder is not there yet).
- */
-export async function needsStateFolder(rootDir: string): Promise<boolean> {
-  if (!isStorageEnabled()) {
-    return false;
-  }
-  try {
-    return !(await stateFolderExists(rootDir));
-  } catch {
-    return false;
-  }
-}
-
 async function readJson(
   rootDir: string,
   name: string,

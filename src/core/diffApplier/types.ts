@@ -51,8 +51,6 @@ export interface Checkpoint {
 export interface ApplyResult extends ApplySummary {
   /** Lets the caller push this apply onto an undo stack. */
   checkpoint: Checkpoint;
-  /** Set when `ensureStateFolder` was asked for and the folder may be created. */
-  stateFolderReady?: boolean;
 }
 
 /** A delete or move, i.e. a file operation that removes the old path. */
@@ -124,14 +122,6 @@ export interface ApplyOptions {
    * preview returned `"apply"`: one gate is not traded for another.
    */
   preview?: (request: PreviewRequest) => Promise<PreviewOutcome>;
-
-  /**
-   * The host wants its state folder created with this apply. The project's
-   * root `.gitignore` gets a `.reptclip/` entry as part of the same write (it
-   * is previewed with the rest and is not part of the undo checkpoint), and the
-   * result says whether the folder may be created now.
-   */
-  ensureStateFolder?: boolean;
 }
 
 /** What a host's preview actually showed and what the user decided. */

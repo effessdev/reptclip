@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import ignore from "ignore";
+import * as fs from "fs/promises";
 import { STATE_DIR_NAME } from "../gitignoreScanner/types";
 import { assertWritableTarget, readCurrentContent } from "./files";
 import { resolveFile } from "./paths";
-import type { FilePlan } from "./types";
 
 const ENTRY_COMMENT = [
   "# ReptClip (VS Code extension) saves per-project data in this folder: the",
@@ -28,48 +28,23 @@ function withStateEntry(text: string): string {
 }
 
 /**
- * Adds the `.reptclip/` entry to the project's root `.gitignore` as one more
- * planned change, so it is previewed and written together with the block.
+ * Adds a `.reptclip/` entry to the project's root `.gitignore`, unless one is
+ * already in effect. Used only by the "Initialize ReptClip" command: creating
+ * the state folder is no longer something a write block does on the side, so
+ * there is no plan/preview integration here, just a direct, explicit write.
  *
- * `ready` says whether the state folder may be created afterwards: it is not
- * when the same block deletes the `.gitignore`. `added` is set only when this
- * created a plan of its own; an entry merged into a plan the block already had
- * stays part of that plan.
+ * Returns whether an entry was added.
  */
-export async function planStateIgnore(
-  rootDir: string,
-  plans: Map<string, FilePlan>,
-  overrides: Map<string, string> | undefined,
-): Promise<{ ready: boolean; added?: FilePlan }> {
+export async function addStateIgnoreEntry(rootDir: string): Promise<boolean> {
   const target = await resolveFile(rootDir, ".gitignore");
   await assertWritableTarget(target.absPath, ".gitignore");
-
-  const existing = plans.get(target.absPath);
-  if (existing?.deleted) {
-    return { ready: false };
-  }
-  const current = existing
-    ? existing.content
-    : await readCurrentContent(target.absPath, overrides);
+  const current = await readCurrentContent(target.absPath, undefined);
   const text = current ?? "";
 
   if (ignore().add(text).ignores(`${STATE_DIR_NAME}/`)) {
-    return { ready: true };
+    return false;
   }
 
-  const updated = withStateEntry(text);
-  if (existing) {
-    existing.content = updated;
-    return { ready: true };
-  }
-  const plan: FilePlan = {
-    absPath: target.absPath,
-    relPath: ".gitignore",
-    existed: current !== undefined,
-    original: current,
-    content: updated,
-    deleted: false,
-  };
-  plans.set(target.absPath, plan);
-  return { ready: true, added: plan };
+  await fs.writeFile(target.absPath, withStateEntry(text), "utf8");
+  return true;
 }

@@ -18,8 +18,6 @@ import {
 import { showPreview } from "./preview";
 import {
   loadLastAppliedFingerprint,
-  needsStateFolder,
-  prepareStateFolder,
   saveLastAppliedFingerprint,
 } from "../projectState";
 import { captureBuffers } from "./buffers";
@@ -71,15 +69,12 @@ export async function runWriteBlock(
         }
       }
 
-      // Asked before the buffers are captured, so nothing slips in between.
-      const ensureStateFolder = await needsStateFolder(rootDir);
       const captured = captureBuffers();
       let result: Awaited<ReturnType<typeof applyDiffs>>;
       try {
         result = await applyDiffs(rootDir, body, {
           bufferOverrides: captured.buffers,
           assertBuffersCurrent: captured.assertCurrent,
-          ensureStateFolder,
           confirmSuspiciousReplace: async (files) => {
             const choice = await vscode.window.showWarningMessage(
               `The REPLACE block for ${files.join(", ")} contains a "=======" line. That usually means a SEARCH separator was swallowed and more code will change than intended. Apply anyway?`,
@@ -150,17 +145,6 @@ export async function runWriteBlock(
         throw err;
       }
       applied = result;
-      // A write block is what creates `.reptclip`: the folder appears only once
-      // the apply landed, so a refused block leaves nothing behind. A failure
-      // here must not read as a failed apply.
-      let stateWarning: string | undefined;
-      if (result.stateFolderReady) {
-        try {
-          await prepareStateFolder(rootDir);
-        } catch (err) {
-          stateWarning = `The .reptclip folder could not be created, so project settings are not being saved: ${err instanceof Error ? err.message : String(err)}`;
-        }
-      }
       // A no-op block changed nothing: no recovery entry, no fingerprint, and
       // no redo invalidation for an apply that wrote nothing.
       if (result.modified + result.created + result.deleted > 0) {
@@ -168,13 +152,13 @@ export async function runWriteBlock(
         history.pushUndo(rootDir, result.checkpoint, fingerprint);
         history.clearRedo(rootDir);
       }
-      return { kind: "applied" as const, result, stateWarning };
+      return { kind: "applied" as const, result };
     });
 
     const base =
       outcome.kind === "already-applied"
         ? "This diff was already applied."
-        : `Applied: ${outcome.result.modified} modified, ${outcome.result.created} created, ${outcome.result.deleted} deleted${outcome.result.fuzzy ? `, ${outcome.result.fuzzy} fuzzy` : ""}.${outcome.stateWarning ? ` ${outcome.stateWarning}` : ""}`;
+        : `Applied: ${outcome.result.modified} modified, ${outcome.result.created} created, ${outcome.result.deleted} deleted${outcome.result.fuzzy ? `, ${outcome.result.fuzzy} fuzzy` : ""}.`;
 
     try {
       await copyToClipboard(base);
