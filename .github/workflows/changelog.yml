@@ -15,6 +15,17 @@ on:
         description: Preview without creating a pull request
         type: boolean
         default: true
+      audience:
+        description: Changelog audience
+        type: choice
+        default: user
+        options:
+          - user
+          - all
+      use_ai:
+        description: Enable AI-generated changelog content
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -38,10 +49,14 @@ jobs:
           release-tag: ${{ inputs.release_tag }}
           release-name: ${{ inputs.release_name }}
           dry-run: 'true'
-          no-ai: 'true'
-          audience: user
+          audience: ${{ inputs.audience }}
+          no-ai: ${{ !inputs.use_ai }}
+          provider: openai
+          require-provider: ${{ inputs.use_ai }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Configure OPENAI_API_KEY in repository Settings > Secrets and variables > Actions.
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
 
   pull-request:
     if: ${{ !inputs.dry_run }}
@@ -66,7 +81,11 @@ jobs:
           release-tag: ${{ inputs.release_tag }}
           release-name: ${{ inputs.release_name }}
           dry-run: 'false'
-          no-ai: 'true'
-          audience: user
+          audience: ${{ inputs.audience }}
+          no-ai: ${{ !inputs.use_ai }}
+          provider: openai
+          require-provider: ${{ inputs.use_ai }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Configure OPENAI_API_KEY in repository Settings > Secrets and variables > Actions.
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
