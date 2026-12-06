@@ -3,6 +3,7 @@
 
 import * as vscode from "vscode";
 import { ReptclipViewProvider } from "./panel/ReptClipViewProvider";
+import { disposePreview } from "./panel/ReptClipViewProvider/preview";
 
 export function activate(context: vscode.ExtensionContext): void {
   const provider = new ReptclipViewProvider(context.extensionUri, context);
@@ -22,5 +23,6 @@ export function activate(context: vscode.ExtensionContext): void {
 }
 
 export function deactivate(): void {
-  // Nothing to clean up — no timers, watchers, or open documents are held.
+  // Cancels a pending preview and drops its document provider / status entry.
+  disposePreview();
 }

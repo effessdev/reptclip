@@ -225,7 +225,44 @@
   // The host reads the clipboard (the webview sandbox has no clipboard
   // access), reads its block-type header, and runs it through the matching
   // pipeline (cat/outline/grep/read-lines, or Search/Replace diffs).
+  // The panel is the decision surface for a preview: Execute becomes Apply,
+  // and the other actions are disabled until the decision is made.
+  let previewPending = false;
+  let workspaceOpen = false;
+  let undoAvailable = false;
+  let redoAvailable = false;
+
+  function refreshActions() {
+    setExecuteLabel(
+      previewPending ? "Apply" : "Execute Block",
+      previewPending ? "Apply" : "Execute",
+    );
+    els.runBtn.disabled = !workspaceOpen || previewPending;
+    els.executeBtn.disabled = !workspaceOpen;
+    els.undoBtn.disabled = !workspaceOpen || !undoAvailable || previewPending;
+    els.redoBtn.disabled = !workspaceOpen || !redoAvailable || previewPending;
+  }
+
+  // The button is two spans (long and short label); writing textContent would
+  // delete them and the narrow-panel label would be gone for the session.
+  function setExecuteLabel(full, short) {
+    const fullEl = els.executeBtn.querySelector?.(".label-full");
+    if (fullEl === null || fullEl === undefined) {
+      els.executeBtn.textContent = full;
+      return;
+    }
+    fullEl.textContent = full;
+    const shortEl = els.executeBtn.querySelector?.(".label-short");
+    if (shortEl) {
+      shortEl.textContent = short;
+    }
+  }
+
   function execute() {
+    if (previewPending) {
+      vscode.postMessage({ type: "applyPreview" });
+      return;
+    }
     setStatus("Working…");
     vscode.postMessage({ type: "execute", state: currentState() });
   }
@@ -601,10 +638,11 @@
       showExcludeField = !!message.showExcludeField;
       updateFileControlsVisibility();
       els.warning.hidden = message.hasWorkspace;
-      els.runBtn.disabled = !message.hasWorkspace;
-      els.executeBtn.disabled = !message.hasWorkspace;
-      els.undoBtn.disabled = !message.hasWorkspace || !message.canUndo;
-      els.redoBtn.disabled = !message.hasWorkspace || !message.canRedo;
+      workspaceOpen = !!message.hasWorkspace;
+      undoAvailable = !!message.canUndo;
+      redoAvailable = !!message.canRedo;
+      previewPending = !!message.previewPending;
+      refreshActions();
       editors.forEach(renderBackdrop);
       if (message.hasWorkspace) {
         requestHighlight();
@@ -709,10 +747,27 @@
       }
     }
 
+    if (message.type === "previewState") {
+      previewPending = !!message.pending;
+      refreshActions();
+      if (previewPending) {
+        setStatus(
+          'Click "Apply" to accept the changes. Close the preview to discard.',
+        );
+      } else if (
+        els.status.textContent ===
+        'Click "Apply" to accept the changes. Close the preview to discard.'
+      ) {
+        // The decision is over; the result message that follows owns the text.
+        setStatus("");
+      }
+      return;
+    }
+
     if (message.type === "undoRedoState") {
-      const hasWorkspace = !els.runBtn.disabled;
-      els.undoBtn.disabled = !hasWorkspace || !message.canUndo;
-      els.redoBtn.disabled = !hasWorkspace || !message.canRedo;
+      undoAvailable = !!message.canUndo;
+      redoAvailable = !!message.canRedo;
+      refreshActions();
     }
   });
 

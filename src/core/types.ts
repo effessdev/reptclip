@@ -40,8 +40,10 @@ export type HostToWebviewMessage =
       hasWorkspace: boolean;
       canUndo: boolean;
       canRedo: boolean;
+      previewPending: boolean;
       showExcludeField: boolean;
     }
+  | { type: "previewState"; pending: boolean }
   | {
       type: "runResult";
       ok: true;
@@ -90,6 +92,7 @@ export type WebviewToHostMessage =
   | { type: "run"; state: UiState }
   | { type: "runFiles"; state: UiState }
   | { type: "execute"; state: UiState }
+  | { type: "applyPreview" }
   | { type: "undo" }
   | { type: "redo" }
   | { type: "suggest"; requestId: number; prefix: string }

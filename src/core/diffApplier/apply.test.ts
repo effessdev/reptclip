@@ -16,6 +16,17 @@ import Module from "node:module";
 
 const originalLoad = (Module as any)._load;
 
+/** Documents handed out by the fake `openTextDocument`, oldest first. */
+const openedDocuments: any[] = [];
+
+/** When true, the fake document refuses to save (read-only disk). */
+let saveFails = false;
+
+test.beforeEach(() => {
+  openedDocuments.length = 0;
+  saveFails = false;
+});
+
 const fakeVscode = {
   Uri: {
     file: (absPath: string) => ({
@@ -58,8 +69,8 @@ const fakeVscode = {
       this.operations.push(["deleteFile", uri]);
     }
 
-    createFile(uri: { fsPath: string }) {
-      this.operations.push(["createFile", uri]);
+    createFile(uri: { fsPath: string }, options?: { overwrite?: boolean }) {
+      this.operations.push(["createFile", uri, options]);
     }
 
     insert(uri: { fsPath: string }, position: any, text: string) {
@@ -78,6 +89,13 @@ const fakeVscode = {
         const filePath = uri.fsPath;
 
         if (kind === "createFile") {
+          // Honour the production flags: a create without overwrite fails when
+          // the path exists, and VS Code then refuses the whole edit.
+          const [, , options] = operation;
+          const exists = await fs.access(filePath).then(() => true, () => false);
+          if (exists && options?.overwrite !== true) {
+            return false;
+          }
           await fs.writeFile(filePath, "", "utf8");
           continue;
         }
@@ -103,11 +121,16 @@ const fakeVscode = {
     },
     async openTextDocument(uri: { fsPath: string }) {
       const content = await fs.readFile(uri.fsPath, "utf8").catch(() => "");
-      return {
+      // A real host returns the live document, so `version` moves when the user
+      // types; tests bump it to simulate an edit in the last window.
+      const document = {
         uri,
         lineCount: content.split(/\r?\n/).length,
-        save: async () => undefined,
+        version: 1,
+        save: async () => !saveFails,
       };
+      openedDocuments.push(document);
+      return document;
     },
   },
   window: {
@@ -568,6 +591,104 @@ test("a path that changes at the last check is refused", async () => {
   assert.equal(await fs.readFile(destination, "utf8"), "late\n");
 });
 
+test("a target edited after the last disk check is refused", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-version-race-"));
+  const filePath = path.join(rootDir, "a.txt");
+  await fs.writeFile(filePath, "one\n", "utf8");
+  let bumps = 0;
+
+  // The buffer was clean when the dirty check ran, so only the document version
+  // can reveal a keystroke that lands in the window before the workspace edit.
+  // The hook runs twice: before the document is opened and just after it, so
+  // only the second call has a document to move.
+  await assert.rejects(
+    () =>
+      applyDiffs(rootDir, "a.txt\n<<<<<<< SEARCH\none\n=======\ntwo\n>>>>>>> REPLACE\n", {
+        assertBuffersCurrent: () => {
+          const document = openedDocuments.at(-1);
+          if (document !== undefined) {
+            document.version += 1;
+            bumps += 1;
+          }
+        },
+      }),
+    /Files changed while the diff was being prepared: a\.txt\. Nothing was applied\./,
+  );
+  assert.ok(bumps > 0, "the target must have been opened for the edit");
+  assert.equal(await fs.readFile(filePath, "utf8"), "one\n");
+});
+
+test("a file that appears at the last moment is not overwritten", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-late-create-"));
+  const filePath = path.join(rootDir, "new.txt");
+  let attempts = 0;
+
+  // The plan says "create", the disk check sees no file, and then another tool
+  // creates it before the workspace edit runs: the create must fail, not
+  // replace content the checkpoint could not restore.
+  await assert.rejects(
+    () =>
+      applyDiffs(
+        rootDir,
+        "new.txt\n<<<<<<< SEARCH\n=======\nfrom the diff\n>>>>>>> REPLACE\n",
+        {
+          assertBuffersCurrent: () => {
+            // The hook runs twice: before the plans are committed and again
+            // just before the edit. Create the file in the second window, the
+            // one the re-read cannot see.
+            attempts += 1;
+            if (attempts === 2) {
+              writeFileSync(filePath, "someone else's\n", "utf8");
+            }
+          },
+        },
+      ),
+    /Files changed while the diff was being prepared: new\.txt\. Nothing was applied\./,
+  );
+  assert.equal(await fs.readFile(filePath, "utf8"), "someone else's\n");
+});
+
+test("a refused save is reported as partial, not as applied", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-save-fails-"));
+  const filePath = path.join(rootDir, "a.txt");
+  await fs.writeFile(filePath, "one\n", "utf8");
+  saveFails = true;
+
+  await assert.rejects(
+    () =>
+      applyDiffs(rootDir, "a.txt\n<<<<<<< SEARCH\none\n=======\ntwo\n>>>>>>> REPLACE\n"),
+    /applied the edit but could not save.*Some files may have changed/,
+  );
+});
+
+test("a late create does not take a modify with it", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-late-mixed-"));
+  const file = path.join(rootDir, "a.txt");
+  const created = path.join(rootDir, "new.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+  let attempts = 0;
+
+  await assert.rejects(
+    () =>
+      applyDiffs(
+        rootDir,
+        "a.txt\n<<<<<<< SEARCH\none\n=======\ntwo\n>>>>>>> REPLACE\n\n" +
+          "new.txt\n<<<<<<< SEARCH\n=======\nfrom the diff\n>>>>>>> REPLACE\n",
+        {
+          assertBuffersCurrent: () => {
+            attempts += 1;
+            if (attempts === 2) {
+              writeFileSync(created, "foreign\n", "utf8");
+            }
+          },
+        },
+      ),
+    /Files changed while the diff was being prepared: new\.txt\. Nothing was applied\./,
+  );
+  assert.equal(await fs.readFile(file, "utf8"), "one\n", "the modify did not run");
+  assert.equal(await fs.readFile(created, "utf8"), "foreign\n");
+});
+
 test("a move out of a protection file reports the move to the ignore dialog", async () => {
   const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-move-prot-"));
   await fs.writeFile(path.join(rootDir, ".gitignore"), ".env\n", "utf8");
@@ -897,4 +1018,326 @@ test("a different file that differs only by case is not treated as the same file
   }
   assert.equal(await fs.readFile(file, "utf8"), "ONE\n");
   assert.equal(await fs.readFile(other, "utf8"), "other\n");
+});
+
+test("cancelling the preview leaves every file unchanged", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-prev-no-"));
+  const filePath = path.join(rootDir, "a.txt");
+  await fs.writeFile(filePath, "one\n", "utf8");
+  let seen: { changes: Array<{ relPath: string }> } | undefined;
+
+  await assert.rejects(
+    () =>
+      applyDiffs(
+        rootDir,
+        "a.txt\n<<<<<<< SEARCH\none\n=======\ntwo\n>>>>>>> REPLACE\n",
+        {
+          shouldPreview: () => true,
+          preview: async (request) => {
+            seen = request;
+            return "cancel";
+          },
+        },
+      ),
+    /Cancelled: nothing was applied\./,
+  );
+
+  assert.equal(seen?.changes.length, 1);
+  assert.equal(seen?.changes[0].relPath, "a.txt");
+  assert.equal(await fs.readFile(filePath, "utf8"), "one\n");
+});
+
+test("approving the preview applies the change", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-prev-yes-"));
+  const filePath = path.join(rootDir, "a.txt");
+  await fs.writeFile(filePath, "one\n", "utf8");
+
+  const summary = await applyDiffs(
+    rootDir,
+    "a.txt\n<<<<<<< SEARCH\none\n=======\ntwo\n>>>>>>> REPLACE\n",
+    {
+      shouldPreview: () => true,
+      preview: async () => "apply",
+    },
+  );
+
+  assert.equal(summary.modified, 1);
+  assert.equal(await fs.readFile(filePath, "utf8"), "two\n");
+});
+
+test("a protected delete reaches the preview even though the dialog filters it", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-prev-prot-"));
+  await fs.writeFile(path.join(rootDir, ".gitignore"), ".env\n", "utf8");
+  let seen: { destructive: unknown[] } | undefined;
+  let destructiveDialogs = 0;
+
+  await applyDiffs(rootDir, ".gitignore\ndelete\n", {
+    shouldPreview: (request) => {
+      seen = request;
+      return true;
+    },
+    preview: async () => "apply",
+    confirmGitignoreEdits: async () => true,
+    confirmDestructive: async () => {
+      destructiveDialogs += 1;
+      return true;
+    },
+  });
+
+  // The protection file is the operation being reviewed, so `auto` must see it
+  // as destructive and show the diff; the ordinary dialog still filters it out,
+  // because the ignore dialog is the only ask for that file.
+  assert.deepEqual(seen?.destructive, [{ kind: "delete", path: ".gitignore" }]);
+  assert.equal(destructiveDialogs, 0);
+  assert.equal(
+    await fs.access(path.join(rootDir, ".gitignore")).then(() => true, () => false),
+    false,
+  );
+});
+
+test("the preview is skipped when the host policy declines it", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-prev-skip-"));
+  await fs.writeFile(path.join(rootDir, "a.txt"), "one\n", "utf8");
+  let previewCalls = 0;
+
+  await applyDiffs(
+    rootDir,
+    "a.txt\n<<<<<<< SEARCH\none\n=======\ntwo\n>>>>>>> REPLACE\n",
+    {
+      shouldPreview: () => false,
+      preview: async () => {
+        previewCalls += 1;
+        return "cancel";
+      },
+    },
+  );
+
+  assert.equal(previewCalls, 0);
+});
+
+test("the preview request carries the fuzzy count", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-prev-fuzzy-"));
+  await fs.writeFile(
+    path.join(rootDir, "a.js"),
+    "if (value) {\n    run(value);\n}\n",
+    "utf8",
+  );
+  let fuzzy: number | undefined;
+
+  await applyDiffs(
+    rootDir,
+    "a.js\n<<<<<<< SEARCH\nif (value) {\nrun(value);\n}\n=======\nif (value) {\n    stop(value);\n}\n>>>>>>> REPLACE\n",
+    {
+      shouldPreview: (request) => {
+        fuzzy = request.fuzzy;
+        return false;
+      },
+      preview: async () => "apply",
+    },
+  );
+
+  assert.equal(fuzzy, 1);
+});
+
+test("a no-op block is not offered to the preview", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-prev-noop-"));
+  await fs.writeFile(path.join(rootDir, "a.txt"), "same\n", "utf8");
+  let changes: number | undefined;
+
+  await applyDiffs(
+    rootDir,
+    "a.txt\n<<<<<<< SEARCH\nsame\n=======\nsame\n>>>>>>> REPLACE\n",
+    {
+      shouldPreview: (request) => {
+        changes = request.changes.length;
+        return false;
+      },
+      preview: async () => "apply",
+    },
+  );
+
+  assert.equal(changes, 0);
+});
+
+test("a destructive preview still asks before deleting", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-prev-del-"));
+  const filePath = path.join(rootDir, "a.txt");
+  await fs.writeFile(filePath, "keep\n", "utf8");
+  let previews = 0;
+  const seen: unknown[] = [];
+
+  const summary = await applyDiffs(rootDir, "a.txt\ndelete\n", {
+    confirmDestructive: async (operations) => {
+      seen.push(...operations);
+      return true;
+    },
+    shouldPreview: () => true,
+    preview: async (request) => {
+      previews += 1;
+      assert.deepEqual(request.destructive, [
+        { kind: "delete", path: "a.txt" },
+      ]);
+      return "apply";
+    },
+  });
+
+  assert.equal(previews, 1);
+  assert.deepEqual(seen, [{ kind: "delete", path: "a.txt" }]);
+  assert.equal(summary.deleted, 1);
+  assert.equal(
+    await fs.access(filePath).then(() => true, () => false),
+    false,
+  );
+});
+
+test("declining the destructive dialog after a preview deletes nothing", async () => {
+  const rootDir = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-prev-del-decline-"),
+  );
+  const filePath = path.join(rootDir, "a.txt");
+  await fs.writeFile(filePath, "keep\n", "utf8");
+
+  await assert.rejects(
+    () =>
+      applyDiffs(rootDir, "a.txt\ndelete\n", {
+        shouldPreview: () => true,
+        preview: async () => "apply",
+        confirmDestructive: async () => false,
+      }),
+    /Cancelled: delete a\.txt\. Nothing was applied\./,
+  );
+
+  assert.equal(await fs.readFile(filePath, "utf8"), "keep\n");
+});
+
+test("the preview runs before the destructive confirmation", async () => {
+  const rootDir = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-prev-del-order-"),
+  );
+  await fs.writeFile(path.join(rootDir, "a.txt"), "keep\n", "utf8");
+  const order: string[] = [];
+
+  await applyDiffs(rootDir, "a.txt\ndelete\n", {
+    shouldPreview: () => true,
+    preview: async () => {
+      order.push("preview");
+      return "apply";
+    },
+    confirmDestructive: async () => {
+      order.push("dialog");
+      return true;
+    },
+  });
+
+  assert.deepEqual(order, ["preview", "dialog"]);
+});
+
+test("an incomplete preview still asks before deleting", async () => {
+  const rootDir = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-prev-incomplete-"),
+  );
+  const filePath = path.join(rootDir, "a.txt");
+  await fs.writeFile(filePath, "keep\n", "utf8");
+  const seen: unknown[] = [];
+
+  const summary = await applyDiffs(rootDir, "a.txt\ndelete\n", {
+    shouldPreview: () => true,
+    preview: async () => "incomplete",
+    confirmDestructive: async (operations) => {
+      seen.push(...operations);
+      return true;
+    },
+  });
+
+  assert.deepEqual(seen, [{ kind: "delete", path: "a.txt" }]);
+  assert.equal(summary.deleted, 1);
+});
+
+test("an unknown preview outcome fails closed", async () => {
+  const rootDir = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-prev-bogus-"),
+  );
+  await fs.writeFile(path.join(rootDir, "a.txt"), "one\n", "utf8");
+
+  await assert.rejects(
+    () =>
+      applyDiffs(
+        rootDir,
+        "a.txt\n<<<<<<< SEARCH\none\n=======\ntwo\n>>>>>>> REPLACE\n",
+        {
+          shouldPreview: () => true,
+          preview: async () => "bogus" as any,
+        },
+      ),
+    /Cancelled: nothing was applied\./,
+  );
+});
+
+test("cancelling a destructive preview deletes nothing", async () => {
+  const rootDir = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-prev-del-cancel-"),
+  );
+  const filePath = path.join(rootDir, "a.txt");
+  await fs.writeFile(filePath, "keep\n", "utf8");
+
+  await assert.rejects(
+    () =>
+      applyDiffs(rootDir, "a.txt\ndelete\n", {
+        shouldPreview: () => true,
+        preview: async () => "cancel",
+        confirmDestructive: async () => {
+          throw new Error("the destructive dialog must not run");
+        },
+      }),
+    /Cancelled: nothing was applied\./,
+  );
+
+  assert.equal(await fs.readFile(filePath, "utf8"), "keep\n");
+});
+
+test("a delete target changed during the preview is refused", async () => {
+  const rootDir = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-prev-del-race-"),
+  );
+  const filePath = path.join(rootDir, "a.txt");
+  await fs.writeFile(filePath, "keep\n", "utf8");
+
+  await assert.rejects(
+    () =>
+      applyDiffs(rootDir, "a.txt\ndelete\n", {
+        shouldPreview: () => true,
+        preview: async () => {
+          await fs.writeFile(filePath, "changed\n", "utf8");
+          return "apply";
+        },
+        confirmDestructive: async () => true,
+      }),
+    /Files changed while the confirmation was open: delete a\.txt\./,
+  );
+
+  assert.equal(await fs.readFile(filePath, "utf8"), "changed\n");
+});
+
+test("a file changed while the preview is open is not overwritten", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-prev-race-"));
+  const filePath = path.join(rootDir, "a.txt");
+  await fs.writeFile(filePath, "one\n", "utf8");
+
+  await assert.rejects(
+    () =>
+      applyDiffs(
+        rootDir,
+        "a.txt\n<<<<<<< SEARCH\none\n=======\ntwo\n>>>>>>> REPLACE\n",
+        {
+          shouldPreview: () => true,
+          preview: async () => {
+            await fs.writeFile(filePath, "edited elsewhere\n", "utf8");
+            return "apply";
+          },
+        },
+      ),
+    /Files changed while the diff was being prepared: a\.txt\. Nothing was applied\./,
+  );
+
+  assert.equal(await fs.readFile(filePath, "utf8"), "edited elsewhere\n");
 });

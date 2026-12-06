@@ -300,7 +300,7 @@ Execute acts on the entire block that was on the clipboard at that moment, inclu
 
 If any SEARCH block fails to validate (no match, not unique, edits a deleted file, etc.), the entire Edit Block isn't applied, and you get an error message stating the reason.
 
-Deleting or moving ordinary files asks for confirmation first, and the dialog lists the affected paths (up to eight, then a count). Set **ReptClip: Confirm Destructive Operations** (`reptclip.confirmDestructiveOperations`) to `false` to silence this ordinary delete/move/rename confirmation. If one of those files changes while confirmation is open, the whole diff is cancelled instead of applying a stale plan. A move into or out of an ignore file is always confirmed by the ignore-file dialog instead, and its contents are read after that dialog.
+Deleting or moving ordinary files asks for confirmation first, and the dialog lists the affected paths (up to eight, then a count). Set **ReptClip: Confirm Destructive Operations** (`reptclip.confirmDestructiveOperations`) to `false` to silence this ordinary delete/move/rename confirmation; that setting controls only the dialog, so the preview described below still runs. If one of those files changes while confirmation is open, the whole diff is cancelled instead of applying a stale plan. The preview does not replace this dialog: when a delete or move is previewed, the dialog still asks after you approve the diff. A move into or out of an ignore file is always confirmed by the ignore-file dialog instead, and its contents are read after that dialog.
 
 #### SEARCH blocks support fuzzy matching
 
@@ -308,7 +308,17 @@ They try an exact match first and only then fall back to tolerant matching: line
 
 A unique match is still required at every level. The number of fuzzy SEARCH blocks (did not match the file byte-for-byte) will be displayed.
 
-#### Dirty editor buffers win over the disk copy
+### The edit Block is shown as a diff before it is applied
+
+Every write block opens the prepared changes in VS Code's diff editor instead of writing them. The proposal is a virtual document, so nothing on disk changes until you press **Apply**; closing the diff tab discards it. While the preview is open the **Execute Block** button becomes **Apply**, and the status line says *Click "Apply" to accept the changes. Close the preview to discard.* The panel's **Apply** decides; when the panel is hidden, the status-bar entry opens the same decision, and there is no notification. An unanswered preview expires after five minutes.
+
+If the editor cannot open the multi-file diff, only the first file is shown. If more than one file changes, a confirmation lists the files that were not shown and requires **Apply all** before anything is written. The delete/move confirmation always runs, whether every file was shown or only the first, so a file operation is never approved by the diff alone.
+
+If the diff cannot be opened at all, nothing is applied and the status says so; set `reptclip.previewBeforeApply` to `never` to apply without a preview.
+
+Set **ReptClip: Preview Before Apply** (`reptclip.previewBeforeApply`) to `always` (the default) to review every write block, to `auto` to see the diff only for a fuzzy match, a delete or move, or a change to more than three files, or to `never` to apply immediately and rely on Undo.
+
+### Dirty editor buffers win over the disk copy
 
 If a file is open with unsaved changes, matching and the checkpoint use the buffer, so a block that only exists in the editor is found and the unrelated unsaved lines are kept.
 
@@ -326,7 +336,17 @@ This is enforced by the exact same guard that governs reading, so whatever is of
 
 This has no override: if a path is ignored, writing it is refused outright.
 
-#### .git is always refused
+### Text that looks like a secret asks before it is copied
+
+Context and `block-type: read` results are built from your project, and the clipboard is how they reach a chat. Before that copy, ReptClip scans the text it is about to send for common credential shapes: private-key blocks, AWS/GitHub/Slack/Stripe/Google/OpenAI-style tokens, JWTs and bearer tokens, connection URLs with a password, and `KEY=…` / `password: "…"` assignments whose value looks real.
+
+If something matches, a dialog names the file and the kind of secret (never the value) and asks before copying. **Cancel** leaves the clipboard and the output file untouched. Placeholders such as `your-key`, `${TOKEN}` and `changeme` are ignored. The prompt covers both destinations: the clipboard and a file written with `reptclip.outputFile`. `reptclip.warnOnSecrets` turns the prompt off for the user; a value supplied by a workspace can turn it on but never off.
+
+The scan does not trust the fences to decide whether to look: every line is checked except a real section heading and the fence lines themselves, so an unbalanced fence in a custom AI instructions example cannot hide the file bodies after it. A `## comment` line inside a file body is content, not a heading, and is checked like any other line. Fences only decide which section a match is reported under; if that state is wrong, the match is still reported, under the previous section.
+
+The scan is a heuristic, not a guarantee: it knows the shapes listed above, and a credential in an unusual format can still pass. It also errs toward silence: an unquoted YAML value (`password: abcd1234efgh5678`) and a bearer token without a digit are not flagged, and only values with a digit are treated as secrets.
+
+### .git is always refused
 
 At any depth, regardless of `.gitignore` content, `.git` is always refused. Git executes content from there (hooks, aliases, `core.fsmonitor`), so an Edit Block must never be able to write to it.
 
@@ -436,14 +456,14 @@ The `default…` settings configure the default panel state used for any project
 | `reptclip.copyToClipboard`             | `true`    | Copy the generated context to the clipboard when **Context** or **Execute** runs.                                                                                                                                           |
 | `reptclip.outputFile`                  | `""`      | Path to also write the generated context to, e.g. `out.md`. Relative paths resolve against the workspace; a path outside it is allowed only when set in user settings, never by a workspace. Empty disables the file write. |
 | `reptclip.showLineCounts`              | `true`    | Show each file's raw line count in the **Project info** section.                                                                                                                                                            |
-| `reptclip.warnOnSecrets`               | `true`    | Ask before copying text that looks like it contains a credential.                                                                                                                                                           |
+| `reptclip.warnOnSecrets`               | `true`    | Ask before copying or writing text that looks like it contains a credential. A workspace value can turn this on, not off. |
 | `reptclip.aiInstructions`              | `""`      | Markdown that replaces the built-in **AI instructions** section; empty uses the default.                                                                                                                                    |
 | `reptclip.additionalAiInstructions`    | `""`      | Markdown shown under **AI instructions from the user** when **AI instructions** is enabled; empty omits the subsection.                                                                                                     |
 | `reptclip.searchBatchSize`             | `4194304` | Target combined file size in bytes for each `grep` search batch.                                                                                                                                                            |
 | `reptclip.searchTimeout`               | `15000`   | Overall wall-clock timeout in milliseconds for one `grep` search.                                                                                                                                                           |
 | `reptclip.overrideGitignore`           | `false`   | Let `.reptclipignore` negations (`!`) re-include git-ignored files. Reads only.                                                                                                                                             |
 | `reptclip.aiInstructionsLineThreshold` | `500`     | Line-count threshold used by the built-in AI instructions to recommend `outline` instead of `cat`. Custom Markdown overrides this setting.                                                                                  |
-
+| `reptclip.previewBeforeApply`          | `always`  | Show a before/after diff before writing: `always` (default), `auto` (fuzzy, delete/move, >3 files), or `never`. |
 ## Frequently Asked Questions (FAQs)
 
 **Q: Why can't I see the ReptClip tab in the bottom panel?**

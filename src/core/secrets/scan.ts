@@ -226,6 +226,7 @@ export function scanSections(markdown: string): SecretFinding[] {
 export function formatSecretWarning(
   findings: SecretFinding[],
   maxSections = 3,
+  action: "copied" | "written" = "copied",
 ): string {
   const bySection = new Map<string, string[]>();
   for (const finding of findings) {
@@ -244,5 +245,5 @@ export function formatSecretWarning(
     .map(([name, labels]) => `${name} (${labels.join(", ")})`);
   const rest = sections.length - shown.length;
   const suffix = rest > 0 ? ` and ${rest} more section(s)` : "";
-  return `Possible secrets in the text about to be copied: ${shown.join(", ")}${suffix}. Copy it anyway?`;
+  return `Possible secrets in the text about to be ${action}: ${shown.join(", ")}${suffix}. ${action === "written" ? "Write" : "Copy"} it anyway?`;
 }

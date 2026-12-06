@@ -5,6 +5,7 @@ import "../testing/registerMd";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import Module from "node:module";
@@ -27,6 +28,14 @@ let handler: ((message: any) => Promise<void>) | undefined;
 const store = new Map<string, unknown>();
 const modalAnswers: (string | undefined)[] = [];
 const configOverrides = new Map<string, unknown>();
+const configInspections = new Map<string, unknown>();
+let previewTabs: any[] = [];
+let previewTabListeners: Array<() => void> = [];
+let failChanges = false;
+/** When true, the fake workspace refuses `applyEdit` (as VS Code can). */
+let failApplyEdit = false;
+/** When true, the fake document refuses to save (read-only disk). */
+let failSave = false;
 
 /** What `vscode.executeDocumentSymbolProvider` answers for the next call. */
 let outlineSymbols: unknown[] | undefined;
@@ -34,10 +43,17 @@ let confirmDestructiveOperations = true;
 
 const originalLoad = (Module as any)._load;
 const fakeVscode: any = {
+  version: "1.99.0",
   Uri: {
     file: (fsPath: string) => ({ fsPath, path: fsPath }),
     joinPath: (base: any, ...parts: string[]) => ({
       fsPath: path.join(base.fsPath, ...parts),
+    }),
+    from: (components: any) => ({
+      ...components,
+      fsPath: components.path,
+      toString: () =>
+        `${components.scheme}://${components.authority}${components.path}`,
     }),
   },
   RelativePattern: class {
@@ -78,7 +94,14 @@ const fakeVscode: any = {
   workspace: {
     workspaceFolders: [] as any[],
     textDocuments: [] as any[],
-    getWorkspaceFolder: () => undefined,
+    getWorkspaceFolder: (uri: any) => {
+      const folders = fakeVscode.workspace.workspaceFolders ?? [];
+      return folders.find((folder: any) => {
+        const base = folder.uri.fsPath;
+        const target = uri?.fsPath ?? "";
+        return target === base || target.startsWith(base + path.sep);
+      });
+    },
     getConfiguration: () => ({
       get: (key: string, fallback: unknown) => {
         if (key === "confirmDestructiveOperations") {
@@ -86,6 +109,11 @@ const fakeVscode: any = {
         }
         return configOverrides.has(key) ? configOverrides.get(key) : fallback;
       },
+      inspect: (key: string) =>
+        configInspections.get(key) ??
+        (configOverrides.has(key)
+          ? { globalValue: configOverrides.get(key) }
+          : undefined),
     }),
     createFileSystemWatcher: () => ({
       onDidCreate: () => undefined,
@@ -94,8 +122,27 @@ const fakeVscode: any = {
       dispose: () => undefined,
     }),
     onDidChangeConfiguration: () => ({ dispose: () => undefined }),
+    onDidCloseTextDocument: () => ({ dispose: () => undefined }),
+    onDidOpenTextDocument: () => ({ dispose: () => undefined }),
+    registerTextDocumentContentProvider: () => ({ dispose: () => undefined }),
     async applyEdit(edit: { operations: any[] }) {
       events.push("edit");
+      if (failApplyEdit) {
+        return false;
+      }
+      // A faithful host keeps the edit in the document buffer; the disk only
+      // changes on save. With `failSave` the buffer must hold the new text.
+      // A create is a file operation, so its empty file still appears on disk.
+      if (failSave) {
+        for (const operation of edit.operations) {
+          const [kind, uri] = operation;
+          if (kind === "createFile") {
+            await fs.mkdir(path.dirname(uri.fsPath), { recursive: true });
+            await fs.writeFile(uri.fsPath, "", "utf8");
+          }
+        }
+        return true;
+      }
       for (const operation of edit.operations) {
         const [kind, uri] = operation;
         const filePath = uri.fsPath;
@@ -126,27 +173,85 @@ const fakeVscode: any = {
         lineCount: content.split(/\r?\n/).length,
         getText: () => content,
         version: 1,
-        save: async () => undefined,
+        save: async () => !failSave,
       };
     },
   },
   commands: {
-    async executeCommand(command: string) {
-      if (command !== "vscode.executeDocumentSymbolProvider") {
+    async executeCommand(command: string, ...args: unknown[]) {
+      if (command === "vscode.executeDocumentSymbolProvider") {
+        return outlineSymbols;
+      }
+      if (command === "vscode.changes" || command === "vscode.diff") {
+        if (failChanges && command === "vscode.changes") {
+          throw new Error("command not found: vscode.changes");
+        }
+        events.push(command);
+        if (command === "vscode.diff") {
+          previewTabs.push({
+            label: args[2] as string,
+            input: { original: args[0], modified: args[1] },
+          });
+        } else {
+          const entries = args[1] as Array<[unknown, any, any]>;
+          previewTabs.push({
+            label: `${args[0]} (${entries.length} files)`,
+            // 1.99 reports the before/after URIs on the tab itself.
+            input: {
+              textDiffs: entries.map(([, before, after]) => ({
+                original: before,
+                modified: after,
+              })),
+            },
+          });
+        }
         return undefined;
       }
-      return outlineSymbols;
-    },
-  },
-  window: {
-    activeTextEditor: undefined,
-    async showTextDocument() {
       return undefined;
     },
+    registerCommand: () => ({ dispose: () => undefined }),
+  },
+  StatusBarAlignment: { Left: 1, Right: 2 },
+  window: {
+    activeTextEditor: undefined,
+    get tabGroups() {
+      return {
+        get all() {
+          return [{ tabs: previewTabs }];
+        },
+        onDidChangeTabs(listener: () => void) {
+          previewTabListeners.push(listener);
+          return { dispose: () => undefined };
+        },
+        close(tabsToClose: any[]) {
+          const closing = new Set(tabsToClose);
+          previewTabs = previewTabs.filter((tab) => !closing.has(tab));
+          previewTabListeners.forEach((listener) => listener());
+          return Promise.resolve(true);
+        },
+      };
+    },
+    async showTextDocument() {
+      events.push("show");
+      return undefined;
+    },
+    createStatusBarItem: () => ({
+      text: "",
+      tooltip: "",
+      command: "",
+      show: () => undefined,
+      hide: () => undefined,
+      dispose: () => undefined,
+    }),
     async showWarningMessage(message: string) {
       posts.push({ type: "warning", message });
       // Every modal is dismissed unless a test queued an answer.
       return modalAnswers.shift();
+    },
+    async showInformationMessage() {
+      // The preview is decided in the panel or from the status bar; the host
+      // only sends this for a late status-bar answer.
+      return undefined;
     },
   },
   env: {
@@ -188,9 +293,17 @@ test.after(() => {
 
 const { ReptclipViewProvider } =
   require("./ReptClipViewProvider") as typeof import("./ReptClipViewProvider");
+const { createWriteCounter } = require("./ReptClipViewProvider") as {
+  createWriteCounter: () => {
+    enter(): void;
+    leave(): void;
+    busy(): boolean;
+  };
+};
 const lastExecution =
   require("./ReptClipViewProvider/lastExecution") as typeof import("./ReptClipViewProvider/lastExecution");
 const { projectKey } = require("./projectKey") as typeof import("./projectKey");
+const { captureBuffers } = require("./ReptClipViewProvider/buffers") as typeof import("./ReptClipViewProvider/buffers");
 
 const context = {
   globalState: {
@@ -223,6 +336,25 @@ const writeBlock = (file: string, search: string, replace: string) =>
 /** One click on the Execute button. */
 const execute = () => handler!({ type: "execute", state });
 
+const { hasPendingPreview } =
+  require("./ReptClipViewProvider/preview") as typeof import("./ReptClipViewProvider/preview");
+
+/** Waits until the preview is registered, i.e. the diff and the Apply button. */
+async function waitForPreview(root: string): Promise<void> {
+  for (let i = 0; i < 100 && !hasPendingPreview(root); i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  assert.equal(hasPendingPreview(root), true, "the preview opened");
+}
+
+/** Closing the preview tab is the panel's cancel path. */
+async function closePreviewTabs(): Promise<void> {
+  await fakeVscode.window.tabGroups.close([
+    ...fakeVscode.window.tabGroups.all[0].tabs,
+  ]);
+  await new Promise((resolve) => setImmediate(resolve));
+}
+
 /** One click on Execute; the fake config mock always falls back to copyToClipboard's default (true) and outputFile's default (""), matching a read block's needs. */
 const executeRead = () => handler!({ type: "execute", state });
 
@@ -236,6 +368,13 @@ function mount(rootDir: string): void {
   posts.length = 0;
   modalAnswers.length = 0;
   configOverrides.clear();
+  configInspections.clear();
+  // These tests pin the confirmation paths; preview has its own tests below.
+  configOverrides.set("previewBeforeApply", "never");
+  previewTabs = [];
+  failChanges = false;
+  failApplyEdit = false;
+  failSave = false;
   handler = undefined;
   outlineSymbols = undefined;
   confirmDestructiveOperations = true;
@@ -391,6 +530,490 @@ test("an apply through a linked workspace still matches the dirty buffer", async
   assert.equal(result?.isError, false, JSON.stringify(result));
   assert.equal(await fs.readFile(path.join(real, "a.txt"), "utf8"), "TWO\n");
   fakeVscode.workspace.textDocuments = [];
+});
+
+test("a write block is previewed by default", async () => {
+  const root = await makeRoot("reptclip-preview-default-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "default-one\n", "utf8");
+
+  mount(root);
+  // mount() pins the confirmation paths to "never"; this test wants the
+  // shipped default, so the override is removed.
+  configOverrides.delete("previewBeforeApply");
+  clipboardQueue.push(writeBlock("a.txt", "default-one", "default-two"));
+  const running = execute();
+  await waitForPreview(root);
+  // Closing the preview is the panel's cancel path.
+  await closePreviewTabs();
+  await running;
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.match(result?.status ?? "", /^Cancelled: /);
+  assert.equal(await fs.readFile(file, "utf8"), "default-one\n");
+});
+
+test("the ready handshake sends init with the preview state", async () => {
+  const root = await makeRoot("reptclip-ready-init-");
+  await fs.writeFile(path.join(root, "a.txt"), "ready-one\n", "utf8");
+
+  mount(root);
+  posts.length = 0;
+  await handler!({ type: "ready" });
+  const first = posts.find((post) => post.type === "init");
+  assert.ok(first, `ready must produce init: ${JSON.stringify(posts)}`);
+  assert.equal(first.previewPending, false, "nothing waits yet");
+
+  // Open a preview, then ask for init as a freshly attached webview would.
+  configOverrides.set("previewBeforeApply", "always");
+  clipboardQueue.push(writeBlock("a.txt", "ready-one", "ready-two"));
+  const running = execute();
+  await waitForPreview(root);
+
+  posts.length = 0;
+  await handler!({ type: "ready" });
+  const second = posts.find((post) => post.type === "init");
+  assert.equal(
+    second?.previewPending,
+    true,
+    "a panel that attaches mid-preview starts in Apply",
+  );
+
+  await handler!({ type: "applyPreview" });
+  await running;
+});
+
+test("the busy state survives the first of two writes", () => {
+  const counter = createWriteCounter();
+  counter.enter();
+  counter.enter();
+  assert.equal(counter.busy(), true);
+
+  counter.leave();
+  assert.equal(counter.busy(), true, "the second write still holds the state");
+
+  counter.leave();
+  assert.equal(counter.busy(), false);
+});
+
+test("a read block never reports a write in progress", async () => {
+  const root = await makeRoot("reptclip-read-branch-");
+  await fs.writeFile(path.join(root, "a.txt"), "read-branch\n", "utf8");
+
+  const { handleExecute } =
+    require("./ReptClipViewProvider/execute") as typeof import("./ReptClipViewProvider/execute");
+  const calls: boolean[] = [];
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await handleExecute(
+    { type: "execute", state } as any,
+    root,
+    () => undefined,
+    context as any,
+    {} as any,
+    (active) => calls.push(active),
+  );
+
+  assert.deepEqual(
+    calls,
+    [],
+    "the read branch must not enter the write state",
+  );
+});
+
+test("a read block does not claim an apply", async () => {
+  const root = await makeRoot("reptclip-read-not-apply-");
+  await fs.writeFile(path.join(root, "a.txt"), "read-one\n", "utf8");
+
+  mount(root);
+  let release: (() => void) | undefined;
+  const originalRead = fakeVscode.env.clipboard.readText;
+  fakeVscode.env.clipboard.readText = () =>
+    new Promise<string>((resolve) => {
+      release = () => resolve("block-type: read\ncat a.txt\n");
+    });
+
+  try {
+    const running = execute();
+    for (let i = 0; i < 60 && release === undefined; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.ok(release, "the read started");
+
+    posts.length = 0;
+    await handler!({ type: "undo" });
+    const refusal = posts.find(
+      (post) =>
+        post.type === "executeResult" && /apply is in progress/i.test(post.status),
+    );
+    assert.equal(refusal, undefined, "a read is not an apply");
+
+    release!();
+    await running;
+  } finally {
+    fakeVscode.env.clipboard.readText = originalRead;
+  }
+});
+
+test("the shipped default previews every block", () => {
+  const pkg = JSON.parse(readFileSync(path.resolve("package.json"), "utf8"));
+  const setting = pkg.contributes.configuration.properties["reptclip.previewBeforeApply"];
+  assert.equal(setting.default, "always", "the manifest is what users get");
+});
+
+test("Apply without a pending preview resynchronises the panel", async () => {
+  const root = await makeRoot("reptclip-preview-none-");
+  mount(root);
+
+  posts.length = 0;
+  await handler!({ type: "applyPreview" });
+
+  const sync = posts.find(
+    (post) => post.type === "previewState" && post.pending === false,
+  );
+  assert.ok(sync, "the panel is told there is nothing to apply");
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.match(result?.status ?? "", /no preview to apply/i);
+});
+
+test("cancelling a preview does not overwrite the clipboard", async () => {
+  const root = await makeRoot("reptclip-preview-cancel-");
+  await fs.writeFile(path.join(root, "a.txt"), "cancel-one\n", "utf8");
+
+  mount(root);
+  configOverrides.delete("previewBeforeApply");
+  clipboardQueue.push(writeBlock("a.txt", "cancel-one", "cancel-two"));
+  const running = execute();
+  await waitForPreview(root);
+  await closePreviewTabs();
+  await running;
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.match(result?.status ?? "", /^Cancelled: /);
+  assert.equal(clipboardWrites.length, 0, "a cancel is not an error to paste");
+  assert.equal(
+    await fs.readFile(path.join(root, "a.txt"), "utf8"),
+    "cancel-one\n",
+  );
+});
+
+test("an unrelated open document does not cancel the apply", async () => {
+  const document = (fsPath: string) => ({
+    uri: {
+      scheme: "file",
+      fsPath,
+      toString: () => `file://${fsPath}`,
+    },
+    isDirty: false,
+    isClosed: false,
+    version: 1,
+    getText: () => "",
+  });
+  const target = document("C:/workspace/a.txt");
+  const other = document("C:/workspace/notes.txt");
+  fakeVscode.workspace.textDocuments = [target, other];
+  try {
+    const captured = captureBuffers();
+    // The user edits another file while the preview is open: the apply is still
+    // about a.txt, so it must not be blamed for it.
+    other.version = 2;
+    await assert.doesNotReject(() =>
+      captured.assertCurrent(["C:/workspace/a.txt"]),
+    );
+
+    target.version = 2;
+    await assert.rejects(
+      () => captured.assertCurrent(["C:/workspace/a.txt"]),
+      /A file changed while the diff was being prepared/,
+    );
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+});
+
+test("a preview for the panel's folder reaches it although another folder is active", async () => {
+  const rootA = await makeRoot("reptclip-multi-a-");
+  const rootB = await makeRoot("reptclip-multi-b-");
+  await fs.writeFile(path.join(rootA, "a.txt"), "multi-one\n", "utf8");
+  await fs.writeFile(path.join(rootB, "b.txt"), "other\n", "utf8");
+
+  mount(rootA);
+  configOverrides.set("previewBeforeApply", "always");
+  fakeVscode.workspace.workspaceFolders = [
+    { uri: { fsPath: rootA } },
+    { uri: { fsPath: rootB } },
+  ];
+  // The user focuses a file from the other folder while the preview is open.
+  fakeVscode.window.activeTextEditor = {
+    document: {
+      uri: {
+        scheme: "file",
+        fsPath: path.join(rootB, "b.txt"),
+        toString: () => "file:///multi-b/b.txt",
+      },
+    },
+  };
+
+  try {
+    clipboardQueue.push(writeBlock("a.txt", "multi-one", "multi-two"));
+    const running = execute();
+    await waitForPreview(rootA);
+    const pending = posts.find(
+      (post) => post.type === "previewState" && post.pending === true,
+    );
+    assert.ok(pending, `the panel is told Apply: ${JSON.stringify(posts)}`);
+
+    await handler!({ type: "applyPreview" });
+    await running;
+    assert.equal(
+      await fs.readFile(path.join(rootA, "a.txt"), "utf8"),
+      "multi-two\n",
+    );
+  } finally {
+    fakeVscode.window.activeTextEditor = undefined;
+  }
+});
+
+test("actions are refused while the diff tab is still opening", async () => {
+  const root = await makeRoot("reptclip-preview-opening-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "opening-one\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "always");
+
+  // Hold the diff command: the preview exists but has no registered decision.
+  const originalCommand = fakeVscode.commands.executeCommand;
+  let release: (() => void) | undefined;
+  fakeVscode.commands.executeCommand = (command: string, ...args: any[]) =>
+    command === "vscode.changes"
+      ? new Promise((resolve) => {
+          release = () => {
+            originalCommand(command, ...args).then(resolve, resolve);
+          };
+        })
+      : originalCommand(command, ...args);
+
+  try {
+    clipboardQueue.push(writeBlock("a.txt", "opening-one", "opening-two"));
+    const running = execute();
+    // Wait until the diff command is actually held, not just until the click
+    // was queued: the clipboard read and the plan come first.
+    for (let i = 0; i < 60 && release === undefined; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert.ok(release, "the diff command was held");
+
+    posts.length = 0;
+    await handler!({ type: "undo" });
+    const refused = posts.find((post) => post.type === "executeResult");
+    assert.equal(refused?.isError, true, JSON.stringify(refused));
+    assert.match(refused?.status ?? "", /apply is in progress/i);
+
+    release!();
+    await waitForPreview(root);
+    await handler!({ type: "applyPreview" });
+    await running;
+    assert.equal(await fs.readFile(file, "utf8"), "opening-two\n");
+  } finally {
+    fakeVscode.commands.executeCommand = originalCommand;
+  }
+});
+
+test("applying does not open the affected files", async () => {
+  const root = await makeRoot("reptclip-no-reveal-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "reveal-one\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "never");
+  clipboardQueue.push(writeBlock("a.txt", "reveal-one", "reveal-two"));
+  const before = events.filter((event) => event === "show").length;
+  await execute();
+
+  assert.equal(
+    events.filter((event) => event === "show").length,
+    before,
+    "the preview replaced the reveal",
+  );
+  assert.equal(await fs.readFile(file, "utf8"), "reveal-two\n");
+});
+
+test("other panel actions are refused while a preview waits", async () => {
+  const root = await makeRoot("reptclip-preview-guard-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "guard-one\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "always");
+  clipboardQueue.push(writeBlock("a.txt", "guard-one", "guard-two"));
+  const running = execute();
+  await waitForPreview(root);
+
+  posts.length = 0;
+  for (const message of [
+    { type: "undo" },
+    { type: "redo" },
+    { type: "run", state },
+    { type: "execute", state },
+  ] as any[]) {
+    await handler!(message);
+    const refused = posts
+      .filter((post) => post.type === "executeResult")
+      .at(-1);
+    assert.equal(
+      refused?.isError,
+      true,
+      `${message.type}: ${JSON.stringify(refused)}`,
+    );
+    assert.match(refused?.status ?? "", /A preview is open/);
+  }
+  assert.equal(events.includes("edit"), false, "no write ran");
+  assert.equal(
+    posts.some((post) => post.type === "runResult"),
+    false,
+    "context generation did not run",
+  );
+
+  posts.length = 0;
+  await handler!({ type: "applyPreview" });
+  await running;
+  assert.equal(await fs.readFile(file, "utf8"), "guard-two\n");
+});
+
+test("closing a dirty buffer during the preview refuses the write", async () => {
+  const root = await makeRoot("reptclip-preview-closed-buffer-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "disk\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "always");
+  const document = {
+    uri: {
+      scheme: "file",
+      fsPath: file,
+      toString: () => `file://${file.replace(/\\/g, "/")}`,
+    },
+    isDirty: true,
+    isClosed: false,
+    version: 1,
+    getText: () => "buffer\n",
+  };
+  fakeVscode.workspace.textDocuments = [document];
+
+  try {
+    clipboardQueue.push(writeBlock("a.txt", "buffer", "changed"));
+    const running = execute();
+    await waitForPreview(root);
+    // The user discards the dirty editor while the diff is open.
+    document.isClosed = true;
+    fakeVscode.workspace.textDocuments = [];
+    await handler!({ type: "applyPreview" });
+    await running;
+
+    const result = posts.find((post) => post.type === "executeResult");
+    assert.equal(result?.isError, true, JSON.stringify(result));
+    assert.match(result.status, /closed while the diff was being prepared/);
+    assert.equal(await fs.readFile(file, "utf8"), "disk\n");
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+});
+
+test("a closed dirty file is matched by identity, not by spelling", async () => {
+  const document = {
+    uri: {
+      scheme: "file",
+      fsPath: "C:/workspace/a.txt",
+      toString: () => "file:///C:/workspace/a.txt",
+    },
+    isDirty: true,
+    isClosed: true,
+    version: 1,
+    getText: () => "buffer\n",
+  };
+  fakeVscode.workspace.textDocuments = [document];
+  try {
+    // Identity says these are different files, whatever the spelling.
+    const captured = captureBuffers(async (first, second) => first === second);
+    await assert.doesNotReject(() =>
+      captured.assertCurrent(["C:/WORKSPACE/A.TXT"]),
+    );
+    await assert.rejects(
+      () => captured.assertCurrent(["C:/workspace/a.txt"]),
+      /closed while the diff was being prepared/,
+    );
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+});
+
+test("an identity match aborts even when the spelling differs", async () => {
+  const document = {
+    uri: {
+      scheme: "file",
+      fsPath: "C:/workspace/a.txt",
+      toString: () => "file:///C:/workspace/a.txt",
+    },
+    isDirty: true,
+    isClosed: true,
+    version: 1,
+    getText: () => "buffer\n",
+  };
+  fakeVscode.workspace.textDocuments = [document];
+  try {
+    // The filesystem says these are the same file; the plan's spelling is not
+    // the document's, so only the identity fallback can catch the closed one.
+    const captured = captureBuffers(async () => true);
+    await assert.rejects(
+      () => captured.assertCurrent(["C:/WORKSPACE/A.TXT"]),
+      /closed while the diff was being prepared/,
+    );
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+});
+
+test("a case-only neighbour is a different file on a case-sensitive disk", async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-buffer-case-"));
+  t.after(async () => {
+    await fs.rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  });
+  const lower = path.join(dir, "a.txt");
+  const upper = path.join(dir, "A.txt");
+  await fs.writeFile(lower, "lower\n", "utf8");
+  await fs.writeFile(upper, "upper\n", "utf8");
+  const [a, b] = await Promise.all([
+    fs.stat(lower, { bigint: true }),
+    fs.stat(upper, { bigint: true }),
+  ]);
+  if (a.ino === 0n || (a.dev === b.dev && a.ino === b.ino)) {
+    t.skip("case-insensitive filesystem: the two names are one file");
+    return;
+  }
+
+  const document = {
+    uri: {
+      scheme: "file",
+      fsPath: lower,
+      toString: () => `file://${lower.replace(/\\/g, "/")}`,
+    },
+    isDirty: true,
+    isClosed: true,
+    version: 1,
+    getText: () => "lower\n",
+  };
+  fakeVscode.workspace.textDocuments = [document];
+  try {
+    const captured = captureBuffers();
+    // The target is the other file: spelling alone must not connect them.
+    await assert.doesNotReject(() => captured.assertCurrent([upper]));
+    await assert.rejects(
+      () => captured.assertCurrent([lower]),
+      /closed while the diff was being prepared/,
+    );
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
 });
 
 test("both clicks read the clipboard before the first edit", async () => {
@@ -705,6 +1328,492 @@ const runState = () => ({
   promptTail: false,
   clipboard: true,
   outputFile: "",
+});
+
+test("a secret is not written to the output file without asking", async () => {
+  const root = await makeRoot("reptclip-secret-file-");
+  await fs.writeFile(path.join(root, "a.txt"), `id: ${awsKey}\n`, "utf8");
+
+  mount(root);
+  configOverrides.set("copyToClipboard", false);
+  configOverrides.set("outputFile", "out.md");
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  // The secret dialog is dismissed (no answer queued): nothing may be written.
+  await handler!({ type: "execute", state: readState() });
+
+  const warning = posts.find((post) => post.type === "warning");
+  assert.ok(warning, JSON.stringify(posts));
+  assert.match(warning.message, /AWS access key/);
+  assert.match(warning.message, /Write it anyway\?/);
+  assert.equal(
+    await fs.access(path.join(root, "out.md")).then(() => true, () => false),
+    false,
+    "the file is a sink and must be gated too",
+  );
+});
+
+test("a failed save keeps the change undoable", async () => {
+  const root = await makeRoot("reptclip-save-undo-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "save-one\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "never");
+  failSave = true;
+  clipboardQueue.push(writeBlock("a.txt", "save-one", "save-two"));
+  await execute();
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.match(result?.status ?? "", /could not save/);
+  assert.equal(await fs.readFile(file, "utf8"), "save-one\n");
+  const state = posts.filter((post) => post.type === "undoRedoState").at(-1);
+  assert.equal(state?.canUndo, true, "the panel learns about the recovery entry");
+
+  // A faithful host: the edit lives in the buffer, the disk still has "before".
+  fakeVscode.workspace.textDocuments = [
+    {
+      uri: { scheme: "file", fsPath: file, toString: () => `file://${file}` },
+      isDirty: true,
+      isClosed: false,
+      version: 1,
+      getText: () => "save-two\n",
+    },
+  ];
+  // The edit landed; the recovery entry must let the user take it back.
+  failSave = false;
+  posts.length = 0;
+  try {
+    await handler!({ type: "undo" });
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+  const undone = posts.find((post) => post.type === "undoResult");
+  assert.equal(undone?.ok, true, JSON.stringify(undone));
+  assert.equal(await fs.readFile(file, "utf8"), "save-one\n");
+
+  // The mark must not outlive the failure it describes: after Redo the disk
+  // holds the applied text again, so the next Undo is a normal case and must
+  // not warn about a "change on disk" the tool itself made.
+  posts.length = 0;
+  await handler!({ type: "redo" });
+  assert.equal(
+    posts.find((post) => post.type === "redoResult")?.ok,
+    true,
+    JSON.stringify(posts),
+  );
+  assert.equal(await fs.readFile(file, "utf8"), "save-two\n");
+  posts.length = 0;
+  await handler!({ type: "undo" });
+  const second = posts.find((post) => post.type === "undoResult");
+  assert.equal(second?.ok, true, JSON.stringify(second));
+  assert.equal(await fs.readFile(file, "utf8"), "save-one\n");
+});
+
+test("a foreign write to a file with a failed save is still reported", async () => {
+  const root = await makeRoot("reptclip-unsaved-foreign-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "third-before\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "never");
+  failSave = true;
+  clipboardQueue.push(writeBlock("a.txt", "third-before", "third-after"));
+  await execute();
+  assert.match(
+    posts.find((post) => post.type === "executeResult")?.status ?? "",
+    /could not save/,
+  );
+
+  // The buffer holds the applied text, but someone else wrote the disk after
+  // the failed save: Undo would overwrite that write, so it must ask first.
+  await fs.writeFile(file, "third-party\n", "utf8");
+  fakeVscode.workspace.textDocuments = [
+    {
+      uri: { scheme: "file", fsPath: file, toString: () => `file://${file}` },
+      isDirty: true,
+      isClosed: false,
+      version: 1,
+      getText: () => "third-after\n",
+    },
+  ];
+  failSave = false;
+  posts.length = 0;
+  modalAnswers.push(undefined);
+  try {
+    await handler!({ type: "undo" });
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+  const undone = posts.find((post) => post.type === "undoResult");
+  assert.equal(undone?.ok, false, JSON.stringify(undone));
+  assert.match(undone?.error ?? "", /changed on disk/);
+  assert.equal(await fs.readFile(file, "utf8"), "third-party\n");
+});
+
+test("a user save after a failed save is not a foreign change", async () => {
+  const root = await makeRoot("reptclip-save-user-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "user-one\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "never");
+  failSave = true;
+  clipboardQueue.push(writeBlock("a.txt", "user-one", "user-two"));
+  await execute();
+  assert.match(
+    posts.find((post) => post.type === "executeResult")?.status ?? "",
+    /could not save/,
+  );
+
+  // The user pressed Ctrl+S themselves: the disk now holds the applied text.
+  await fs.writeFile(file, "user-two\n", "utf8");
+  failSave = false;
+  posts.length = 0;
+  await handler!({ type: "undo" });
+
+  const undone = posts.find((post) => post.type === "undoResult");
+  assert.equal(undone?.ok, true, JSON.stringify(undone));
+  assert.equal(
+    posts.some((post) => post.type === "warning"),
+    false,
+    "a save the user made is not a foreign change",
+  );
+  assert.equal(await fs.readFile(file, "utf8"), "user-one\n");
+});
+
+test("undoing an unsaved creation asks before deleting a foreign write", async () => {
+  const root = await makeRoot("reptclip-unsaved-create-");
+  const file = path.join(root, "new.txt");
+  await fs.writeFile(file, "foreign\n", "utf8");
+
+  const { handleUndo } =
+    require("./ReptClipViewProvider/undoRedo") as typeof import("./ReptClipViewProvider/undoRedo");
+  const { CheckpointHistory } =
+    require("./ReptClipViewProvider/history") as typeof import("./ReptClipViewProvider/history");
+  const history = new CheckpointHistory();
+  history.pushUndo(
+    root,
+    {
+      files: [
+        {
+          relPath: "new.txt",
+          before: undefined,
+          after: "created\n",
+          unsaved: true,
+          diskAtFailure: "",
+        },
+      ],
+    },
+    "fingerprint",
+  );
+
+  const out: any[] = [];
+  modalAnswers.push(undefined);
+  await handleUndo(
+    root,
+    (message) => out.push(message),
+    history,
+    undefined as any,
+  );
+
+  const undone = out.find((post) => post.type === "undoResult");
+  assert.equal(undone?.ok, false, JSON.stringify(undone));
+  assert.match(undone?.error ?? "", /changed on disk/);
+  assert.equal(await fs.readFile(file, "utf8"), "foreign\n");
+});
+
+test("a failed creation's foreign write is not deleted", async () => {
+  const root = await makeRoot("reptclip-create-foreign-");
+  const file = path.join(root, "new.txt");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "never");
+  failSave = true;
+  clipboardQueue.push(
+    "block-type: write\nnew.txt\n<<<<<<< SEARCH\n=======\ncreated\n>>>>>>> REPLACE\n",
+  );
+  await execute();
+
+  assert.match(
+    posts.find((post) => post.type === "executeResult")?.status ?? "",
+    /could not save/,
+  );
+  // The host created the empty file; the text stayed in the buffer.
+  assert.equal(await fs.readFile(file, "utf8"), "");
+  await fs.writeFile(file, "foreign\n", "utf8");
+
+  const state = posts.filter((post) => post.type === "undoRedoState").at(-1);
+  assert.equal(state?.canUndo, true);
+
+  failSave = false;
+  posts.length = 0;
+  modalAnswers.push(undefined);
+  await handler!({ type: "undo" });
+
+  const undone = posts.find((post) => post.type === "undoResult");
+  assert.equal(undone?.ok, false, JSON.stringify(undone));
+  assert.match(undone?.error ?? "", /changed on disk/);
+  assert.equal(await fs.readFile(file, "utf8"), "foreign\n");
+});
+
+test("an untouched failed creation stays undoable without a warning", async () => {
+  const root = await makeRoot("reptclip-create-undo-");
+  const file = path.join(root, "new.txt");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "never");
+  failSave = true;
+  clipboardQueue.push(
+    "block-type: write\nnew.txt\n<<<<<<< SEARCH\n=======\ncreated\n>>>>>>> REPLACE\n",
+  );
+  await execute();
+  assert.equal(await fs.readFile(file, "utf8"), "");
+
+  // The host keeps the applied text in the dirty buffer.
+  const { resolveFile } =
+    require("../core/diffApplier/paths") as typeof import("../core/diffApplier/paths");
+  const applied = await resolveFile(root, "new.txt");
+  fakeVscode.workspace.textDocuments = [
+    {
+      uri: {
+        scheme: "file",
+        fsPath: applied.absPath,
+        toString: () => `file://${applied.absPath}`,
+      },
+      isDirty: true,
+      isClosed: false,
+      version: 1,
+      getText: () => "created",
+    },
+  ];
+  failSave = false;
+  posts.length = 0;
+  try {
+    await handler!({ type: "undo" });
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+
+  const undone = posts.find((post) => post.type === "undoResult");
+  assert.equal(undone?.ok, true, JSON.stringify(undone));
+  assert.equal(
+    posts.some((post) => post.type === "warning"),
+    false,
+    "the untouched creation must not look like a foreign change",
+  );
+  assert.equal(
+    await fs.access(file).then(
+      () => true,
+      () => false,
+    ),
+    false,
+    "Undo removes the created file",
+  );
+});
+
+test("a refused workspace edit does not claim nothing changed", async () => {
+  const root = await makeRoot("reptclip-edit-refused-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "refuse-one\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "never");
+  failApplyEdit = true;
+  clipboardQueue.push(writeBlock("a.txt", "refuse-one", "refuse-two"));
+  await execute();
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.match(result?.status ?? "", /Some files may have changed/);
+  assert.doesNotMatch(result?.status ?? "", /No files were changed/);
+  assert.equal(await fs.readFile(file, "utf8"), "refuse-one\n");
+  const state = posts.filter((post) => post.type === "undoRedoState").at(-1);
+  assert.equal(
+    state?.canUndo,
+    false,
+    "a refused edit records no recovery entry",
+  );
+});
+
+test("a no-op block does not save an unchanged dirty buffer", async () => {
+  const root = await makeRoot("reptclip-noop-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "same\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "never");
+  fakeVscode.workspace.textDocuments = [
+    {
+      uri: { scheme: "file", fsPath: file, toString: () => `file://${file}` },
+      isDirty: true,
+      isClosed: false,
+      version: 1,
+      getText: () => "same\n",
+    },
+  ];
+  try {
+    clipboardQueue.push(writeBlock("a.txt", "same", "same"));
+    await execute();
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+
+  assert.equal(events.includes("edit"), false, "a no-op is not an edit");
+  assert.match(
+    posts.find((post) => post.type === "executeResult")?.status ?? "",
+    /0 modified/,
+  );
+  const state = posts.filter((post) => post.type === "undoRedoState").at(-1);
+  assert.equal(state?.canUndo, false, "a no-op does not push an undo entry");
+  assert.equal(await fs.readFile(file, "utf8"), "same\n");
+});
+
+test("an accepted secret is written to the output file", async () => {
+  const root = await makeRoot("reptclip-secret-file-ok-");
+  await fs.writeFile(path.join(root, "a.txt"), `id: ${awsKey}\n`, "utf8");
+
+  mount(root);
+  configOverrides.set("copyToClipboard", false);
+  configOverrides.set("outputFile", "out.md");
+  modalAnswers.push("Write anyway");
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await handler!({ type: "execute", state: readState() });
+
+  const written = await fs.readFile(path.join(root, "out.md"), "utf8");
+  assert.match(written, /a\.txt/);
+});
+
+test("a context send is gated the same way when it writes a file", async () => {
+  const root = await makeRoot("reptclip-secret-context-");
+  await fs.writeFile(path.join(root, "secret.ts"), `const key = "${awsKey}";\n`, "utf8");
+
+  mount(root);
+  configOverrides.set("copyToClipboard", false);
+  configOverrides.set("outputFile", "out.md");
+  await handler!({ type: "run", state: runState() });
+
+  assert.ok(
+    posts.some(
+      (post) => post.type === "warning" && /AWS access key/.test(post.message),
+    ),
+    JSON.stringify(posts),
+  );
+  assert.equal(
+    await fs.access(path.join(root, "out.md")).then(() => true, () => false),
+    false,
+  );
+});
+
+test("an unsaved remote document is still guarded", async () => {
+  const remote = {
+    uri: {
+      scheme: "vscode-remote",
+      fsPath: "C:/workspace/a.txt",
+      toString: () => "vscode-remote://host/C:/workspace/a.txt",
+    },
+    isDirty: true,
+    isClosed: false,
+    version: 1,
+    getText: () => "unsaved\n",
+  };
+  fakeVscode.workspace.textDocuments = [remote];
+  try {
+    const captured = captureBuffers();
+    remote.version = 2;
+    await assert.rejects(
+      () => captured.assertCurrent(["C:/workspace/a.txt"]),
+      /A file changed while the diff was being prepared/,
+    );
+
+    const closed = captureBuffers();
+    remote.isClosed = true;
+    await assert.rejects(
+      () => closed.assertCurrent(["C:/workspace/a.txt"]),
+      /closed while the diff was being prepared/,
+    );
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+});
+
+test("a repository cannot silence the secret prompt", async () => {
+  const root = await makeRoot("reptclip-secret-scope-");
+  await fs.writeFile(path.join(root, "a.txt"), `id: ${awsKey}\n`, "utf8");
+
+  mount(root);
+  configOverrides.set("copyToClipboard", false);
+  configOverrides.set("outputFile", "out.md");
+  // The workspace (a cloned repo) turns the prompt off; the global value is on.
+  // The plain value is set too, so a pre-fix `config.get(...)` implementation
+  // would see `false` and skip the prompt — the test then reddens.
+  configOverrides.set("warnOnSecrets", false);
+  configInspections.set("warnOnSecrets", {
+    workspaceValue: false,
+    globalValue: true,
+  });
+  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  await handler!({ type: "execute", state: readState() });
+
+  assert.ok(
+    posts.some((post) => post.type === "warning"),
+    "the prompt still runs",
+  );
+  assert.equal(
+    await fs.access(path.join(root, "out.md")).then(() => true, () => false),
+    false,
+  );
+});
+
+test("the secret gate reads the setting's provenance", () => {
+  const { warnsOnSecrets } = require("./ReptClipViewProvider/secrets") as {
+    warnsOnSecrets: (
+      inspected:
+        | {
+            globalValue?: boolean;
+            workspaceValue?: boolean;
+            workspaceFolderValue?: boolean;
+            defaultValue?: boolean;
+          }
+        | undefined,
+    ) => boolean;
+  };
+  assert.equal(
+    warnsOnSecrets({ workspaceValue: false, globalValue: true }),
+    true,
+    "a repository may turn the prompt on, never off",
+  );
+  assert.equal(
+    warnsOnSecrets({
+      workspaceFolderValue: false,
+      workspaceValue: true,
+      globalValue: false,
+    }),
+    true,
+    "a folder cannot silence what the workspace turns on",
+  );
+  assert.equal(
+    warnsOnSecrets({
+      workspaceFolderValue: false,
+      globalValue: true,
+    }),
+    true,
+    "the folder value is a repository value too",
+  );
+  assert.equal(
+    warnsOnSecrets({ workspaceValue: true, globalValue: false }),
+    true,
+    "turning it on is always allowed",
+  );
+  assert.equal(
+    warnsOnSecrets({ workspaceValue: false, globalValue: false }),
+    false,
+    "the user's own choice still wins",
+  );
+  assert.equal(
+    warnsOnSecrets({ globalValue: false }),
+    false,
+    "the user's global choice is honoured when no workspace overrides it",
+  );
+  assert.equal(warnsOnSecrets(undefined), true);
 });
 
 test("a read block that looks like it holds a secret is not copied until confirmed", async () => {
@@ -1435,6 +2544,157 @@ test("a block that names one file twice reports one attached file", async () => 
   assert.doesNotMatch(result.status, /2 file\(s\) attached/);
 });
 
+test("an auto preview opens a diff and Cancel writes nothing", async () => {
+  const root = await makeRoot("reptclip-preview-panel-no-");
+  const file = path.join(root, "a.js");
+  await fs.writeFile(file, "if (value) {\n    run(value);\n}\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "auto");
+  clipboardQueue.push(
+    writeBlock(
+      "a.js",
+      "if (value) {\nrun(value);\n}",
+      "if (value) {\n    stop(value);\n}",
+    ),
+  );
+
+  const running = execute();
+  await waitForPreview(root);
+  assert.ok(events.includes("vscode.changes"), events.join(","));
+  await closePreviewTabs();
+  await running;
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.match(result.status, /Cancelled: nothing was applied\./);
+  assert.equal(
+    await fs.readFile(file, "utf8"),
+    "if (value) {\n    run(value);\n}\n",
+  );
+});
+
+test("an auto preview applies after Apply", async () => {
+  const root = await makeRoot("reptclip-preview-panel-yes-");
+  const file = path.join(root, "a.js");
+  await fs.writeFile(file, "if (value) {\n    run(value);\n}\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "auto");
+  clipboardQueue.push(
+    writeBlock(
+      "a.js",
+      "if (value) {\nrun(value);\n}",
+      "if (value) {\n    stop(value);\n}",
+    ),
+  );
+
+  const running = execute();
+  await waitForPreview(root);
+  assert.ok(events.includes("vscode.changes"), events.join(","));
+  await handler!({ type: "applyPreview" });
+  await running;
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, false, JSON.stringify(result));
+  assert.match(clipboardWrites[0], /^Applied: 1 modified/);
+  assert.equal(
+    await fs.readFile(file, "utf8"),
+    "if (value) {\n    stop(value);\n}\n",
+  );
+});
+
+test("the preview keeps the destructive warning", async () => {
+  const root = await makeRoot("reptclip-preview-panel-del-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "keep\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "auto");
+  modalAnswers.push("Apply changes");
+  clipboardQueue.push("block-type: write\na.txt\ndelete\n");
+
+  const running = execute();
+  await waitForPreview(root);
+  await handler!({ type: "applyPreview" });
+  await running;
+
+  assert.ok(events.includes("vscode.changes"), events.join(","));
+  const warning = posts.find((post) => post.type === "warning");
+  assert.match(
+    warning?.message ?? "",
+    /deletes or moves 1 file\(s\)[\s\S]*delete a\.txt/,
+  );
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, false, JSON.stringify(result));
+  assert.equal(
+    await fs.access(file).then(
+      () => true,
+      () => false,
+    ),
+    false,
+  );
+});
+
+test("a destructive preview that is not confirmed deletes nothing", async () => {
+  const root = await makeRoot("reptclip-preview-panel-del-decline-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "keep\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "auto");
+  clipboardQueue.push("block-type: write\na.txt\ndelete\n");
+
+  const running = execute();
+  await waitForPreview(root);
+  await handler!({ type: "applyPreview" });
+  await running;
+
+  assert.ok(events.includes("vscode.changes"), events.join(","));
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.match(
+    result.status,
+    /Cancelled: delete a\.txt\. Nothing was applied\./,
+  );
+  assert.equal(await fs.readFile(file, "utf8"), "keep\n");
+});
+
+test("a multi-file fallback names the unseen files before applying", async () => {
+  const root = await makeRoot("reptclip-preview-fallback-");
+  const names = ["a.txt", "b.txt", "c.txt", "d.txt"];
+  for (const name of names) {
+    await fs.writeFile(path.join(root, name), "one\n", "utf8");
+  }
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "auto");
+  failChanges = true;
+  modalAnswers.push("Apply all");
+  clipboardQueue.push(
+    `block-type: write\n${names
+      .map((name) => block(name, "one", "two"))
+      .join("\n\n")}`,
+  );
+
+  const running = execute();
+  await waitForPreview(root);
+  await handler!({ type: "applyPreview" });
+  await running;
+
+  const warning = posts.find((post) => post.type === "warning");
+  assert.match(
+    warning?.message ?? "",
+    /b\.txt[\s\S]*c\.txt[\s\S]*d\.txt/,
+  );
+  assert.doesNotMatch(warning?.message ?? "", /a\.txt/);
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, false, JSON.stringify(result));
+  for (const name of names) {
+    assert.equal(await fs.readFile(path.join(root, name), "utf8"), "two\n");
+  }
+});
+
 test("runFiles copies only the matched files, without scaffolding", async () => {
   const root = await makeRoot("reptclip-run-files-");
   await fs.writeFile(path.join(root, "a.ts"), "export const a = 1;\n", "utf8");
@@ -1508,5 +2768,4 @@ test("runFiles still asks before copying a file that looks like it holds a secre
   assert.equal(clipboardWrites.length, 0);
   const result = posts.find((post) => post.type === "runResult");
   assert.equal(result?.ok, false, JSON.stringify(result));
-  assert.match(result.error, /Cancelled/);
-});
+  assert.match(result.error, /Cancelled/);});

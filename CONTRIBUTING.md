@@ -21,6 +21,24 @@ Found a bug? You can open a PR directly — no need to file an issue first. Plea
 
 For anything beyond a bug fix, please open an issue first to discuss the approach. Once there's agreement, go ahead and open a PR, referencing the issue.
 
+## Writing a PR description
+
+The diff is not the explanation. Start with the three-line opener, then expand
+in the sections below:
+
+**What** — the behaviour before and after, one sentence.
+**Where** — `file:line` for each claim; the reading order, not the whole file.
+**How to check** — copy-paste commands or UI steps and the expected output.
+
+1. **What and why** (at most five lines): the user-visible behaviour before and after.
+2. **Where to look**: a table with file -> what changed -> the test that pins it.
+3. **How to verify**: copy-paste commands or UI steps, with expected output.
+4. **Compatibility and risks**: the VS Code floor and behaviour not covered by tests.
+5. **Follow-ups**: what was left out and why.
+
+One topic per PR. Quote hunks instead of whole files. Every claim has a
+`file:line` or a test name. UI changes carry a screenshot or a short recording.
+
 # Setup instructions
 
 ```bash
