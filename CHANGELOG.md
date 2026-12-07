@@ -2,6 +2,31 @@
 
 Selected highlights; dates are the tagged commits' dates. Directly linked commits are by [EffessDev](https://github.com/effessdev); PR authors are named below.
 
+## [v4.1.0] - 2026-12-07
+
+### Added
+
+- list .agent/skills in initial context
+- Add `clear` command to Write Blocks
+
+### Docs
+
+- update headings in README
+- document the ReptClip status line feature
+
+### Chore
+
+- Replace grepts dependency with project-owned grep implementation
+- Remove aiInstructionsLineThreshold setting
+- show root dir name in project information
+- update ai-instructions
+- Merge branch 'main' of https://github.com/effessdev/reptclip-vscode
+- make changelog audience and AI generation configurable by @nyaomaru in [#54](https://github.com/effessdev/reptclip/pull/54)
+- convert settings to list instead of table
+
+[v4.1.0]: https://github.com/effessdev/reptclip/compare/v4.0.0...HEAD
+**Full Changelog**: https://github.com/effessdev/reptclip/compare/v4.0.0...HEAD
+
 ## [v4.0.0](https://github.com/effessdev/reptclip/compare/v3.2.0...v4.0.0) - 2026-12-06
 
 - **BREAKING:** Move per-project state out of VS Code's global storage into a hidden `.reptclip` folder in the project itself (panel UI state, the last-applied fingerprint, and undo/redo checkpoint stacks), with a new `reptclip.storeProjectState` setting and an explicit "ReptClip: Initialize Project" command that creates the folder and adds it to `.gitignore`. ([source](https://github.com/effessdev/reptclip/commit/ac1afbd))
