@@ -32,6 +32,8 @@ export interface BuildMarkdownInput {
   lineCounts?: Record<string, number | undefined>;
   /** Maximum line count described by the built-in AI instructions. */
   aiInstructionsLineThreshold?: number;
+  /** Name of the project's root folder, shown above the file listing. */
+  rootDirName?: string;
   /** Appends custom Markdown below the built-in or overridden AI instructions. */
   additionalAiInstructions?: string;
 }
@@ -82,6 +84,14 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
   }
 
   if (input.includeStructure) {
+    const projectParts: string[] = [];
+
+    if (input.rootDirName) {
+      projectParts.push(
+        `## Project root directory name\n\n${input.rootDirName}`,
+      );
+    }
+
     const lines = input.lineCounts
       ? input.allFiles.map((file) => {
           const count = input.lineCounts![file];
@@ -93,9 +103,9 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
     const unignoredDescription = input.lineCounts
       ? "A list of the relative paths of all files not excluded by `.gitignore` or `.reptclipignore` are shown in this section. The `.reptclipignore` file follows the same syntax and rules as `.gitignore`, but its exclusions apply only to ReptClip VS Code extension, applied on top of what `.gitignore` already excludes. The number in parentheses after a file is its raw line count (including blank lines). Binary or unreadable files are listed without a line count. Ignored files are completely hidden from you."
       : "A list of the relative paths of all files not excluded by `.gitignore` or `.reptclipignore`.";
-    const projectParts = [
+    projectParts.push(
       `## Un-ignored files in the project\n\n${unignoredDescription}\n\n${fence}\n${listing}\n${fence}`,
-    ];
+    );
 
     const projectInstructions = input.projectInstructions?.trim();
     if (projectInstructions) {
@@ -108,9 +118,7 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
       );
     }
 
-    parts.push(
-      `# Project-specific instructions\n\n${projectParts.join("\n\n")}`,
-    );
+    parts.push(`# Project information\n\n${projectParts.join("\n\n")}`);
   }
 
   if (input.includeFiles) {

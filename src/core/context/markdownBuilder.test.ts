@@ -27,7 +27,7 @@ test("buildMarkdown omits file sections when includeFiles is false", () => {
     includeFiles: false,
   });
 
-  assert.ok(markdown.includes("# Project-specific instructions"));
+  assert.ok(markdown.includes("# Project information"));
   assert.ok(!markdown.includes("# Attached files"));
   assert.ok(!markdown.includes("## src/a.ts"));
 });
@@ -43,7 +43,7 @@ test("buildMarkdown includes the enabled sections and omits the disabled ones", 
     includePromptTail: true,
   });
 
-  assert.ok(markdown.includes("# Project-specific instructions"));
+  assert.ok(markdown.includes("# Project information"));
   assert.ok(markdown.includes("# AI instructions"));
   assert.ok(markdown.includes("# Attached files"));
   assert.ok(markdown.includes("## src/a.ts"));
@@ -59,7 +59,7 @@ test("buildMarkdown includes the enabled sections and omits the disabled ones", 
     includePromptTail: false,
   });
 
-  assert.ok(!trimmed.includes("# Project-specific instructions"));
+  assert.ok(!trimmed.includes("# Project information"));
   assert.ok(!trimmed.includes("# AI instructions"));
   assert.ok(!trimmed.includes("# Attached files"));
   assert.ok(!trimmed.includes("## src/a.ts"));
@@ -313,7 +313,7 @@ test("buildMarkdown adds project-specific instructions below AI instructions whe
   });
 
   const aiAt = markdown.indexOf("# AI instructions");
-  const projectAt = markdown.indexOf("# Project-specific instructions");
+  const projectAt = markdown.indexOf("# Project information");
   assert.ok(aiAt >= 0);
   assert.ok(projectAt > aiAt);
   assert.ok(markdown.includes("## Project rules"));
@@ -348,9 +348,9 @@ test("buildMarkdown includes project-specific instructions when Project info is 
     projectInstructions: "## Project rules",
   });
 
-  assert.ok(markdown.includes("# Project-specific instructions"));
+  assert.ok(markdown.includes("# Project information"));
   assert.ok(markdown.includes("## Project rules"));
-  assert.ok(markdown.includes("# Project-specific instructions"));
+  assert.ok(markdown.includes("# Project information"));
   assert.ok(!markdown.includes("# AI instructions"));
 });
 
@@ -400,5 +400,8 @@ test("buildMarkdown removes HTML comments from configured AI instructions", () =
       "<!-- hidden metadata -->\n# Rules\n\nKeep <!-- an inline note -->this text.",
   });
 
-  assert.equal(markdown, "# AI instructions\n\n## AI instructions from ReptClip\n\n### Rules\n\nKeep this text.\n");
+  assert.equal(
+    markdown,
+    "# AI instructions\n\n## AI instructions from ReptClip\n\n### Rules\n\nKeep this text.\n",
+  );
 });

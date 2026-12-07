@@ -385,6 +385,7 @@ async function buildContext(
     aiInstructionsLineThreshold: options.aiInstructionsLineThreshold,
     additionalAiInstructions: options.additionalAiInstructions,
     projectInstructions: options.projectInstructions,
+    rootDirName: path.basename(rootDir),
   });
 
   return {

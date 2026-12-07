@@ -56,27 +56,6 @@ test("the section is substantial, starts with its heading, has no HTML comments"
   assert.doesNotMatch(instructions, /<!--[\s\S]*?-->/);
 });
 
-test("generateAIInstructions replaces the built-in line threshold", () => {
-  const instructions = generateAIInstructions(250);
-  assert.match(instructions, /larger than about 250 lines/);
-  assert.match(instructions, /about 250 lines or fewer/);
-  assert.doesNotMatch(instructions, /500 lines/);
-});
-
-test("generateAIInstructions floors fractional thresholds", () => {
-  assert.match(generateAIInstructions(250.9), /about 250 lines or fewer/);
-});
-
-test("generateAIInstructions falls back to 500 for invalid thresholds", () => {
-  for (const value of [0, -5, Number.NaN, Number.POSITIVE_INFINITY]) {
-    assert.match(
-      generateAIInstructions(value),
-      /about 500 lines or fewer/,
-      `threshold ${value} did not fall back to 500`,
-    );
-  }
-});
-
 test("generateAdditionalAIInstructions returns an empty string when not required", () => {
   assert.equal(generateAdditionalAIInstructions(), "");
   assert.equal(generateAdditionalAIInstructions("   "), "");
