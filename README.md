@@ -36,13 +36,89 @@ Copy the code block, and click **Execute Block**. There are two types of blocks:
 
 Clicking Execute will execute whatever that block was meant to do, and writes the output back to your clipboard. Paste it back to the chatbot to continue to your next task. Undo and Redo are available for applied Edit Blocks.
 
+## Table of contents
+
+- [ReptClip](#reptclip)
+  - [Getting started](#getting-started)
+    - [Step 1: Click the "Initial Context" button](#step-1-click-the-initial-context-button)
+    - [Step 2: Paste it into your chatbot, type the prompt, and hit Send](#step-2-paste-it-into-your-chatbot-type-the-prompt-and-hit-send)
+    - [Step 3: Execute the response](#step-3-execute-the-response)
+  - [Table of contents](#table-of-contents)
+  - [Features](#features)
+    - [Zero runtime dependencies](#zero-runtime-dependencies)
+    - [UI state is stored project-wise in a .reptclip folder](#ui-state-is-stored-project-wise-in-a-reptclip-folder)
+    - [Project state is stored in a .reptclip folder](#project-state-is-stored-in-a-reptclip-folder)
+    - [Adaptive UI](#adaptive-ui)
+    - [Status line](#status-line)
+    - [Initial context customization](#initial-context-customization)
+    - [Add project-specific instructions via REPTCLIP.md](#add-project-specific-instructions-via-reptclipmd)
+    - [Add skills via .agent/skills](#add-skills-via-agentskills)
+    - [Add custom AI instructions](#add-custom-ai-instructions)
+    - [Rough token estimate](#rough-token-estimate)
+    - [Write context to a file and disable clipboard](#write-context-to-a-file-and-disable-clipboard)
+    - [Attach files to the context](#attach-files-to-the-context)
+    - [Exclude certain files from attached files](#exclude-certain-files-from-attached-files)
+    - [Live suggestions and syntax highlighting](#live-suggestions-and-syntax-highlighting)
+    - [Grandular control over the order of attached files](#grandular-control-over-the-order-of-attached-files)
+    - [Enter inside "Files to include" or "Files to exclude" copies only the files](#enter-inside-files-to-include-or-files-to-exclude-copies-only-the-files)
+    - [Flexible execute-block clipboard parsing](#flexible-execute-block-clipboard-parsing)
+    - [Executing edit blocks](#executing-edit-blocks)
+    - [Letting the chatbot read more context](#letting-the-chatbot-read-more-context)
+    - [Undo and redo applied Edit Blocks](#undo-and-redo-applied-edit-blocks)
+  - [Safety features](#safety-features)
+    - [ReptClip only touches the files tracked by Git](#reptclip-only-touches-the-files-tracked-by-git)
+    - [Only files not excluded by the supported ignore sources are ever considered](#only-files-not-excluded-by-the-supported-ignore-sources-are-ever-considered)
+    - [An opt-in setting can let .reptclipignore reclaim git-ignored files](#an-opt-in-setting-can-let-reptclipignore-reclaim-git-ignored-files)
+    - [.gitignore (or .reptclipignore) is a noise filter, not a secret filter](#gitignore-or-reptclipignore-is-a-noise-filter-not-a-secret-filter)
+    - [.git is always excluded, at any depth](#git-is-always-excluded-at-any-depth)
+    - [Every embedded file passes through one shared "embedding guard," with no way around it](#every-embedded-file-passes-through-one-shared-embedding-guard-with-no-way-around-it)
+    - [Oversized, binary, and non-UTF-8 files are skipped automatically](#oversized-binary-and-non-utf-8-files-are-skipped-automatically)
+    - [Embedded file content can't break out of its own code fence](#embedded-file-content-cant-break-out-of-its-own-code-fence)
+    - [Read blocks use the same guarded pipeline as context generation](#read-blocks-use-the-same-guarded-pipeline-as-context-generation)
+    - [Outlines come from the editor's own language server](#outlines-come-from-the-editors-own-language-server)
+    - [Text that looks like a secret asks before it is copied](#text-that-looks-like-a-secret-asks-before-it-is-copied)
+    - [Search patterns are sandboxed](#search-patterns-are-sandboxed)
+    - [A slow search gets a second chance before it fails](#a-slow-search-gets-a-second-chance-before-it-fails)
+    - [Execute reads the clipboard the instant you click](#execute-reads-the-clipboard-the-instant-you-click)
+    - [Applying an Edit Block is all-or-nothing](#applying-an-edit-block-is-all-or-nothing)
+    - [SEARCH blocks support fuzzy matching](#search-blocks-support-fuzzy-matching)
+    - [The edit Block is shown as a diff before it is applied](#the-edit-block-is-shown-as-a-diff-before-it-is-applied)
+    - [Dirty editor buffers win over the disk copy](#dirty-editor-buffers-win-over-the-disk-copy)
+    - [If a file changes underneath while the Edit Block is being prepared](#if-a-file-changes-underneath-while-the-edit-block-is-being-prepared)
+    - [An Edit Block can only write files that aren't gitignored](#an-edit-block-can-only-write-files-that-arent-gitignored)
+    - [Text that looks like a secret asks before it is copied](#text-that-looks-like-a-secret-asks-before-it-is-copied-1)
+    - [.git is always refused](#git-is-always-refused)
+    - [A Windows NTFS alternate-data-stream alias can't bypass a .gitignore rule](#a-windows-ntfs-alternate-data-stream-alias-cant-bypass-a-gitignore-rule)
+    - [Editing, creating, deleting, or moving a .gitignore or .reptclipignore file asks for confirmation first](#editing-creating-deleting-or-moving-a-gitignore-or-reptclipignore-file-asks-for-confirmation-first)
+    - [An Edit Block path must stay inside the workspace, even through symlinks and junctions](#an-edit-block-path-must-stay-inside-the-workspace-even-through-symlinks-and-junctions)
+    - [Inserted lines follow the file's line endings](#inserted-lines-follow-the-files-line-endings)
+    - [A ======= line in the REPLACE half asks for confirmation](#a--line-in-the-replace-half-asks-for-confirmation)
+    - [The last applied Edit Block won't be silently re-applied](#the-last-applied-edit-block-wont-be-silently-re-applied)
+    - [Every change lands as one atomic edit](#every-change-lands-as-one-atomic-edit)
+    - [Apply, Undo, and Redo can't interleave](#apply-undo-and-redo-cant-interleave)
+    - [Undo and Redo check for changes you'd lose first](#undo-and-redo-check-for-changes-youd-lose-first)
+    - [A failed Undo or Redo doesn't cost you the checkpoint](#a-failed-undo-or-redo-doesnt-cost-you-the-checkpoint)
+    - [Applying a new Edit Block clears the redo stack](#applying-a-new-edit-block-clears-the-redo-stack)
+  - [UI](#ui)
+  - [Settings](#settings)
+  - [Frequently Asked Questions (FAQs)](#frequently-asked-questions-faqs)
+  - [A little behind-the-scenes](#a-little-behind-the-scenes)
+
+<a id="features"></a>
+
 ## Features
+
+<a id="zero-runtime-dependencies"></a>
 
 ### Zero runtime dependencies
 
 ReptClip has no runtime dependencies of its own: it doesn't need Git, `grep`, or anything else installed, and it works even without a `.git` folder (though without one there's nothing to scope the project to or revert to). All ignore-rule parsing, searching, and applying Edit Blocks happen in-process.
 
+<a id="ui-state-is-stored-project-wise-in-a-reptclip-folder"></a>
+
 ### UI state is stored project-wise in a .reptclip folder
+
+<a id="project-state-is-stored-in-a-reptclip-folder"></a>
 
 ### Project state is stored in a .reptclip folder
 
@@ -62,9 +138,13 @@ A few things to know:
 - If you don't initialize, your settings still work during the session, but nothing is saved, and you lose undo/redo history as soon as VS Code reloads.
 - To disable this entirely, turn off `reptclip.storeProjectState`. Simply not initializing the project has the same effect — this setting is for when you already have a `.reptclip` folder in your project and want to make sure ReptClip never touches it.
 
+<a id="adaptive-ui"></a>
+
 ### Adaptive UI
 
 You can dock the ReptClip tab in the bottom panel, the sidebar, or right below the Explorer, keeping ReptClip, your files, and the terminal all in view at the same time. The ReptClip UI will adapt to fit the location. It takes a very minimal amount of space, especially when Files is turned off.
+
+<a id="status-line"></a>
 
 ### Status line
 
@@ -80,6 +160,8 @@ The status line beside the buttons reports what ReptClip is doing and what it pr
 - **For failures and refusals:** the line is marked as an error and explains the reason, including clipboard/output-file failures, invalid blocks, secret-copy cancellation, conflicts, an apply already in progress, or a preview that could not be opened.
 
 The status is an activity and result summary; it is not a notification replacement. For example, a copy or write failure is included in the status message, and an open preview is handled from the panel or VS Code status-bar entry rather than by a notification.
+
+<a id="initial-context-customization"></a>
 
 ### Initial context customization
 
@@ -154,11 +236,15 @@ You can type your prompt in the `# Prompt` section. It's left empty.
 
 To view the full contents of the "AI instructions" section, see [aiInstructions.ts](./src/core/context/aiInstructions.ts).
 
+<a id="add-project-specific-instructions-via-reptclipmd"></a>
+
 ### Add project-specific instructions via REPTCLIP.md
 
 Create a `REPTCLIP.md` file in the project root to include persistent project instructions in generated initial context. ReptClip adds the file under `## Project specific instructions from user` inside `# Project-specific instructions` when Project info is enabled. Nested `REPTCLIP.md` files are not included.
 
 This feature is enabled by default with `reptclip.includeProjectInstructions`. It requires the **Project info** checkbox to be enabled.
+
+<a id="add-skills-via-agentskills"></a>
 
 ### Add skills via .agent/skills
 
@@ -188,6 +274,8 @@ The initial context lists each skill under `## Skills` inside `# Project-specifi
 
 This feature is enabled by default with `reptclip.includeSkills`.
 
+<a id="add-custom-ai-instructions"></a>
+
 ### Add custom AI instructions
 
 Set `reptclip.additionalAiInstructions` in VS Code settings to append your own Markdown under `## AI instructions from the user`, inside `# AI instructions`. Leave the setting empty to omit that subsection. ReptClip lowers all headings outside code fences until the highest heading is level 3.
@@ -196,27 +284,39 @@ This custom section is omitted when the **AI instructions** checkbox is disabled
 
 If the additional instructions contain at least one level 1 ATX heading (`# Heading`), ReptClip lowers every heading outside code fences by one level before adding it to the context. For example, `# Rules` becomes `## Rules` and `## Details` becomes `### Details`. Headings already inside code fences are unchanged.
 
+<a id="rough-token-estimate"></a>
+
 ### Rough token estimate
 
 After generating context via the "Context" button, copying files with Enter, or executing a read block, the status area shows a rough estimate of its token count (e.g. `~1.2K token(s)` or `~1.2M token(s)`), computed as characters divided by 4: a quick ballpark for how much of a chatbot's context window the output will use, not an exact count for any particular model's tokenizer.
+
+<a id="write-context-to-a-file-and-disable-clipboard"></a>
 
 ### Write context to a file and disable clipboard
 
 Specify the relative or absolute path to the target file in the `reptclip.outputFile` setting to write the output to that file. A path outside the workspace is honored only when the setting comes from user settings; a workspace setting may only write inside the project. If you only need to write output to a file, you can disable the `reptclip.copyToClipboard` setting to make everything exclusive to Files.
 
+<a id="attach-files-to-the-context"></a>
+
 ### Attach files to the context
 
 Turn on the "Files" checkbox to show the inputs to attach files. Enter the relative path to the file you want to attach, or type a glob pattern to match multiple files (e.g., `**/*.py` matches all Python files).
 
+<a id="exclude-certain-files-from-attached-files"></a>
+
 ### Exclude certain files from attached files
 
 Enable the `reptclip.showExcludeField` setting to show a "Files to exclude from attached files" textarea. The files that match this textarea are removed from the attached files.
+
+<a id="live-suggestions-and-syntax-highlighting"></a>
 
 ### Live suggestions and syntax highlighting
 
 Both "Files to include" and "Files to exclude" text areas get **live suggestion dropdowns** and **syntax highlighting**: a pattern in "Files to attach" turns **green** once it matches at least one file and **yellow** if it matches none, while in "Files to exclude" green means it matches at least one _attached_ file.
 
 While the suggestion dropdown is open, Enter/Tab _accepts_ the highlighted file instead, and `Shift + Enter` always inserts a newline.
+
+<a id="grandular-control-over-the-order-of-attached-files"></a>
 
 ### Grandular control over the order of attached files
 
@@ -234,6 +334,8 @@ This gives the following order:
 
 `src/secret.py` and all files in the `src/tests/` folder are not attached.
 
+<a id="enter-inside-files-to-include-or-files-to-exclude-copies-only-the-files"></a>
+
 ### Enter inside "Files to include" or "Files to exclude" copies only the files
 
 Press Enter in either text area to copy just the files they match, without reaching for a button. Unlike the "Initial Context" button, this copies **only** the attached files: no AI instructions, no project-specific instructions, and no project info.
@@ -245,13 +347,19 @@ The output is a `# Attached files` heading followed by one `## <path>` section p
 - **Status line:** it says that only the files were copied, followed by the number of files and a rough token estimate, e.g. `Files copied to clipboard (files only: no AI instructions or project info). 3 file(s), ~1.2K token(s).`
 - **Nothing matches:** you get an error and your clipboard is left untouched, so an empty box never overwrites what you had copied.
 
+<a id="flexible-execute-block-clipboard-parsing"></a>
+
 ### Flexible execute-block clipboard parsing
 
 Execute accepts either a plain block or one wrapped in a Markdown code fence. The fence may use 3 or more backticks or tildes and an arbitrary info string, and the body remains unchanged. Headers tolerate decoration such as bold, inline code, list markers, or blockquotes, and `read`/`write` matching is case-insensitive: `block-type: read`, `BLOCK-TYPE: READ`, and mixed-case variants are accepted. Multiple pasted blocks and incomplete or mismatched fences are rejected.
 
+<a id="executing-edit-blocks"></a>
+
 ### Executing edit blocks
 
 When you click **Execute** with a `block-type: write` block on your clipboard, ReptClip sends the block body through the Search/Replace pipeline and applies the changes to your files. The changes can rename, move, delete, and edit files in your project.
+
+<a id="letting-the-chatbot-read-more-context"></a>
 
 ### Letting the chatbot read more context
 
@@ -259,15 +367,23 @@ If the chatbot needs to see more of the project mid-conversation, whether that's
 
 Copy the entire block, including its header, and click **Execute**. ReptClip validates the block up front (so a bad path or unsupported option is reported before anything runs), then routes its body through the cat/outline/grep/read-lines pipeline. The result is put back on the clipboard and/or written to the "Output file", ready to paste back to the chatbot. While a search is running, the status area shows live progress as a percentage. Once finished, it reports how many files were read and how many searches matched, along with a rough token estimate.
 
+<a id="undo-and-redo-applied-edit-blocks"></a>
+
 ### Undo and redo applied Edit Blocks
 
 Next to the status message, **Undo** and **Redo** buttons step backward and forward through your last 10 applied Edit Blocks (each **Execute** click that applies an edit block counts as one checkpoint). Undo restores every file touched by that Edit Block to its exact pre-apply state, including recreating a file the Edit Block deleted, or deleting one it created, and Redo reverses that. Both buttons are greyed out when there's nothing to step to. This history is separate from your regular per-file `Ctrl + Z` undo.
 
+<a id="safety-features"></a>
+
 ## Safety features
+
+<a id="reptclip-only-touches-the-files-tracked-by-git"></a>
 
 ### ReptClip only touches the files tracked by Git
 
 Anything your `.gitignore` files (at any depth) exclude is completely off-limits, for reading, searching, writing, creating, deleting, whatever. A `.reptclipignore` file (same syntax, works the same way) lets you exclude additional files on top of that, and a negation in it can only re-include files git does not ignore — unless you opt in to the override described below. So if anything does go wrong anyway, you can revert to the last commit.
+
+<a id="only-files-not-excluded-by-the-supported-ignore-sources-are-ever-considered"></a>
 
 ### Only files not excluded by the supported ignore sources are ever considered
 
@@ -276,6 +392,8 @@ Rules are layered the way git does: `$GIT_COMMON_DIR/info/exclude` (scoped to th
 This applies even when the panel is opened on a subdirectory: the file walk itself starts from the real, symlink-resolved repository root (so a symlinked or junctioned parent still finds the repo above it), and rules are inherited from there. `core.ignorecase` is read from the repository's git config, or, if it isn't set, detected by probing the filesystem itself; symlinks are never followed during the walk, and a `.gitignore`/`.reptclipignore` that is itself a symlink is skipped, matching git's own behaviour.
 
 Two git sources are deliberately **not** read: `core.excludesFile` and `include.path`. A file ignored only through one of those is still considered, so don't rely on a global excludes file alone.
+
+<a id="an-opt-in-setting-can-let-reptclipignore-reclaim-git-ignored-files"></a>
 
 ### An opt-in setting can let .reptclipignore reclaim git-ignored files
 
@@ -291,9 +409,13 @@ The setting is declared per folder, but the reads use the workspace configuratio
 
 The override is read-only. It changes what "Context" and `block-type: read` blocks may read; an Edit Block still cannot write a file the repository ignores.
 
+<a id="gitignore-or-reptclipignore-is-a-noise-filter-not-a-secret-filter"></a>
+
 ### .gitignore (or .reptclipignore) is a noise filter, not a secret filter
 
 A `.env` or key file that isn't listed there is embedded verbatim and ends up in the chatbot and on the clipboard. Keep secrets ignored, or name them in **Files to exclude**. Opening the panel on a folder that git itself ignores gives an empty file list, since git wouldn't track files there either — unless the override below is on and a `.reptclipignore` negation re-includes it.
+
+<a id="git-is-always-excluded-at-any-depth"></a>
 
 ### .git is always excluded, at any depth
 
@@ -301,11 +423,15 @@ Regardless of `.gitignore` content, `.git` is always excluded at any depth: not 
 
 ReptClip's own `.reptclip` state folder is treated the same way: it is never listed, searched, attached or read into the context, at any depth, and no ignore file can re-include it.
 
+<a id="every-embedded-file-passes-through-one-shared-embedding-guard-with-no-way-around-it"></a>
+
 ### Every embedded file passes through one shared "embedding guard," with no way around it
 
 Absolute paths, and paths resolving outside the project root, are rejected; a symlink inside the project pointing outside it (or to an ignored file, or into `.git`) is rejected based on where it actually resolves, not its lexical name.
 
 This is the single chokepoint every file read passes through, so no individual feature and no hand-written path list can bypass it.
+
+<a id="oversized-binary-and-non-utf-8-files-are-skipped-automatically"></a>
 
 ### Oversized, binary, and non-UTF-8 files are skipped automatically
 
@@ -313,17 +439,25 @@ They are replaced by a descriptive placeholder in the output (limit: 1 MB; binar
 
 Up to 32 files are read, or line-counted, concurrently.
 
+<a id="embedded-file-content-cant-break-out-of-its-own-code-fence"></a>
+
 ### Embedded file content can't break out of its own code fence
 
 Each file's fence is made one backtick longer than the longest backtick run already inside that file, so a file's own content can never prematurely close the section it's embedded in.
+
+<a id="read-blocks-use-the-same-guarded-pipeline-as-context-generation"></a>
 
 ### Read blocks use the same guarded pipeline as context generation
 
 A `block-type: read` block uses the same `.gitignore` enforcement, size/binary guards, and Markdown builder as context generation, so there is no separate implementation for it to slip through. A `block-type: write` block is routed to the Search/Replace pipeline instead.
 
+<a id="outlines-come-from-the-editors-own-language-server"></a>
+
 ### Outlines come from the editor's own language server
 
 `outline <path>` asks VS Code for the file's symbol list (the same one the Outline view and breadcrumbs use) and prints it as one line per symbol: kind, qualified name, declaration line. Nothing is re-implemented per language, so every language with a working language server — TypeScript, Pylance, rust-analyzer, clangd — is covered the moment that server answers. If there is no server, the server is still starting, or it does not answer within about a second, the command returns the file's full text instead and says so at the top of the section: a block never fails just because an outline is unavailable. If the file changed between the outline and a later `read-lines`, that section carries a note, above the code, saying the line numbers may have moved.
+
+<a id="text-that-looks-like-a-secret-asks-before-it-is-copied"></a>
 
 ### Text that looks like a secret asks before it is copied
 
@@ -335,11 +469,15 @@ The scan does not trust the fences to decide whether to look: every line is chec
 
 The scan is a heuristic, not a guarantee: it knows the shapes listed above, and a credential in an unusual format can still pass. It also errs toward silence: an unquoted YAML value (`password: abcd1234efgh5678`) and a bearer token without a digit are not flagged, and only values with a digit are treated as secrets.
 
+<a id="search-patterns-are-sandboxed"></a>
+
 ### Search patterns are sandboxed
 
 A pattern shaped for catastrophic backtracking (e.g. `(a+)+`) is refused outright before it runs, and every search batch executes inside an isolated, time-boxed sandbox, so even an unexpected runaway pattern is forcibly stopped instead of freezing the editor.
 
 Every match is also re-checked through the same embedding guard, re-validated as proper UTF-8, and dropped if its matched line contains a NUL byte.
+
+<a id="a-slow-search-gets-a-second-chance-before-it-fails"></a>
 
 ### A slow search gets a second chance before it fails
 
@@ -347,9 +485,13 @@ Rather than one uninterruptible call against the full 15-second bound, it's spli
 
 If the deadline is reached, you're asked whether to continue; accepting doubles the remaining time and picks up from that same batch, keeping every earlier batch's results, while declining ends the search with the same error as before.
 
+<a id="execute-reads-the-clipboard-the-instant-you-click"></a>
+
 ### Execute reads the clipboard the instant you click
 
 Execute acts on the entire block that was on the clipboard at that moment, including its `block-type` header, not on anything a later confirmation dialog might let you change in the meantime.
+
+<a id="applying-an-edit-block-is-all-or-nothing"></a>
 
 ### Applying an Edit Block is all-or-nothing
 
@@ -357,11 +499,15 @@ If any SEARCH block fails to validate (no match, not unique, edits a deleted fil
 
 Deleting or moving ordinary files asks for confirmation first, and the dialog lists the affected paths (up to eight, then a count). Set **ReptClip: Confirm Destructive Operations** (`reptclip.confirmDestructiveOperations`) to `false` to silence this ordinary delete/move/rename confirmation; that setting controls only the dialog, so the preview described below still runs. If one of those files changes while confirmation is open, the whole diff is cancelled instead of applying a stale plan. The preview does not replace this dialog: when a delete or move is previewed, the dialog still asks after you approve the diff. A move into or out of an ignore file is always confirmed by the ignore-file dialog instead, and its contents are read after that dialog.
 
+<a id="search-blocks-support-fuzzy-matching"></a>
+
 ### SEARCH blocks support fuzzy matching
 
 They try an exact match first and only then fall back to tolerant matching: line-ending differences (CRLF/LF), trailing whitespace, shifted indentation, and tabs-vs-spaces.
 
 A unique match is still required at every level. The number of fuzzy SEARCH blocks (did not match the file byte-for-byte) will be displayed.
+
+<a id="the-edit-block-is-shown-as-a-diff-before-it-is-applied"></a>
 
 ### The edit Block is shown as a diff before it is applied
 
@@ -375,11 +521,15 @@ If the diff cannot be opened at all, nothing is applied and the status says so; 
 
 Set **ReptClip: Preview Before Apply** (`reptclip.previewBeforeApply`) to `always` (the default) to review every write block, to `auto` to see the diff only for a fuzzy match, a delete or move, or a change to more than three files, or to `never` to apply immediately and rely on Undo.
 
+<a id="dirty-editor-buffers-win-over-the-disk-copy"></a>
+
 ### Dirty editor buffers win over the disk copy
 
 If a file is open with unsaved changes, matching and the checkpoint use the buffer, so a block that only exists in the editor is found and the unrelated unsaved lines are kept.
 
 Nothing is matched against a stale copy anymore.
+
+<a id="if-a-file-changes-underneath-while-the-edit-block-is-being-prepared"></a>
 
 ### If a file changes underneath while the Edit Block is being prepared
 
@@ -387,11 +537,15 @@ If you keep typing, or something else edits it, the apply aborts harmlessly inst
 
 This is checked more than once, right up to the moment of the final write.
 
+<a id="an-edit-block-can-only-write-files-that-arent-gitignored"></a>
+
 ### An Edit Block can only write files that aren't gitignored
 
 This is enforced by the exact same guard that governs reading, so whatever is off-limits for context (including `.gitignore` and `$GIT_DIR/info/exclude`) is off-limits for Edit Blocks too, including through a symlink or junction.
 
 This has no override: if a path is ignored, writing it is refused outright.
+
+<a id="text-that-looks-like-a-secret-asks-before-it-is-copied-2"></a>
 
 ### Text that looks like a secret asks before it is copied
 
@@ -403,15 +557,21 @@ The scan does not trust the fences to decide whether to look: every line is chec
 
 The scan is a heuristic, not a guarantee: it knows the shapes listed above, and a credential in an unusual format can still pass. It also errs toward silence: an unquoted YAML value (`password: abcd1234efgh5678`) and a bearer token without a digit are not flagged, and only values with a digit are treated as secrets.
 
+<a id="git-is-always-refused"></a>
+
 ### .git is always refused
 
 At any depth, regardless of `.gitignore` content, `.git` is always refused. Git executes content from there (hooks, aliases, `core.fsmonitor`), so an Edit Block must never be able to write to it.
 
 The `.reptclip` state folder is refused the same way (also through a symlink or junction), so a chatbot cannot tamper with the saved panel state or the "already applied" hash.
 
+<a id="a-windows-ntfs-alternate-data-stream-alias-cant-bypass-a-gitignore-rule"></a>
+
 ### A Windows NTFS alternate-data-stream alias can't bypass a .gitignore rule
 
 `.env::$DATA` refers to the same file as `.env`, so an Edit Block targeting that alias is checked against `.gitignore` as if it were the plain path.
+
+<a id="editing-creating-deleting-or-moving-a-gitignore-or-reptclipignore-file-asks-for-confirmation-first"></a>
 
 ### Editing, creating, deleting, or moving a .gitignore or .reptclipignore file asks for confirmation first
 
@@ -421,21 +581,29 @@ A hard link cannot be used as a shortcut either: an Edit Block refuses to edit a
 
 Undo and redo restore a state you already confirmed, so they do not ask again.
 
+<a id="an-edit-block-path-must-stay-inside-the-workspace-even-through-symlinks-and-junctions"></a>
+
 ### An Edit Block path must stay inside the workspace, even through symlinks and junctions
 
 Edit Block paths are resolved with `fs.realpath` before anything is written, including dangling links, and resolved again immediately before the edit, so a directory swapped for a link while a dialog is open cannot carry the write outside.
 
 Hard links are not followed as paths (they are one file under two names); instead, an Edit Block refuses to edit any existing file that has another hard-link name, so a link to `.git/config` or an ignored `.env` cannot be rewritten through an innocent-looking path.
 
+<a id="inserted-lines-follow-the-files-line-endings"></a>
+
 ### Inserted lines follow the file's line endings
 
 A single-line SEARCH used to leave LF lines inside a CRLF file; the replacement is now converted to whichever convention the matched region (or the file) uses.
+
+<a id="a-line-in-the-replace-half-asks-for-confirmation"></a>
 
 ### A ======= line in the REPLACE half asks for confirmation
 
 It usually means the parser read the second separator as the boundary and the intended SEARCH tail was folded into the replacement, so the Edit Block would change more than intended.
 
 Split the block instead, or confirm to apply anyway.
+
+<a id="the-last-applied-edit-block-wont-be-silently-re-applied"></a>
 
 ### The last applied Edit Block won't be silently re-applied
 
@@ -445,9 +613,13 @@ That hash is stored per project in `.reptclip/last-applied.json` (only the most 
 
 When it matches, a confirmation dialog asks before re-applying, which you can accept to bypass the guard.
 
+<a id="every-change-lands-as-one-atomic-edit"></a>
+
 ### Every change lands as one atomic edit
 
 All creates, edits, and deletions in an Edit Block are committed together as a single VS Code workspace edit, so you never end up with only some of the files updated.
+
+<a id="apply-undo-and-redo-cant-interleave"></a>
 
 ### Apply, Undo, and Redo can't interleave
 
@@ -455,19 +627,27 @@ All three are queued behind the same per-project lock (keyed to the repository r
 
 The queue and history live in the current VS Code window; a second window on the same folder keeps its own.
 
+<a id="undo-and-redo-check-for-changes-youd-lose-first"></a>
+
 ### Undo and Redo check for changes you'd lose first
 
 If a touched file has changed on disk since the checkpoint was recorded (edited elsewhere, or by another tool), you're warned before it gets overwritten, and declining leaves the checkpoint untouched so you can retry later.
 
 Dirty, unsaved editor buffers are also taken into account, the same way **Execute** does.
 
+<a id="a-failed-undo-or-redo-doesnt-cost-you-the-checkpoint"></a>
+
 ### A failed Undo or Redo doesn't cost you the checkpoint
 
 If something goes wrong partway through, the checkpoint is put back onto its stack before the error surfaces, so you can simply try again without losing history.
 
+<a id="applying-a-new-edit-block-clears-the-redo-stack"></a>
+
 ### Applying a new Edit Block clears the redo stack
 
 This works the same way it would in any other editor: once you make a new change, the old "redo" path no longer applies.
+
+<a id="ui"></a>
 
 ## UI
 
@@ -491,6 +671,8 @@ The UI consists of the following sections:
   - **Button with a clockwise arrow icon:** Redoes the last undone Edit Block.
 
 The "Initial Context" button turns to "Context" and "Execute Block" button turns to "Execute" when you dock ReptClip in the sidebar to save space.
+
+<a id="settings"></a>
 
 ## Settings
 
@@ -559,11 +741,15 @@ The `default…` settings configure the default panel state used for any project
 - **`reptclip.previewBeforeApply` (default: `always`)**  
   Show a before/after diff before writing: `always` (default), `auto` (fuzzy, delete/move, >3 files), or `never`.
 
+<a id="frequently-asked-questions-faqs"></a>
+
 ## Frequently Asked Questions (FAQs)
 
 **Q: Why can't I see the ReptClip tab in the bottom panel?**
 
 **A:** If there's not enough space to display all panel tabs, ReptClip may be hidden under the `...` menu. To keep it easily accessible, simply drag its tab to the beginning of the list. You can open the bottom panel using ``Ctrl + ` ``.
+
+<a id="a-little-behind-the-scenes"></a>
 
 ## A little behind-the-scenes
 
