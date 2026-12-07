@@ -8,6 +8,8 @@ import {
   generateAIInstructions,
 } from "./aiInstructions";
 import { normalizeMarkdownHeadingLevel } from "../util/markdown";
+import { formatSkillsSection } from "./skills";
+import type { SkillInfo } from "./skills";
 
 export interface BuildMarkdownInput {
   allFiles: string[];
@@ -32,6 +34,8 @@ export interface BuildMarkdownInput {
   lineCounts?: Record<string, number | undefined>;
   /** Name of the project's root folder, shown above the file listing. */
   rootDirName?: string;
+  /** Skills from `.agent/skills`; listed under Project information when non-empty. */
+  skills?: SkillInfo[];
   /** Appends custom Markdown below the built-in or overridden AI instructions. */
   additionalAiInstructions?: string;
 }
@@ -111,6 +115,11 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
       projectParts.push(
         `## Project specific instructions from user\n\nThese are instructions specific to this project only, specified by the user. The content comes from REPTCLIP.md, with headings lowered to preserve the hierarchy.\n\n${normalized}`,
       );
+    }
+
+    const skillsSection = formatSkillsSection(input.skills ?? []);
+    if (skillsSection) {
+      projectParts.push(skillsSection);
     }
 
     parts.push(`# Project information\n\n${projectParts.join("\n\n")}`);

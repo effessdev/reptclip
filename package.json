@@ -120,6 +120,12 @@
           "scope": "resource",
           "markdownDescription": "Include project-specific instructions from `REPTCLIP.md` in the project root when **Project info** is enabled."
         },
+        "reptclip.includeSkills": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "markdownDescription": "List the skills found in `.agent/skills/<name>/SKILL.md` (name, description and path) when **Project info** is enabled. The chatbot reads a skill's `SKILL.md` with a normal Read Block when the task matches it. Skills excluded by `.gitignore` or `.reptclipignore` are never listed."
+        },
         "reptclip.includePromptSection": {
           "type": "boolean",
           "default": true,

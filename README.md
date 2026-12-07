@@ -91,6 +91,7 @@ The generated context has the following sections, each can be toggled ON or OFF 
 - **Project-specific instructions:**
   1. A list of the relative file paths of all un-ignored files in the project.
   2. Content of `REPTCLIP.md` (if present).
+  3. Skills found in `.agent/skills/<name>/SKILL.md` (if any): the name, description and path of each.
 - **Attached files:** Along with their relative paths.
 
 Unchecking the "AI instructions" checkbox removes the whole "# AI instructions" section from the initial context. Unchecking "Project info" removes the whole "# Project-specific instructions" section. Unchecking "Files" hides the text areas to attach files and also ensures no files are attached.
@@ -131,6 +132,13 @@ These are instructions specific to this project only, from `REPTCLIP.md`. All he
 
 [Content of REPTCLIP.md]
 
+## Skills
+
+[Shown only when `.agent/skills` contains skills]
+
+- **release-notes** — Use when writing a changelog entry.
+  Path: `.agent/skills/release-notes/SKILL.md`
+
 # Attached files
 
 ## AGENTS.md
@@ -151,6 +159,34 @@ To view the full contents of the "AI instructions" section, see [aiInstructions.
 Create a `REPTCLIP.md` file in the project root to include persistent project instructions in generated initial context. ReptClip adds the file under `## Project specific instructions from user` inside `# Project-specific instructions` when Project info is enabled. Nested `REPTCLIP.md` files are not included.
 
 This feature is enabled by default with `reptclip.includeProjectInstructions`. It requires the **Project info** checkbox to be enabled.
+
+### Add skills via .agent/skills
+
+A skill is a reusable set of instructions the chatbot reads only when the task needs it. Create one folder per skill, each with a `SKILL.md`:
+
+```
+.agent/skills/release-notes/SKILL.md
+```
+
+```markdown
+---
+name: release-notes
+description: Use when writing a changelog entry or release notes.
+---
+
+# Release notes
+
+Steps and conventions the chatbot should follow...
+```
+
+The initial context lists each skill under `## Skills` inside `# Project-specific instructions`, with its name, description and path. The body of `SKILL.md` is not included. When the task matches a skill's description, the chatbot asks for the file with a normal `cat` in a Read Block, as the Skills section tells it to.
+
+- `name` and `description` are optional. A missing `name` falls back to the folder name, and a missing `description` to the first line of text in the file. Long descriptions are shortened to 400 characters.
+- Only `.agent/skills/<name>/SKILL.md` is recognized. Other files in a skill folder are not listed, but the chatbot can read them like any other un-ignored file.
+- Skills excluded by `.gitignore` or `.reptclipignore` are never listed, and the chatbot cannot read them.
+- Skills are listed only when **Project info** is enabled. The instruction for reading them is part of the Skills section itself, so projects without skills add nothing to the context.
+
+This feature is enabled by default with `reptclip.includeSkills`.
 
 ### Add custom AI instructions
 
@@ -485,6 +521,9 @@ The `default…` settings configure the default panel state used for any project
 
 - **`reptclip.includeProjectInstructions` (default: `true`)**  
   Include project-root `REPTCLIP.md` content under Project specific instructions from user when Project info is enabled.
+
+- **`reptclip.includeSkills` (default: `true`)**  
+  List the skills in `.agent/skills/<name>/SKILL.md` (name, description and path) under Skills when Project info is enabled. Ignored skills are never listed.
 
 - **`reptclip.includePromptSection` (default: `true`)**  
   Include the empty Prompt section at the end of the generated context.

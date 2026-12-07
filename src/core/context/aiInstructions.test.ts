@@ -68,6 +68,10 @@ test("generateAIInstructions appends non-empty user instructions", () => {
   assert.match(instructions, /Always use tabs\./);
 });
 
+test("the built-in instructions never mention skills, so projects without skills pay nothing", () => {
+  assert.doesNotMatch(generateAIInstructions(), /skill/i);
+});
+
 test("generateAIInstructions adds nothing for comment-only user instructions", () => {
   assert.equal(
     generateAIInstructions("<!-- note -->"),

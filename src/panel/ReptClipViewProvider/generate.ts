@@ -107,6 +107,9 @@ export async function handleRun(
     const includeProjectInstructions = vscode.workspace
       .getConfiguration("reptclip")
       .get<boolean>("includeProjectInstructions", true);
+    const includeSkills = vscode.workspace
+      .getConfiguration("reptclip")
+      .get<boolean>("includeSkills", true);
     const result =
       message.type === "runFiles"
         ? await generateFilesContext(
@@ -126,6 +129,7 @@ export async function handleRun(
             includePromptSection,
             includeProjectInstructions,
             additionalAiInstructions,
+            includeSkills,
           );
 
     // The secret gate covers every sink, not just the clipboard: a file write

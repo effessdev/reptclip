@@ -14,6 +14,8 @@ import { tokenize } from "../tokens/tokenizer";
 import { readFileSafe, countFileLines, countLines } from "../files/fileGuards";
 import { mapLimit } from "../util/mapLimit";
 import { loadProjectInstructions } from "./projectInstructions";
+import { loadSkills } from "./skills";
+import type { SkillInfo } from "./skills";
 
 /** How many files the "Context" click may have open at once. */
 const READ_CONCURRENCY = 32;
@@ -53,6 +55,7 @@ export async function generateContext(
   includePromptSection: boolean = true,
   includeProjectInstructions: boolean = true,
   additionalAiInstructions: string = "",
+  includeSkills: boolean = true,
 ): Promise<GenerateResult> {
   onProgress?.("Scanning project files…");
   const allFiles = await collectNonIgnoredFiles(rootDir, scanner);
@@ -98,6 +101,13 @@ export async function generateContext(
       projectInstructions: includeProjectInstructions
         ? await loadProjectInstructions(
             rootDir,
+            createEmbeddingGuard(rootDir, scanner),
+          )
+        : undefined,
+      skills: includeSkills
+        ? await loadSkills(
+            rootDir,
+            allFiles,
             createEmbeddingGuard(rootDir, scanner),
           )
         : undefined,
@@ -305,6 +315,8 @@ interface SectionOptions {
   aiInstructions?: string;
   additionalAiInstructions?: string;
   projectInstructions?: string;
+  /** Skills found under `.agent/skills`, listed in Project information. */
+  skills?: SkillInfo[];
   /** Per-file raw line counts for the project info listing. */
   lineCounts?: Record<string, number | undefined>;
   /**
@@ -381,6 +393,7 @@ async function buildContext(
     aiInstructions: options.aiInstructions,
     additionalAiInstructions: options.additionalAiInstructions,
     projectInstructions: options.projectInstructions,
+    skills: options.skills,
     rootDirName: path.basename(rootDir),
   });
 

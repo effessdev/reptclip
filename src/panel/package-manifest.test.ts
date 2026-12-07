@@ -48,6 +48,22 @@ test("project instructions are enabled by default", () => {
   assert.equal(setting.default, true);
 });
 
+test("skills are enabled by default", () => {
+  const manifest = JSON.parse(
+    readFileSync(path.resolve("package.json"), "utf8"),
+  ) as {
+    contributes?: {
+      configuration?: {
+        properties?: Record<string, { default?: unknown }>;
+      };
+    };
+  };
+  const setting =
+    manifest.contributes?.configuration?.properties?.["reptclip.includeSkills"];
+  assert.ok(setting, "reptclip.includeSkills is missing");
+  assert.equal(setting.default, true);
+});
+
 test("the minimum editor version is still declared", () => {
   assert.match(pkg.engines?.vscode ?? "", /^\^1\.\d+\.0$/);
 });
