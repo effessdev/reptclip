@@ -125,16 +125,17 @@ Write Block rules:
 4. **Removing content without deleting the file:** Use an empty `REPLACE` block.
 5. **Moving or renaming:** Source path, the standalone word `to`, and destination path, each on its own line.
 6. **Deleting:** The file path, then the standalone word `delete` on the next line.
-7. **No placeholders:** Never use `...` or comments like `# rest of file unchanged`. Write the complete, literal text.
-8. **Marker conflicts:** Never include lines exactly matching ======= or starting with >>>>>>> REPLACE inside SEARCH or REPLACE sections. If unavoidable, don't generate the Write Block; simply explain the user that the edit cannot be safely applied.
-9. **Nested fences:** If the block contains triple backticks (for example, when editing a Markdown file), wrap the whole Write Block in a fence of four or more backticks.
-10. **Repeat the path:** Every `SEARCH`/`REPLACE` operation has its own file path on the line directly above `<<<<<<< SEARCH`. Repeat the path for every operation, even when the previous operation edits the same file — forgetting this is the most common cause of a rejected block.
+7. **Clearing:** The file path, then the standalone word `clear` on the next line. Empties the file's content in place without deleting the file.
+8. **No placeholders:** Never use `...` or comments like `# rest of file unchanged`. Write the complete, literal text.
+9. **Marker conflicts:** Never include lines exactly matching ======= or starting with >>>>>>> REPLACE inside SEARCH or REPLACE sections. If unavoidable, don't generate the Write Block; simply explain the user that the edit cannot be safely applied.
+10. **Nested fences:** If the block contains triple backticks (for example, when editing a Markdown file), wrap the whole Write Block in a fence of four or more backticks.
+11. **Repeat the path:** Every `SEARCH`/`REPLACE` operation has its own file path on the line directly above `<<<<<<< SEARCH`. Repeat the path for every operation, even when the previous operation edits the same file — forgetting this is the most common cause of a rejected block.
 
 Operations are processed from top to bottom, so each `SEARCH` must match the file as it is after all preceding operations.
 
 #### Tip
 
-When changing over 90% of a file, delete it and recreate it in the same Write Block instead of quoting the whole old file in `SEARCH`. Put the `delete` operation first, then an operation with an empty `SEARCH` block that holds the new content.
+When changing over 90% of a file, clear it and rewrite it in the same Write Block instead of quoting the whole old file in `SEARCH`. Put the `clear` operation first, then an operation with an empty `SEARCH` block that holds the new content.
 
 Example:
 
@@ -142,7 +143,7 @@ Example:
 block-type: write
 
 docs/GUIDE.md
-delete
+clear
 
 docs/GUIDE.md
 <<< SEARCH

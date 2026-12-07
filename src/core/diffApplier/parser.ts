@@ -74,6 +74,17 @@ export function parseDiffBlocks(text: string): DiffBlock[] {
         continue;
       }
 
+      if (line === "clear" && candidatePath) {
+        blocks.push({
+          file: candidatePath,
+          search: "",
+          replace: "",
+          kind: "clear",
+        });
+        candidatePath = undefined;
+        continue;
+      }
+
       if (line === "to" && candidatePath) {
         moveSource = candidatePath;
         candidatePath = undefined;

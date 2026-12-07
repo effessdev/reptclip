@@ -7,7 +7,7 @@ export interface DiffBlock {
   search: string;
   replace: string;
   /** A standalone file operation instead of a SEARCH/REPLACE block. */
-  kind?: "move" | "delete";
+  kind?: "move" | "delete" | "clear";
   destination?: string;
 }
 

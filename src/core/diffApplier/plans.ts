@@ -69,6 +69,19 @@ function applyDeleteBlock(block: DiffBlock, plan: FilePlan): void {
 }
 
 /**
+ * Applies a standalone clear operation to a file plan: empties its content
+ * in place instead of deleting and recreating the file, so an editor's
+ * Undo/Redo stack stays intact across the operation.
+ */
+function applyClearBlock(block: DiffBlock, plan: FilePlan): void {
+  if (!plan.existed) {
+    throw new Error(`Cannot clear ${block.file}: the file does not exist.`);
+  }
+
+  plan.content = "";
+}
+
+/**
  * Applies a standalone move operation to the source and destination plans.
  */
 async function applyMoveBlock(
@@ -203,6 +216,11 @@ export async function buildFilePlans(
 
     if (block.kind === "delete") {
       applyDeleteBlock(block, plan);
+      continue;
+    }
+
+    if (block.kind === "clear") {
+      applyClearBlock(block, plan);
       continue;
     }
 

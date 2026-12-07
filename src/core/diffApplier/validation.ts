@@ -82,8 +82,9 @@ export async function resolveAndValidatePaths(
     // Deleting or moving one name of a hard link leaves the other names
     // intact; only operations that rewrite content go through the
     // writable-target check (the destination of a move is created, and an
-    // existing destination is rejected by the plan itself).
-    if (block.kind === undefined) {
+    // existing destination is rejected by the plan itself). Clearing rewrites
+    // content in place, so it needs the same check as a SEARCH/REPLACE edit.
+    if (block.kind === undefined || block.kind === "clear") {
       await assertWritableTarget(target.absPath, block.file);
     }
 
