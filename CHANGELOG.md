@@ -2,7 +2,7 @@
 
 Selected highlights; dates are the tagged commits' dates. Directly linked commits are by [EffessDev](https://github.com/effessdev); PR authors are named below.
 
-## [v4.1.0] - 2026-12-07
+## [v4.1.0](https://github.com/effessdev/reptclip/compare/v4.0.0...v4.1.0) - 2026-12-07
 
 ### Added
 
@@ -23,9 +23,6 @@ Selected highlights; dates are the tagged commits' dates. Directly linked commit
 - Merge branch 'main' of https://github.com/effessdev/reptclip-vscode
 - make changelog audience and AI generation configurable by @nyaomaru in [#54](https://github.com/effessdev/reptclip/pull/54)
 - convert settings to list instead of table
-
-[v4.1.0]: https://github.com/effessdev/reptclip/compare/v4.0.0...HEAD
-**Full Changelog**: https://github.com/effessdev/reptclip/compare/v4.0.0...HEAD
 
 ## [v4.0.0](https://github.com/effessdev/reptclip/compare/v3.2.0...v4.0.0) - 2026-12-06
 
