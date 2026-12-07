@@ -798,3 +798,73 @@ test("a linked path to an attached file counts once", async (t) => {
   const result = await moreContext(rootDir, "cat real/a.ts\ncat alias/a.ts");
   assert.equal(result.attachedFiles.length, 1);
 });
+
+test("grep matches per-line ^ and $ anchors on every line of a file", async () => {
+  const rootDir = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-grep-anchors-"),
+  );
+  await fs.writeFile(
+    path.join(rootDir, "lines.txt"),
+    "before\ntarget\ntargeted\nafter\n",
+    "utf8",
+  );
+
+  const exact = await moreContext(rootDir, 'grep "^target$" lines.txt');
+  assert.equal(exact.searchResultCount, 1);
+  assert.ok(exact.markdown.includes("lines.txt:2:target"), exact.markdown);
+  assert.ok(!exact.markdown.includes("targeted"), exact.markdown);
+
+  const startOnly = await moreContext(rootDir, 'grep "^target" lines.txt');
+  assert.equal(startOnly.searchResultCount, 2);
+  assert.ok(startOnly.markdown.includes("lines.txt:2:target"));
+  assert.ok(startOnly.markdown.includes("lines.txt:3:targeted"));
+});
+
+test("grep supports -F, -i, -w, -v, -m, -c, -l, -N, and --files-without-match", async () => {
+  const rootDir = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-grep-flags-"),
+  );
+  await fs.writeFile(
+    path.join(rootDir, "a.ts"),
+    "foo.bar\nfooXbar\nAlpha\nalpha_2\nalpha\n",
+    "utf8",
+  );
+  await fs.writeFile(path.join(rootDir, "b.ts"), "nothing here\n", "utf8");
+
+  const fixed = await moreContext(rootDir, 'grep -F "foo.bar" a.ts');
+  assert.ok(fixed.markdown.includes("a.ts:1:foo.bar"));
+  assert.ok(!fixed.markdown.includes("fooXbar"));
+
+  const noLineNums = await moreContext(rootDir, 'grep -NF "foo.bar" a.ts');
+  assert.ok(noLineNums.markdown.includes("a.ts:foo.bar"));
+  assert.ok(!noLineNums.markdown.includes("a.ts:1:foo.bar"));
+
+  const wordAndCase = await moreContext(rootDir, 'grep -iw "alpha" a.ts');
+  assert.equal(wordAndCase.searchResultCount, 2);
+  assert.ok(wordAndCase.markdown.includes("a.ts:3:Alpha"));
+  assert.ok(wordAndCase.markdown.includes("a.ts:5:alpha"));
+  assert.ok(!wordAndCase.markdown.includes("alpha_2"));
+
+  const invertedMax = await moreContext(rootDir, 'grep -v -m 1 "foo" a.ts');
+  assert.equal(invertedMax.searchResultCount, 1);
+  assert.ok(invertedMax.markdown.includes("a.ts:3:Alpha"));
+  assert.ok(!invertedMax.markdown.includes("a.ts:4:"));
+
+  const counted = await moreContext(rootDir, 'grep -c "foo" .');
+  assert.equal(counted.searchResultCount, 2);
+  assert.ok(counted.markdown.includes("a.ts:2"));
+  assert.ok(!counted.markdown.includes("b.ts"));
+
+  const withMatches = await moreContext(rootDir, 'grep -l "foo" .');
+  assert.equal(withMatches.searchResultCount, 1);
+  assert.ok(withMatches.markdown.includes("a.ts"));
+  assert.ok(!withMatches.markdown.includes("b.ts"));
+
+  const withoutMatch = await moreContext(
+    rootDir,
+    'grep --files-without-match "foo" .',
+  );
+  assert.equal(withoutMatch.searchResultCount, 1);
+  assert.ok(withoutMatch.markdown.includes("b.ts"));
+  assert.ok(!withoutMatch.markdown.includes("a.ts"));
+});

@@ -19,7 +19,14 @@ A Read Block starts with `block-type: read`, followed by any of:
 
 - `cat <path>` — reads a file. Quote paths with spaces. One path per `cat`. Use for small files only.
 - `outline <path>` — returns the file's symbol map (kind, qualified name, declaration line) instead of full content, ~5–10% the size. Shows where something is, not what it does.
-- `grep <flags> <pattern> [paths...]` — ripgrep-style search; no paths searches the whole project. Supported flags only: `-i -F -w -v -l -c -m <n> -g "*.ts"` (filter by glob — never `--include`/`--glob`/`-A`/`-B`/`-r`; any unsupported flag fails the whole block). `-n` is default/optional.
+- `grep <flags> <pattern> [paths...]` — ripgrep-style per-line search; omitting `paths` searches the whole project.
+  - **Pattern:** JS `RegExp` with the `m` flag (`^`/`$` match per line), or literal text with `-F`. Use a single `-e <pat>` (`--regexp`) or `--` for patterns starting with `-`.
+  - **Supported flags:**
+    - Matching: `-i` (`--ignore-case`), `-F` (`--fixed-strings`), `-w` (`--word-regexp`), `-v` (`--invert-match`)
+    - Output: `-n` (default/optional), `-N` (`--no-line-number`), `-c` (`--count`), `-l` (`--files-with-matches`), `--files-without-match`
+    - Scope & limits: `-m <n>` (`--max-count`), `-g "*.ts"` (`--glob`, file name only: `*.ext`, `!*.ext`, or substring), `--hidden`, `--max-depth <n>`
+    - Accepted no-ops: `-r`, `-R`, `-E`, `--color`, `--no-color`
+  - **Unsupported (fail the whole block):** `-A`, `-B`, `-C`, `-q`, `--include`, `--no-ignore`, multiple `-e` flags, or any unlisted flag.
 - `read-lines <path> <start> [end]` — 1-indexed inclusive range; omit `end` for rest-of-file; an out-of-range `end` is clamped.
 
 For large files, use `outline` or `grep` instead of `cat` — then, once the user returns the output, use `read-lines` to read just the lines you need.

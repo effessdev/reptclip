@@ -6,9 +6,13 @@ import * as path from "path";
 import * as fs from "fs/promises";
 import * as vm from "node:vm";
 import { isUtf8TextFile } from "../files/fileGuards";
+import { buildGrepRegex, parseGrepSearchOptions } from "./grepRegex";
+import {
+  formatGrepResult,
+  searchGrepFiles,
+  type GrepFileResult,
+} from "./grepSearch";
 import type { EmbeddingGuard, GrepRequest } from "./types";
-
-type GreptsModule = typeof import("grepts");
 
 /** How long a single search may run before it is abandoned. */
 export const DEFAULT_GREP_TIMEOUT_MS = 15_000;
@@ -247,8 +251,6 @@ export async function runGrep(
   line: string,
   runOptions: GrepRunOptions,
 ): Promise<{ output: string; resultCount: number }> {
-  const grepts: GreptsModule = await import("grepts");
-
   // Every collected path comes from the real directory (the scan and the guard
   // both resolve links), so relative paths must be measured against it too. A
   // workspace opened through a junction, a short 8.3 name or a symlinked parent
@@ -257,15 +259,11 @@ export async function runGrep(
     .realpath(rootDir)
     .catch(() => path.resolve(rootDir));
 
-  let regex: RegExp;
   try {
-    regex = grepts.buildRegex(
-      grepts.searchOptionsSchema.parse({
+    buildGrepRegex(
+      parseGrepSearchOptions({
         ...request,
         paths: absPaths,
-        respectGitignore: true,
-        color: false,
-        quiet: false,
       }),
     );
   } catch (err) {
@@ -330,22 +328,19 @@ export async function runGrep(
     }
 
     const batch = batches[batchIndex];
-    const batchOptions = grepts.searchOptionsSchema.parse({
+    const batchOptions = parseGrepSearchOptions({
       ...request,
       paths: batch.map((file) => file.absPath),
-      respectGitignore: true,
-      color: false,
-      quiet: false,
     });
 
-    let batchResults: ReturnType<typeof grepts.search> = [];
+    let batchResults: GrepFileResult[] = [];
     try {
       batchResults = searchWithTimeout(
-        grepts.search as (searchOptions: unknown) => unknown,
+        searchGrepFiles as (searchOptions: unknown) => unknown,
         batchOptions,
         remainingMs,
         request.pattern,
-      ) as ReturnType<typeof grepts.search>;
+      ) as GrepFileResult[];
     } catch (err) {
       const timedOut =
         err instanceof Error && /ran for more than/.test(err.message);
@@ -378,11 +373,9 @@ export async function runGrep(
       if (result.matches.some((match) => match.line.includes("\0"))) {
         continue;
       }
-      const formatted = grepts.formatResult(
+      const formatted = formatGrepResult(
         { ...result, filePath: relPath },
         batchOptions,
-        regex,
-        true,
       );
       if (formatted) {
         lines.push(formatted);
