@@ -33,17 +33,10 @@ export function generateAdditionalAIInstructions(
 }
 
 export function generateAIInstructions(
-  lineThreshold: number = 500,
   additionalInstructions?: string,
 ): string {
-  const threshold =
-    Number.isFinite(lineThreshold) && lineThreshold >= 1
-      ? Math.floor(lineThreshold)
-      : 500;
-
   const body = stripHtmlComments(template)
     .replace(/^# AI instructions\s*\n+/m, "")
-    .replaceAll("{{LINE_THRESHOLD}}", String(threshold))
     .replace(/^<+ SEARCH$/gm, "<<<<<<< SEARCH")
     .replace(/^={3,}$/gm, "=======")
     .replace(/^>+ REPLACE$/gm, ">>>>>>> REPLACE");

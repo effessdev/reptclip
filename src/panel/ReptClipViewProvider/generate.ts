@@ -85,9 +85,6 @@ export async function handleRun(
     const aiInstructions = vscode.workspace
       .getConfiguration("reptclip")
       .get<string>("aiInstructions", "");
-    const aiInstructionsLineThreshold = vscode.workspace
-      .getConfiguration("reptclip")
-      .get<number>("aiInstructionsLineThreshold", 500);
     const additionalAiInstructions = vscode.workspace
       .getConfiguration("reptclip")
       .get<string>("additionalAiInstructions", "");
@@ -128,7 +125,6 @@ export async function handleRun(
             (text) => post({ type: "runProgress", text }),
             includePromptSection,
             includeProjectInstructions,
-            aiInstructionsLineThreshold,
             additionalAiInstructions,
           );
 

@@ -30,8 +30,6 @@ export interface BuildMarkdownInput {
    * too.
    */
   lineCounts?: Record<string, number | undefined>;
-  /** Maximum line count described by the built-in AI instructions. */
-  aiInstructionsLineThreshold?: number;
   /** Name of the project's root folder, shown above the file listing. */
   rootDirName?: string;
   /** Appends custom Markdown below the built-in or overridden AI instructions. */
@@ -74,10 +72,7 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
     } else {
       parts.push(
         removeHtmlComments(
-          generateAIInstructions(
-            input.aiInstructionsLineThreshold,
-            input.additionalAiInstructions,
-          ),
+          generateAIInstructions(input.additionalAiInstructions),
         ),
       );
     }

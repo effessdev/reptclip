@@ -516,8 +516,6 @@ The `default…` settings configure the default panel state used for any project
 - **`reptclip.overrideGitignore` (default: `false`)**  
   Let `.reptclipignore` negations (`!`) re-include git-ignored files. Reads only.
 
-- **`reptclip.aiInstructionsLineThreshold` (default: `500`)**  
-  Line-count threshold used by the built-in AI instructions to recommend `outline` instead of `cat`. Custom Markdown overrides this setting.
 
 - **`reptclip.previewBeforeApply` (default: `always`)**  
   Show a before/after diff before writing: `always` (default), `auto` (fuzzy, delete/move, >3 files), or `never`.
