@@ -121,6 +121,12 @@ function detectBlockType(body: string): ExecuteBlockType {
   let awaitingDestination = false;
   let firstRead: string | undefined;
   let firstWrite: string | undefined;
+  // Strict structure check for write blocks: every line outside a span must be
+  // a path followed by an operation, or a move destination. `pending` is the
+  // last path line still waiting for its operation.
+  let pending: { line: number; text: string } | undefined;
+  let seenSpan = false;
+  const problems: string[] = [];
 
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i];
@@ -147,36 +153,62 @@ function detectBlockType(body: string): ExecuteBlockType {
       continue;
     }
 
+    const lineNumber = i + 1;
     if (line.startsWith(SEARCH_MARKER)) {
       if (firstWrite === undefined) {
         firstWrite = line;
       }
+      // A SEARCH with no path of its own reuses the previous span's path, as
+      // the diff parser does; the very first one has nothing to reuse.
+      if (pending === undefined && !seenSpan) {
+        problems.push(
+          `line ${lineNumber}: SEARCH marker has no file path above it`,
+        );
+      }
+      pending = undefined;
+      seenSpan = true;
       state = "search";
       continue;
     }
-    if (raw === "to") {
+    if (raw === "to" || raw === "delete" || raw === "clear") {
       if (firstWrite === undefined) {
         firstWrite = line;
       }
-      awaitingDestination = true;
+      if (pending === undefined) {
+        problems.push(`line ${lineNumber}: "${raw}" has no file path above it`);
+      }
+      pending = undefined;
+      awaitingDestination = raw === "to";
       continue;
     }
-    if (
-      raw === "delete" ||
-      raw === "clear" ||
-      line === SEPARATOR ||
-      line.startsWith(REPLACE_MARKER)
-    ) {
+    if (line === SEPARATOR || line.startsWith(REPLACE_MARKER)) {
       if (firstWrite === undefined) {
         firstWrite = line;
       }
+      problems.push(
+        `line ${lineNumber}: "${shorten(line)}" appears outside a SEARCH/REPLACE span`,
+      );
       continue;
     }
     if (isReadCommand(line) && !isPathForWriteOperation(lines, i)) {
       if (firstRead === undefined) {
         firstRead = line;
       }
+      continue;
     }
+    // Anything else is a candidate path. A second one before the first got an
+    // operation means the first was not a path at all.
+    if (pending !== undefined) {
+      problems.push(
+        `line ${pending.line}: "${shorten(pending.text)}" is not a path followed by a write command`,
+      );
+    }
+    pending = { line: lineNumber, text: line };
+  }
+  if (pending !== undefined) {
+    problems.push(
+      `line ${pending.line}: "${shorten(pending.text)}" is not followed by a write command`,
+    );
   }
 
   if (firstRead !== undefined && firstWrite !== undefined) {
@@ -185,6 +217,14 @@ function detectBlockType(body: string): ExecuteBlockType {
     );
   }
   if (firstWrite !== undefined) {
+    if (problems.length > 0) {
+      const shown = problems.slice(0, 5).join("; ");
+      const more =
+        problems.length > 5 ? ` (and ${problems.length - 5} more)` : "";
+      throw new Error(
+        `Invalid write commands: ${shown}${more}. Nothing was changed. Line numbers count from the first command.`,
+      );
+    }
     return "write";
   }
   if (firstRead !== undefined) {

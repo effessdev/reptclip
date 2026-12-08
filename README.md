@@ -309,6 +309,7 @@ Execute accepts either plain commands or commands wrapped in a Markdown code fen
 - There is no header. Execute treats the clipboard as read commands when it contains `cat`, `outline`, `grep`, or `read-lines` commands, and as write commands when it contains a path followed by `SEARCH`/`REPLACE` markers, or by `to`, `clear`, or `delete`.
 - A code block that mixes read commands and write commands is rejected with an error naming the first line of each kind.
 - A clipboard with no recognizable read or write commands is rejected.
+- Every line of a write block must be part of a command. A line that is not a path followed by `SEARCH`/`REPLACE`, `to`, `clear`, or `delete` (and is not a move destination) is reported with its line number, and nothing is applied.
 - Incomplete or mismatched fences are not unwrapped.
 
 <a id="read-blocks"></a>

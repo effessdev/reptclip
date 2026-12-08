@@ -248,3 +248,93 @@ test("large and NUL-containing bodies are passed through", () => {
   assert.equal(parseExecuteBlock(large).body.length, 200_005);
   assert.equal(parseExecuteBlock("cat a\0b\n").body, "cat a\0b\n");
 });
+
+test("a stray line before a valid write operation is reported, not ignored", () => {
+  assert.throws(
+    () => parseExecuteBlock(`hello\n${span("a.ts", "x", "y")}`),
+    /Invalid write commands: line 1: "hello" is not a path followed by a write command/,
+  );
+});
+
+test("a stray line between two write operations is reported", () => {
+  const text = `${span("a.ts", "x", "y")}oops\n${span("b.ts", "x", "y")}`;
+  assert.throws(
+    () => parseExecuteBlock(text),
+    /line 7: "oops" is not a path followed by a write command/,
+  );
+});
+
+test("a path with no operation after it at the end is reported", () => {
+  assert.throws(
+    () => parseExecuteBlock("a.txt\ndelete\nb.txt\n"),
+    /line 3: "b\.txt" is not followed by a write command/,
+  );
+});
+
+test("a leftover block-type header on a write block is reported", () => {
+  assert.throws(
+    () => parseExecuteBlock(`block-type: write\n${span("a.ts", "x", "y")}`),
+    /line 1: "block-type: write"/,
+  );
+});
+
+test("delete, clear, and to with no path above them are reported", () => {
+  assert.throws(
+    () => parseExecuteBlock("delete\n"),
+    /"delete" has no file path above it/,
+  );
+  assert.throws(
+    () => parseExecuteBlock("a.txt\ndelete\nclear\n"),
+    /line 3: "clear" has no file path above it/,
+  );
+  assert.throws(
+    () => parseExecuteBlock("to\nb.txt\n"),
+    /"to" has no file path above it/,
+  );
+});
+
+test("a stray separator or REPLACE marker outside a span is reported", () => {
+  assert.throws(
+    () => parseExecuteBlock("a.ts\ndelete\n=======\n"),
+    /"=======" appears outside a SEARCH\/REPLACE span/,
+  );
+  assert.throws(
+    () => parseExecuteBlock("a.ts\ndelete\n>>>>>>> REPLACE\n"),
+    /appears outside a SEARCH\/REPLACE span/,
+  );
+});
+
+test("a first SEARCH marker with no path is reported, a later one may reuse the path", () => {
+  assert.throws(
+    () => parseExecuteBlock("<<<<<<< SEARCH\nx\n=======\ny\n>>>>>>> REPLACE\n"),
+    /line 1: SEARCH marker has no file path above it/,
+  );
+  const reuse = `${span("a.ts", "x", "y")}<<<<<<< SEARCH\np\n=======\nq\n>>>>>>> REPLACE\n`;
+  assert.equal(parseExecuteBlock(reuse).blockType, "write");
+});
+
+test("blank lines and fence lines between a path and its operation are fine", () => {
+  assert.equal(parseExecuteBlock("a.txt\n\n```\ndelete\n").blockType, "write");
+});
+
+test("a path containing spaces is a valid path", () => {
+  assert.equal(
+    parseExecuteBlock(span("my notes.md", "x", "y")).blockType,
+    "write",
+  );
+});
+
+test("the error lists at most five problems and counts the rest", () => {
+  const junk = Array.from({ length: 8 }, (_, i) => `junk${i}`).join("\n");
+  assert.throws(
+    () => parseExecuteBlock(`${junk}\na.txt\ndelete\n`),
+    /\(and 3 more\)/,
+  );
+});
+
+test("a mixed block still reports the mix before any stray line", () => {
+  assert.throws(
+    () => parseExecuteBlock("cat a.ts\nhello\na.txt\ndelete\n"),
+    /mixes read and write/,
+  );
+});
