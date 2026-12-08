@@ -313,7 +313,7 @@ const state = { pattern: "*.ts", gitignore: true, diffFormat: true };
 
 /** Clipboard content for the Execute button: a write block with its header. */
 const writeBlock = (file: string, search: string, replace: string) =>
-  `block-type: write\n${block(file, search, replace)}`;
+  `${block(file, search, replace)}`;
 
 /** One click on the Execute button. */
 const execute = () => handler!({ type: "execute", state });
@@ -669,7 +669,7 @@ test("a read block never reports a write in progress", async () => {
   const { handleExecute } =
     require("./ReptClipViewProvider/execute") as typeof import("./ReptClipViewProvider/execute");
   const calls: boolean[] = [];
-  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  clipboardQueue.push("cat a.txt\n");
   await handleExecute(
     { type: "execute", state } as any,
     root,
@@ -690,7 +690,7 @@ test("a read block does not claim an apply", async () => {
   const originalRead = fakeVscode.env.clipboard.readText;
   fakeVscode.env.clipboard.readText = () =>
     new Promise<string>((resolve) => {
-      release = () => resolve("block-type: read\ncat a.txt\n");
+      release = () => resolve("cat a.txt\n");
     });
 
   try {
@@ -1124,83 +1124,46 @@ test("a write block that fails to apply copies the error to the clipboard", asyn
   );
 });
 
-test("an empty write block copies the error to the clipboard", async () => {
+test("a clipboard with no read or write content copies the error to the clipboard", async () => {
   const root = await makeRoot("reptclip-fail-empty-");
 
   mount(root);
-  clipboardQueue.push("block-type: write\n");
+  clipboardQueue.push("hello there\n");
 
   await execute();
 
   const result = posts.find((post) => post.type === "executeResult");
   assert.equal(result?.isError, true, JSON.stringify(result));
-  assert.deepEqual(clipboardWrites, [
-    "Not applied. No files were changed. The block has no changes. Add file operations below the header (Search/Replace, create, move, delete).",
-  ]);
-});
-
-test("an empty read block copies the error to the clipboard", async () => {
-  const root = await makeRoot("reptclip-fail-read-");
-
-  mount(root);
-  clipboardQueue.push("block-type: read\n");
-
-  await execute();
-
-  const result = posts.find((post) => post.type === "executeResult");
-  assert.equal(result?.isError, true, JSON.stringify(result));
-  assert.equal(
+  assert.match(
     result.status,
-    "Error copied to clipboard. The block has no commands. Add cat/outline/grep/read-lines lines below the header.",
+    /^Error copied to clipboard\. Could not tell whether the clipboard is a read block or a write block/,
   );
-  // Read failures copy the bare message, without the "Not applied." prefix
-  // that write failures use.
-  assert.deepEqual(clipboardWrites, [
-    "The block has no commands. Add cat/outline/grep/read-lines lines below the header.",
-  ]);
+  assert.equal(clipboardWrites.length, 1);
+  assert.match(clipboardWrites[0], /^Could not tell whether the clipboard/);
 });
 
-test("a clipboard without a block-type header copies the error to the clipboard", async () => {
-  const root = await makeRoot("reptclip-fail-header-");
-
-  mount(root);
-  clipboardQueue.push("cat a.txt\n");
-
-  await execute();
-
-  const result = posts.find((post) => post.type === "executeResult");
-  assert.equal(result?.isError, true, JSON.stringify(result));
-  assert.equal(
-    result.status,
-    'Error copied to clipboard. Clipboard must start with "block-type: read" or "block-type: write".',
-  );
-  assert.deepEqual(clipboardWrites, [
-    'Clipboard must start with "block-type: read" or "block-type: write".',
-  ]);
-});
-
-test("two blocks pasted together are refused before anything runs", async () => {
-  const root = await makeRoot("reptclip-fail-two-blocks-");
+test("a block mixing read and write operations is refused before anything runs", async () => {
+  const root = await makeRoot("reptclip-fail-mixed-");
   const file = path.join(root, "a.txt");
   await fs.writeFile(file, "one\n", "utf8");
 
   mount(root);
-  clipboardQueue.push(
-    `${writeBlock("a.txt", "one", "two")}\nblock-type: read\ncat a.txt\n`,
-  );
+  clipboardQueue.push(`${writeBlock("a.txt", "one", "two")}\ncat a.txt\n`);
 
   await execute();
 
   const result = posts.find((post) => post.type === "executeResult");
   assert.equal(result?.isError, true, JSON.stringify(result));
-  assert.equal(
+  assert.match(
     result.status,
-    "Error copied to clipboard. Clipboard contains more than one block. Paste one block-type block at a time.",
+    /^Error copied to clipboard\. Clipboard mixes read and write operations/,
   );
   assert.equal(await fs.readFile(file, "utf8"), "one\n");
-  assert.deepEqual(clipboardWrites, [
-    "Clipboard contains more than one block. Paste one block-type block at a time.",
-  ]);
+  assert.equal(clipboardWrites.length, 1);
+  assert.match(
+    clipboardWrites[0],
+    /^Clipboard mixes read and write operations/,
+  );
 });
 
 test("a write block that deletes asks first and changes nothing when dismissed", async () => {
@@ -1209,7 +1172,7 @@ test("a write block that deletes asks first and changes nothing when dismissed",
   await fs.writeFile(file, "keep\n", "utf8");
 
   mount(root);
-  clipboardQueue.push("block-type: write\na.txt\ndelete\n");
+  clipboardQueue.push("a.txt\ndelete\n");
   await execute();
 
   const warning = posts.find((post) => post.type === "warning");
@@ -1235,7 +1198,7 @@ test("a write block that deletes applies after the confirmation", async () => {
   const original = fakeVscode.window.showWarningMessage;
   fakeVscode.window.showWarningMessage = async () => "Apply changes";
   try {
-    clipboardQueue.push("block-type: write\na.txt\ndelete\n");
+    clipboardQueue.push("a.txt\ndelete\n");
     await execute();
   } finally {
     fakeVscode.window.showWarningMessage = original;
@@ -1263,7 +1226,7 @@ test("the destructive confirmation setting can silence delete warnings", async (
 
   mount(root);
   confirmDestructiveOperations = false;
-  clipboardQueue.push("block-type: write\na.txt\ndelete\n");
+  clipboardQueue.push("a.txt\ndelete\n");
   await execute();
 
   const result = posts.find((post) => post.type === "executeResult");
@@ -1290,7 +1253,7 @@ test("the destructive warning says how to silence it", async () => {
   await fs.writeFile(path.join(root, "a.txt"), "bye\n", "utf8");
 
   mount(root);
-  clipboardQueue.push("block-type: write\na.txt\ndelete\n");
+  clipboardQueue.push("a.txt\ndelete\n");
   await execute();
 
   const warning = posts.find((post) => post.type === "warning");
@@ -1312,7 +1275,7 @@ test("a move lists both paths in the confirmation", async () => {
     return "Apply changes";
   };
   try {
-    clipboardQueue.push("block-type: write\na.txt\nto\nb.txt\n");
+    clipboardQueue.push("a.txt\nto\nb.txt\n");
     await execute();
   } finally {
     fakeVscode.window.showWarningMessage = original;
@@ -1335,7 +1298,7 @@ test("the destructive dialog caps the list and reports the remainder", async () 
 
   mount(root);
   const body = names.map((name) => `${name}\ndelete`).join("\n\n");
-  clipboardQueue.push(`block-type: write\n${body}\n`);
+  clipboardQueue.push(`${body}\n`);
   await execute();
 
   const warning = posts.find((post) => post.type === "warning");
@@ -1357,7 +1320,7 @@ test("a move into a protection file names the source in the ignore dialog", asyn
     return "Apply anyway";
   };
   try {
-    clipboardQueue.push("block-type: write\na.txt\nto\n.gitignore\n");
+    clipboardQueue.push("a.txt\nto\n.gitignore\n");
     await execute();
   } finally {
     fakeVscode.window.showWarningMessage = original;
@@ -1400,7 +1363,7 @@ test("a secret is not written to the output file without asking", async () => {
   mount(root);
   configOverrides.set("copyToClipboard", false);
   configOverrides.set("outputFile", "out.md");
-  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  clipboardQueue.push("cat a.txt\n");
   // The secret dialog is dismissed (no answer queued): nothing may be written.
   await handler!({ type: "execute", state: readState() });
 
@@ -1595,7 +1558,7 @@ test("a failed creation's foreign write is not deleted", async () => {
   configOverrides.set("previewBeforeApply", "never");
   failSave = true;
   clipboardQueue.push(
-    "block-type: write\nnew.txt\n<<<<<<< SEARCH\n=======\ncreated\n>>>>>>> REPLACE\n",
+    "new.txt\n<<<<<<< SEARCH\n=======\ncreated\n>>>>>>> REPLACE\n",
   );
   await execute();
 
@@ -1629,7 +1592,7 @@ test("an untouched failed creation stays undoable without a warning", async () =
   configOverrides.set("previewBeforeApply", "never");
   failSave = true;
   clipboardQueue.push(
-    "block-type: write\nnew.txt\n<<<<<<< SEARCH\n=======\ncreated\n>>>>>>> REPLACE\n",
+    "new.txt\n<<<<<<< SEARCH\n=======\ncreated\n>>>>>>> REPLACE\n",
   );
   await execute();
   assert.equal(await fs.readFile(file, "utf8"), "");
@@ -1740,7 +1703,7 @@ test("an accepted secret is written to the output file", async () => {
   configOverrides.set("copyToClipboard", false);
   configOverrides.set("outputFile", "out.md");
   modalAnswers.push("Write anyway");
-  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  clipboardQueue.push("cat a.txt\n");
   await handler!({ type: "execute", state: readState() });
 
   const written = await fs.readFile(path.join(root, "out.md"), "utf8");
@@ -1822,7 +1785,7 @@ test("a repository cannot silence the secret prompt", async () => {
     workspaceValue: false,
     globalValue: true,
   });
-  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  clipboardQueue.push("cat a.txt\n");
   await handler!({ type: "execute", state: readState() });
 
   assert.ok(
@@ -1897,7 +1860,7 @@ test("a read block that looks like it holds a secret is not copied until confirm
   await fs.writeFile(file, `id: ${awsKey}\n`, "utf8");
 
   mount(root);
-  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  clipboardQueue.push("cat a.txt\n");
   await handler!({ type: "execute", state: readState() });
 
   const warning = posts.find((post) => post.type === "warning");
@@ -1917,7 +1880,7 @@ test("copying a read block after confirmation keeps the warning out of the paylo
 
   mount(root);
   modalAnswers.push("Copy anyway");
-  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  clipboardQueue.push("cat a.txt\n");
   await handler!({ type: "execute", state: readState() });
 
   assert.equal(clipboardWrites.length, 1, JSON.stringify(clipboardWrites));
@@ -1931,7 +1894,7 @@ test("a read block without secrets is copied without asking", async () => {
   await fs.writeFile(path.join(root, "a.txt"), "hello\n", "utf8");
 
   mount(root);
-  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  clipboardQueue.push("cat a.txt\n");
   await handler!({ type: "execute", state: readState() });
 
   assert.equal(
@@ -1947,7 +1910,7 @@ test("reptclip.warnOnSecrets off copies without asking", async () => {
 
   mount(root);
   configOverrides.set("warnOnSecrets", false);
-  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  clipboardQueue.push("cat a.txt\n");
   await handler!({ type: "execute", state: readState() });
 
   assert.equal(
@@ -2008,7 +1971,7 @@ test("a grep command that contains the searched secret is redacted from the dial
   await fs.writeFile(path.join(root, "a.txt"), `id: ${awsKey}\n`, "utf8");
 
   mount(root);
-  clipboardQueue.push(`block-type: read\ngrep ${awsKey} a.txt\n`);
+  clipboardQueue.push(`grep ${awsKey} a.txt\n`);
   await handler!({ type: "execute", state: readState() });
 
   const warning = posts.find((post) => post.type === "warning");
@@ -2023,7 +1986,7 @@ test("cancelling a read block leaves the output file unwritten", async () => {
 
   mount(root);
   configOverrides.set("outputFile", "out.md");
-  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  clipboardQueue.push("cat a.txt\n");
   await handler!({
     type: "execute",
     state: readState(),
@@ -2046,7 +2009,7 @@ test("confirming a read block writes the output file too", async () => {
   mount(root);
   configOverrides.set("outputFile", "out.md");
   modalAnswers.push("Copy anyway");
-  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  clipboardQueue.push("cat a.txt\n");
   await handler!({
     type: "execute",
     state: readState(),
@@ -2087,7 +2050,7 @@ test("an outline block copies the symbol map instead of the file", async () => {
 
   mount(root);
   outlineSymbols = [{ name: "x", kind: 12, range: { start: { line: 0 } } }];
-  clipboardQueue.push("block-type: read\noutline a.ts\n");
+  clipboardQueue.push("outline a.ts\n");
 
   await executeRead();
 
@@ -2109,7 +2072,7 @@ test("an outline block without a language server returns just a note", async () 
   await fs.writeFile(path.join(root, "notes.txt"), "plain text\n", "utf8");
 
   mount(root);
-  clipboardQueue.push("block-type: read\noutline notes.txt\n");
+  clipboardQueue.push("outline notes.txt\n");
 
   await executeRead();
 
@@ -2125,14 +2088,14 @@ test("a read-lines in a later click notices the file moved since its outline", a
 
   mount(root);
   outlineSymbols = [{ name: "two", kind: 11, range: { start: { line: 1 } } }];
-  clipboardQueue.push("block-type: read\noutline a.ts\n");
+  clipboardQueue.push("outline a.ts\n");
   await executeRead();
   assert.doesNotMatch(clipboardWrites.at(-1) ?? "", /NOTE:/);
 
   // Same line count, different text: the map's numbers still point at line 2,
   // but they no longer describe the same declaration.
   await fs.writeFile(file, "ONE\ntwo\n", "utf8");
-  clipboardQueue.push("block-type: read\nread-lines a.ts 1 2\n");
+  clipboardQueue.push("read-lines a.ts 1 2\n");
   await executeRead();
 
   assert.match(
@@ -2193,7 +2156,7 @@ test("a parse error forgets the retry instead of reviving an older block", async
   await fs.writeFile(file, "one\n", "utf8");
 
   mount(root);
-  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  clipboardQueue.push("cat a.txt\n");
   await executeRead();
   const contextOutput = clipboardWrites.at(-1) ?? "";
 
@@ -2202,7 +2165,7 @@ test("a parse error forgets the retry instead of reviving an older block", async
   await execute();
   assert.match(
     clipboardWrites.at(-1) ?? "",
-    /must start with "block-type: read"/,
+    /Could not tell/,
   );
 
   // The old output is in the clipboard again. Without the clear it would match
@@ -2211,7 +2174,7 @@ test("a parse error forgets the retry instead of reviving an older block", async
   await execute();
   const result = posts.filter((post) => post.type === "executeResult").at(-1);
   assert.equal(result?.isError, true, JSON.stringify(result));
-  assert.match(result.status, /must start with "block-type: read"/);
+  assert.match(result.status, /Could not tell/);
 });
 
 test("re-running a successful write still asks before applying again", async () => {
@@ -2243,7 +2206,7 @@ test("a retry never crosses projects", async () => {
   await fs.writeFile(path.join(secondRoot, "b.txt"), "one\n", "utf8");
 
   mount(firstRoot);
-  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  clipboardQueue.push("cat a.txt\n");
   await executeRead();
   const firstOutput = clipboardWrites.at(-1) ?? "";
 
@@ -2255,7 +2218,7 @@ test("a retry never crosses projects", async () => {
   // first project's block must not run here.
   const result = posts.filter((post) => post.type === "executeResult").at(-1);
   assert.equal(result?.isError, true, JSON.stringify(result));
-  assert.match(result.status, /must start with "block-type: read"/);
+  assert.match(result.status, /Could not tell/);
 });
 
 test("a second click after a successful read repeats it", async () => {
@@ -2263,7 +2226,7 @@ test("a second click after a successful read repeats it", async () => {
   await fs.writeFile(path.join(root, "a.txt"), "one\ntwo\n", "utf8");
 
   mount(root);
-  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  clipboardQueue.push("cat a.txt\n");
   await executeRead();
 
   const output = clipboardWrites.at(-1) ?? "";
@@ -2283,7 +2246,7 @@ test("a Windows clipboard that returns CRLF still retries", async () => {
   await fs.writeFile(path.join(root, "a.txt"), "one\ntwo\n", "utf8");
 
   mount(root);
-  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  clipboardQueue.push("cat a.txt\n");
   await executeRead();
   const output = clipboardWrites.at(-1) ?? "";
 
@@ -2300,7 +2263,7 @@ test("a run that copied nothing forgets the retry", async () => {
   await fs.writeFile(path.join(root, "a.txt"), "one\n", "utf8");
 
   mount(root);
-  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  clipboardQueue.push("cat a.txt\n");
   await executeRead();
   const output = clipboardWrites.at(-1) ?? "";
   assert.ok(output.length > 0);
@@ -2313,7 +2276,7 @@ test("a run that copied nothing forgets the retry", async () => {
       key === "copyToClipboard" ? false : fallback,
   });
   try {
-    clipboardQueue.push("block-type: read\ncat a.txt\n");
+    clipboardQueue.push("cat a.txt\n");
     await executeRead();
   } finally {
     fakeVscode.workspace.getConfiguration = original;
@@ -2323,7 +2286,7 @@ test("a run that copied nothing forgets the retry", async () => {
   await execute();
   const result = posts.filter((post) => post.type === "executeResult").at(-1);
   assert.equal(result?.isError, true, JSON.stringify(result));
-  assert.match(result.status, /must start with "block-type: read"/);
+  assert.match(result.status, /Could not tell/);
 });
 
 test("a trailing separator does not split the retry record", async () => {
@@ -2331,7 +2294,7 @@ test("a trailing separator does not split the retry record", async () => {
   await fs.writeFile(path.join(root, "a.txt"), "one\n", "utf8");
 
   mount(root + path.sep);
-  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  clipboardQueue.push("cat a.txt\n");
   await executeRead();
   const output = clipboardWrites.at(-1) ?? "";
 
@@ -2351,7 +2314,7 @@ test(
     await fs.writeFile(path.join(root, "a.txt"), "one\n", "utf8");
 
     mount(root);
-    clipboardQueue.push("block-type: read\ncat a.txt\n");
+    clipboardQueue.push("cat a.txt\n");
     await executeRead();
     const output = clipboardWrites.at(-1) ?? "";
 
@@ -2437,7 +2400,7 @@ test("a clipboard write failure still reports a result", async () => {
   const root = await makeRoot("reptclip-clipboard-write-error-");
   await fs.writeFile(path.join(root, "a.txt"), "one\n", "utf8");
   mount(root);
-  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  clipboardQueue.push("cat a.txt\n");
   clipboardWriteError = "clipboard busy";
 
   await execute();
@@ -2490,14 +2453,14 @@ test("a rejected run clears the record it saw", async () => {
   await fs.writeFile(path.join(root, "b.txt"), "two\n", "utf8");
 
   mount(root);
-  clipboardQueue.push("block-type: read\ncat a.txt\n");
+  clipboardQueue.push("cat a.txt\n");
   await executeRead();
   const firstOutput = clipboardWrites.at(-1) ?? "";
 
   // A second read succeeds but every clipboard write fails, so the run rejects
   // without returning copiedText — nothing was recorded for it.
   clipboardWriteError = "clipboard busy";
-  clipboardQueue.push("block-type: read\ncat b.txt\n");
+  clipboardQueue.push("cat b.txt\n");
   await execute();
   clipboardWriteError = undefined;
 
@@ -2506,7 +2469,7 @@ test("a rejected run clears the record it saw", async () => {
   await execute();
   const result = posts.filter((post) => post.type === "executeResult").at(-1);
   assert.equal(result?.isError, true, JSON.stringify(result));
-  assert.match(result.status, /must start with "block-type: read"/);
+  assert.match(result.status, /Could not tell/);
 });
 
 test("re-applying an undone block does not warn", async () => {
@@ -2606,7 +2569,7 @@ test("a block that names one file twice reports one attached file", async () => 
 
   mount(root);
   outlineSymbols = [{ name: "two", kind: 11, range: { start: { line: 1 } } }];
-  clipboardQueue.push("block-type: read\noutline a.ts\nread-lines a.ts 1 2\n");
+  clipboardQueue.push("outline a.ts\nread-lines a.ts 1 2\n");
 
   await executeRead();
 
@@ -2687,7 +2650,7 @@ test("the preview keeps the destructive warning", async () => {
   mount(root);
   configOverrides.set("previewBeforeApply", "auto");
   modalAnswers.push("Apply changes");
-  clipboardQueue.push("block-type: write\na.txt\ndelete\n");
+  clipboardQueue.push("a.txt\ndelete\n");
 
   const running = execute();
   await waitForPreview(root);
@@ -2718,7 +2681,7 @@ test("a destructive preview that is not confirmed deletes nothing", async () => 
 
   mount(root);
   configOverrides.set("previewBeforeApply", "auto");
-  clipboardQueue.push("block-type: write\na.txt\ndelete\n");
+  clipboardQueue.push("a.txt\ndelete\n");
 
   const running = execute();
   await waitForPreview(root);
@@ -2747,7 +2710,7 @@ test("a multi-file fallback names the unseen files before applying", async () =>
   failChanges = true;
   modalAnswers.push("Apply all");
   clipboardQueue.push(
-    `block-type: write\n${names
+    `${names
       .map((name) => block(name, "one", "two"))
       .join("\n\n")}`,
   );

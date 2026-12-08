@@ -8,28 +8,17 @@ export interface ParsedExecuteBlock {
   body: string;
 }
 
-// The clipboard is exactly one block: a `block-type: read` or
-// `block-type: write` header on its own first line, followed by the body
-// that header's pipeline should run on. A paste can never mix both kinds.
-// The header must be one line: the type may be separated by spaces or tabs,
-// but not by a line break, so a split "block-type:" line cannot be mistaken
-// for one block and leave a second, differently-typed block unread.
-//
-// Header matching is loose and case-insensitive: whitespace, tabs,
-// asterisks, underscores, and backticks are stripped out entirely (so
-// markdown emphasis or inline code wrapped around the header doesn't matter),
-// leading hyphens and `>` symbols are stripped (so a list-item marker or
-// blockquote prefix doesn't matter), and the normalized text is lowercased.
+// The clipboard is exactly one block, and its type is detected from its
+// content; there is no header. A block is a read block when it contains read
+// commands (`cat`, `outline`, `grep`, `read-lines`) and a write block when it
+// contains write operations (a SEARCH/REPLACE span, or a bare `to`, `clear`,
+// or `delete` line). A block that contains both kinds is refused, because the
+// two kinds run through different pipelines and a paste can never be both.
 const FIRST_LINE = /^(.*?)(?:\r?\n|$)/;
-const NORMALIZED_HEADER = /^block-type:(read|write)$/;
-const NORMALIZED_ANOTHER_HEADER = /^block-type:(?:read|write)?$/;
-
-function normalizeHeaderLine(line: string): string {
-  return line
-    .replace(/[\s*_`]/g, "")
-    .replace(/^[->]+/, "")
-    .toLowerCase();
-}
+const SEARCH_MARKER = "<<<<<<< SEARCH";
+const SEPARATOR = "=======";
+const REPLACE_MARKER = ">>>>>>> REPLACE";
+const READ_COMMANDS = new Set(["cat", "outline", "grep", "read-lines"]);
 
 /**
  * Accept an execute block when the whole clipboard is wrapped in a Markdown
@@ -72,65 +61,146 @@ function unwrapCodeBlock(text: string): string {
   return inner.slice(0, closingStart);
 }
 
+/** Blank lines and stray code-fence lines carry no meaning in a block body. */
+function isIgnorable(trimmed: string): boolean {
+  return trimmed === "" || trimmed.startsWith("```");
+}
+
 /**
- * A second block header outside a SEARCH/REPLACE span means two blocks were
- * pasted together. The state machine mirrors the diff applier: a SEARCH span
- * opens only outside another span, `=======` moves it to REPLACE, and only a
- * REPLACE marker closes it. Markers in the wrong section are file content.
- * A second header inside a span is left alone for the same reason.
- *
- * An unbalanced body can still hide a header inside its span; that is fine,
- * because the pipelines parse and fail before any file is written.
+ * Whether a line opens a write operation: a SEARCH marker, or a bare `to`,
+ * `delete`, or `clear`. The bare words must match the whole line exactly,
+ * the same way the diff parser matches them.
  */
-function hasSecondBlockHeader(body: string): boolean {
+function startsWriteOperation(raw: string): boolean {
+  return (
+    raw.trim().startsWith(SEARCH_MARKER) ||
+    raw === "to" ||
+    raw === "delete" ||
+    raw === "clear"
+  );
+}
+
+function isReadCommand(trimmed: string): boolean {
+  return READ_COMMANDS.has(trimmed.split(/\s+/, 1)[0]);
+}
+
+/**
+ * A path line in a write block can begin with a read-command word (a file
+ * named "cat notes.md", say). It is a path, not a read command, when the next
+ * meaningful line starts a write operation.
+ */
+function isPathForWriteOperation(lines: string[], index: number): boolean {
+  for (let i = index + 1; i < lines.length; i++) {
+    if (isIgnorable(lines[i].trim())) {
+      continue;
+    }
+    return startsWriteOperation(lines[i]);
+  }
+  return false;
+}
+
+function shorten(line: string): string {
+  return line.length > 60 ? `${line.slice(0, 57)}...` : line;
+}
+
+/**
+ * Decides whether a body is a read or a write block. Inside a SEARCH/REPLACE
+ * span every line is file content and is never inspected, so a replacement
+ * that happens to contain `cat a.ts` does not count as a read command. The
+ * span state machine mirrors the diff applier: a SEARCH span opens only
+ * outside another span, `=======` moves it to REPLACE, and only a REPLACE
+ * marker closes it. The line after a bare `to` is a destination path and is
+ * skipped for the same reason.
+ *
+ * A body with no signal of either kind is refused, and so is a body with
+ * both, because running only one half would silently ignore the other.
+ */
+function detectBlockType(body: string): ExecuteBlockType {
+  const lines = body.split(/\r?\n/);
   let state: "outside" | "search" | "replace" = "outside";
-  for (const raw of body.split(/\r?\n/)) {
+  let awaitingDestination = false;
+  let firstRead: string | undefined;
+  let firstWrite: string | undefined;
+
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
     const line = raw.trim();
-    if (state === "outside" && line.startsWith("<<<<<<< SEARCH")) {
+
+    if (state === "search") {
+      if (line === SEPARATOR) {
+        state = "replace";
+      }
+      continue;
+    }
+    if (state === "replace") {
+      if (line.startsWith(REPLACE_MARKER)) {
+        state = "outside";
+      }
+      continue;
+    }
+
+    if (isIgnorable(line)) {
+      continue;
+    }
+    if (awaitingDestination) {
+      awaitingDestination = false;
+      continue;
+    }
+
+    if (line.startsWith(SEARCH_MARKER)) {
+      if (firstWrite === undefined) {
+        firstWrite = line;
+      }
       state = "search";
       continue;
     }
-    if (state === "search" && line === "=======") {
-      state = "replace";
-      continue;
-    }
-    if (state === "replace" && line.startsWith(">>>>>>> REPLACE")) {
-      state = "outside";
+    if (raw === "to") {
+      if (firstWrite === undefined) {
+        firstWrite = line;
+      }
+      awaitingDestination = true;
       continue;
     }
     if (
-      state === "outside" &&
-      NORMALIZED_ANOTHER_HEADER.test(normalizeHeaderLine(line))
+      raw === "delete" ||
+      raw === "clear" ||
+      line === SEPARATOR ||
+      line.startsWith(REPLACE_MARKER)
     ) {
-      return true;
+      if (firstWrite === undefined) {
+        firstWrite = line;
+      }
+      continue;
+    }
+    if (isReadCommand(line) && !isPathForWriteOperation(lines, i)) {
+      if (firstRead === undefined) {
+        firstRead = line;
+      }
     }
   }
-  return false;
+
+  if (firstRead !== undefined && firstWrite !== undefined) {
+    throw new Error(
+      `Clipboard mixes read and write operations (read: "${shorten(firstRead)}"; write: "${shorten(firstWrite)}"). A block must be all read commands or all write operations; paste one block at a time.`,
+    );
+  }
+  if (firstWrite !== undefined) {
+    return "write";
+  }
+  if (firstRead !== undefined) {
+    return "read";
+  }
+  throw new Error(
+    "Could not tell whether the clipboard is a read block or a write block. A read block uses cat, outline, grep, or read-lines; a write block uses a path followed by SEARCH/REPLACE markers, or a path followed by to, clear, or delete.",
+  );
 }
 
 export function parseExecuteBlock(text: string): ParsedExecuteBlock {
   // One leading blank line is tolerated: copying a block out of a chat often
   // includes the empty line after the fence. A byte-order mark can sit before
-  // the header or before those lines, so it is removed after them.
+  // the first line or before those blank lines, so it is removed after them.
   const clean = text.replace(/^\s*\r?\n/, "").replace(/^\uFEFF+/, "");
   const unwrapped = unwrapCodeBlock(clean);
-  const content = unwrapped.replace(/^\s*\r?\n/, "").replace(/^\uFEFF+/, "");
-  const lineMatch = FIRST_LINE.exec(content)!;
-  const headerMatch = NORMALIZED_HEADER.exec(normalizeHeaderLine(lineMatch[1]));
-  if (!headerMatch) {
-    throw new Error(
-      'Clipboard must start with "block-type: read" or "block-type: write".',
-    );
-  }
-  const body = content.slice(lineMatch[0].length);
-  // Running only the first block would silently ignore the rest, so refuse.
-  if (hasSecondBlockHeader(body)) {
-    throw new Error(
-      "Clipboard contains more than one block. Paste one block-type block at a time.",
-    );
-  }
-  return {
-    blockType: headerMatch[1] as ExecuteBlockType,
-    body,
-  };
+  const body = unwrapped.replace(/^\s*\r?\n/, "").replace(/^\uFEFF+/, "");
+  return { blockType: detectBlockType(body), body };
 }

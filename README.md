@@ -31,8 +31,10 @@ The chatbot will give you a single code block, and ask you to copy that block an
 
 Copy the code block, and click **Execute Block**. There are two types of blocks:
 
-1. **Read Blocks (starts with `block-type: read`)**: Reads files fully or partially and perform searches.
-2. **Edit Blocks (starts with `block-type: write`)**: To Edit, create, delete, move, or rename files.
+1. **Read Blocks (made of `cat`, `outline`, `grep`, or `read-lines` commands)**: Reads files fully or partially and perform searches.
+2. **Edit Blocks (made of path lines followed by `SEARCH`/`REPLACE` markers, `to`, `clear`, or `delete`)**: To Edit, create, delete, move, or rename files.
+
+ReptClip detects the type from the block's content, so blocks need no header. A block that mixes read and write operations is rejected.
 
 Clicking Execute will execute whatever that block was meant to do, and writes the output back to your clipboard. Paste it back to the chatbot to continue to your next task. Undo and Redo are available for applied Edit Blocks.
 
@@ -89,12 +91,12 @@ The panel consists of four kinds of controls:
 
 **Buttons**
 
-| Button                              | What it does                                                                                                                                                                                                                                                                                                                         |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Initial Context**                 | Copies the project context to your clipboard (and/or the output file).                                                                                                                                                                                                                                                               |
-| **Execute Block**                   | Reads the entire block from your clipboard, including its `block-type: read` or `block-type: write` header, and routes the body through the corresponding pipeline. Read results are copied to the clipboard and/or written to the output file; write blocks apply their changes. Becomes **Apply** while a diff preview is pending. |
-| **↶ (counterclockwise arrow icon)** | Undoes the last applied Edit Block (supports up to the last 10 Edit Blocks).                                                                                                                                                                                                                                                         |
-| **↷ (clockwise arrow icon)**        | Redoes the last undone Edit Block.                                                                                                                                                                                                                                                                                                   |
+| Button                              | What it does                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Initial Context**                 | Copies the project context to your clipboard (and/or the output file).                                                                                                                                                                                                                                                             |
+| **Execute Block**                   | Reads the entire block from your clipboard, detects from its content whether it is a read block or a write block, and runs it through the corresponding pipeline. Read results are copied to the clipboard and/or written to the output file; write blocks apply their changes. Becomes **Apply** while a diff preview is pending. |
+| **↶ (counterclockwise arrow icon)** | Undoes the last applied Edit Block (supports up to the last 10 Edit Blocks).                                                                                                                                                                                                                                                       |
+| **↷ (clockwise arrow icon)**        | Redoes the last undone Edit Block.                                                                                                                                                                                                                                                                                                 |
 
 **Status** — displays status messages and errors beside the buttons, like the number of files attached or in the project info, rough token counts, and more.
 
@@ -304,17 +306,18 @@ The output is a `# Attached files` heading followed by one `## <path>` section p
 Execute accepts either a plain block or one wrapped in a Markdown code fence:
 
 - The fence may use 3 or more backticks or tildes and an arbitrary info string; the body remains unchanged.
-- Headers tolerate decoration such as bold, inline code, list markers, or blockquotes.
-- `read`/`write` matching is case-insensitive: `block-type: read`, `BLOCK-TYPE: READ`, and mixed-case variants are all accepted.
-- Multiple pasted blocks and incomplete or mismatched fences are rejected.
+- Blocks have no header. A block is a read block when it contains read commands (`cat`, `outline`, `grep`, `read-lines`) and a write block when it contains write operations (a path followed by `SEARCH`/`REPLACE` markers, or by `to`, `clear`, or `delete`).
+- A block that mixes read commands and write operations is rejected with an error naming the first line of each kind.
+- A block with no recognizable read or write content is rejected.
+- Incomplete or mismatched fences are not unwrapped.
 
 <a id="read-blocks"></a>
 
 #### Read blocks: letting the chatbot see more context
 
-If the chatbot needs to see more of the project mid-conversation — whether that's reading a few more files in full, asking for a file's outline before reading parts of it, peeking at specific line ranges, or searching for something — it writes a `block-type: read` block as part of its reply, following the rules baked into the "AI instructions" section.
+If the chatbot needs to see more of the project mid-conversation — whether that's reading a few more files in full, asking for a file's outline before reading parts of it, peeking at specific line ranges, or searching for something — it writes a read block as part of its reply, following the rules baked into the "AI instructions" section.
 
-Copy the entire block, including its header, and click **Execute**. ReptClip validates the block up front (so a bad path or unsupported option is reported before anything runs), then routes its body through the cat/outline/grep/read-lines pipeline. The result is put back on the clipboard and/or written to the "Output file", ready to paste back to the chatbot. While a search is running, the status area shows live progress as a percentage. Once finished, it reports how many files were read and how many searches matched, along with a rough token estimate.
+Copy the entire block and click **Execute**. ReptClip validates the block up front (so a bad path or unsupported option is reported before anything runs), then routes its body through the cat/outline/grep/read-lines pipeline. The result is put back on the clipboard and/or written to the "Output file", ready to paste back to the chatbot. While a search is running, the status area shows live progress as a percentage. Once finished, it reports how many files were read and how many searches matched, along with a rough token estimate.
 
 **Outlines come from the editor's own language server.** `outline <path>` asks VS Code for the file's symbol list (the same one the Outline view and breadcrumbs use) and prints it as one line per symbol: kind, qualified name, declaration line. Nothing is re-implemented per language, so every language with a working language server — TypeScript, Pylance, rust-analyzer, clangd — is covered the moment that server answers. If there is no server, the server is still starting, or it does not answer within about a second, the command returns the file's full text instead and says so at the top of the section: a block never fails just because an outline is unavailable. If the file changed between the outline and a later `read-lines`, that section carries a note, above the code, saying the line numbers may have moved.
 
@@ -324,7 +327,7 @@ Read blocks are subject to all the guarantees in [Safe reads and searches](#safe
 
 #### Edit blocks: applying changes
 
-When you click **Execute** with a `block-type: write` block on your clipboard, ReptClip sends the block body through the Search/Replace pipeline and applies the changes to your files. The changes can edit, create, delete, move, and rename files in your project.
+When you click **Execute** with a write block on your clipboard, ReptClip sends the block body through the Search/Replace pipeline and applies the changes to your files. The changes can edit, create, delete, move, and rename files in your project.
 
 Every apply is validated, previewed, and checkpointed — see [Safe writes](#safe-writes), [Reviewing changes](#review), and [Undo and redo](#undo-redo).
 
@@ -406,14 +409,14 @@ The usual git limits still apply:
 Two caveats:
 
 - The setting is declared per folder, but the reads use the workspace configuration without a resource URI (the same way the extension's other settings are read), so in a multi-root window every folder uses the first folder's value.
-- The override is read-only. It changes what "Context" and `block-type: read` blocks may read; an Edit Block still cannot write a file the repository ignores.
+- The override is read-only. It changes what "Context" and read blocks may read; an Edit Block still cannot write a file the repository ignores.
 
 <a id="safe-reads"></a>
 
 ### Safe reads and searches
 
 - **Every embedded file passes through one shared "embedding guard," with no way around it.** Absolute paths, and paths resolving outside the project root, are rejected; a symlink inside the project pointing outside it (or to an ignored file, or into `.git`) is rejected based on where it actually resolves, not its lexical name. This is the single chokepoint every file read passes through, so no individual feature and no hand-written path list can bypass it.
-- **Read blocks use the same guarded pipeline as context generation.** A `block-type: read` block uses the same `.gitignore` enforcement, size/binary guards, and Markdown builder as context generation, so there is no separate implementation for it to slip through. A `block-type: write` block is routed to the Search/Replace pipeline instead.
+- **Read blocks use the same guarded pipeline as context generation.** A read block uses the same `.gitignore` enforcement, size/binary guards, and Markdown builder as context generation, so there is no separate implementation for it to slip through. A write block is routed to the Search/Replace pipeline instead.
 - **Oversized, binary, and non-UTF-8 files are skipped automatically.** They are replaced by a descriptive placeholder in the output (limit: 1 MB; binaries detected via NUL-byte sniffing, legacy encodings rejected instead of pasted as ``). They still appear in the project info listing without a line count. Up to 32 files are read, or line-counted, concurrently.
 - **Embedded file content can't break out of its own code fence.** Each file's fence is made one backtick longer than the longest backtick run already inside that file, so a file's own content can never prematurely close the section it's embedded in.
 - **Search patterns are sandboxed.** A pattern shaped for catastrophic backtracking (e.g. `(a+)+`) is refused outright before it runs, and every search batch executes inside an isolated, time-boxed sandbox, so even an unexpected runaway pattern is forcibly stopped instead of freezing the editor. Every match is also re-checked through the same embedding guard, re-validated as proper UTF-8, and dropped if its matched line contains a NUL byte.
@@ -423,7 +426,7 @@ Two caveats:
 
 ### Secret detection: text that looks like a secret asks before it is copied
 
-Context and `block-type: read` results are built from your project, and the clipboard is how they reach a chat. Before that copy, ReptClip scans the text it is about to send for common credential shapes: private-key blocks, AWS/GitHub/Slack/Stripe/Google/OpenAI-style tokens, JWTs and bearer tokens, connection URLs with a password, and `KEY=…` / `password: "…"` assignments whose value looks real.
+Context and read-block results are built from your project, and the clipboard is how they reach a chat. Before that copy, ReptClip scans the text it is about to send for common credential shapes: private-key blocks, AWS/GitHub/Slack/Stripe/Google/OpenAI-style tokens, JWTs and bearer tokens, connection URLs with a password, and `KEY=…` / `password: "…"` assignments whose value looks real.
 
 If something matches, a dialog names the file and the kind of secret (never the value) and asks before copying. **Cancel** leaves the clipboard and the output file untouched. The prompt covers both destinations: the clipboard and a file written with `reptclip.outputFile`. Placeholders such as `your-key`, `${TOKEN}` and `changeme` are ignored. `reptclip.warnOnSecrets` turns the prompt off entirely for the user; a value supplied by a workspace can turn it on but never off.
 
@@ -439,7 +442,7 @@ The scan is a heuristic, not a guarantee: it knows the shapes listed above, and 
 
 #### Validation and matching
 
-- **Execute reads the clipboard the instant you click.** It acts on the entire block that was on the clipboard at that moment, including its `block-type` header — not on anything a later confirmation dialog might let you change in the meantime.
+- **Execute reads the clipboard the instant you click.** It acts on the entire block that was on the clipboard at that moment — not on anything a later confirmation dialog might let you change in the meantime.
 - **Applying an Edit Block is all-or-nothing.** If any SEARCH block fails to validate (no match, not unique, edits a deleted file, etc.), the entire Edit Block isn't applied, and you get an error message stating the reason.
 - **SEARCH blocks support fuzzy matching.** They try an exact match first and only then fall back to tolerant matching: line-ending differences (CRLF/LF), trailing whitespace, shifted indentation, and tabs-vs-spaces. A unique match is still required at every level. The number of fuzzy SEARCH blocks (did not match the file byte-for-byte) will be displayed.
 - **A `=======` line in the REPLACE half asks for confirmation.** It usually means the parser read the second separator as the boundary and the intended SEARCH tail was folded into the replacement, so the Edit Block would change more than intended. Split the block instead, or confirm to apply anyway.

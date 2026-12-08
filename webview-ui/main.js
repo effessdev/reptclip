@@ -223,8 +223,9 @@
   }
 
   // The host reads the clipboard (the webview sandbox has no clipboard
-  // access), reads its block-type header, and runs it through the matching
-  // pipeline (cat/outline/grep/read-lines, or Search/Replace diffs).
+  // access), detects whether it is a read or a write block from its content,
+  // and runs it through the matching pipeline (cat/outline/grep/read-lines,
+  // or Search/Replace diffs).
   // The panel is the decision surface for a preview: Execute becomes Apply,
   // and the other actions are disabled until the decision is made.
   let previewPending = false;

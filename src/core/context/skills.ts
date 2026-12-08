@@ -155,10 +155,10 @@ export function formatSkillsSection(skills: SkillInfo[]): string {
   const examplePath = /\s/.test(skills[0].path)
     ? `"${skills[0].path}"`
     : skills[0].path;
-  const example = `${fence}\nblock-type: read\n\ncat ${examplePath}\n${fence}`;
+  const example = `${fence}\ncat ${examplePath}\n${fence}`;
   const entries = skills.map((skill) => {
     const description = skill.description ? ` — ${skill.description}` : "";
     return `- **${skill.name}**${description}\n  Path: \`${skill.path}\``;
   });
-  return `## Skills\n\nThese are reusable skills the user keeps in \`${SKILLS_DIR}\`. Each entry shows the skill's name, when it applies, and the path of its \`SKILL.md\`. Their contents are not loaded here. When the task matches a skill's description, read its \`SKILL.md\` with \`cat\` in a Read Block before you start, then follow it. Don't read skills that don't apply. For example:\n\n${example}\n\n${entries.join("\n")}`;
+  return `## Skills\n\nThese are reusable skills the user keeps in \`${SKILLS_DIR}\`. Each entry shows the skill's name, when it applies, and the path of its \`SKILL.md\`. Their contents are not loaded here. When the task matches a skill's description, read its \`SKILL.md\` with \`cat\` in a code block of read commands before you start, then follow it. Don't read skills that don't apply. For example:\n\n${example}\n\n${entries.join("\n")}`;
 }

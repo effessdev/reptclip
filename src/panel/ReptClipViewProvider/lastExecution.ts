@@ -6,8 +6,8 @@ import { projectKey } from "../projectKey";
 /**
  * What the last Execute click actually ran, and the exact text that click put
  * on the clipboard. The panel copies its own status and error text there, so a
- * second click used to parse that text as a block and fail with "must start
- * with block-type"; with this record the click is a retry instead.
+ * second click used to parse that text as a block and fail with "Could not
+ * tell"; with this record the click is a retry instead.
  *
  * Kept in memory on purpose: a block can be a large diff, and a copy of the
  * user's code in `globalState` would outlive the session that produced it. The
@@ -19,7 +19,7 @@ import { projectKey } from "../projectKey";
  * "same diff" guard asks about first, never a silent second apply.
  */
 export interface LastExecution {
-  /** The clipboard text that was executed (the block, header included). */
+  /** The clipboard text that was executed (the block). */
   block: string;
   /** The text this click copied, if it copied anything. */
   output: string;

@@ -11,8 +11,10 @@ Then, the user pastes this initial context into their chatbot, types the prompt,
 
 Then, the user can copy the code block and click **Execute Block**. There are two types of blocks:
 
-1. **Read Blocks (start with `block-type: read`)**: Read files fully or partially and perform searches.
-2. **Edit Blocks (start with `block-type: write`)**: Edit, create, delete, move, or rename files.
+1. **Read Blocks (made of `cat`, `outline`, `grep`, or `read-lines` commands)**: Read files fully or partially and perform searches.
+2. **Edit Blocks (made of path lines followed by `SEARCH`/`REPLACE` markers, `to`, `clear`, or `delete`)**: Edit, create, delete, move, or rename files.
+
+ReptClip detects the type of the block from the content, and a block that mixes read and write operations is rejected.
 
 Clicking Execute will execute whatever that block was meant to do and write the output back to the clipboard. The user can paste it back into the chatbot to continue to the next task.
 

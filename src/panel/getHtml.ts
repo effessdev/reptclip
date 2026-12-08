@@ -96,7 +96,7 @@ export function getHtml(
       </section>
     </div>
     <button id="runBtn" type="button"><span class="label-full">Initial Context</span><span class="label-short">Context</span></button>
-    <button id="executeBtn" type="button" title='Run a "block-type: read" (cat/outline/grep/read-lines) or "block-type: write" (Search/Replace) block from the clipboard'><span class="label-full">Execute Block</span><span class="label-short">Execute</span></button>
+    <button id="executeBtn" type="button" title='Run a read block (cat/outline/grep/read-lines) or a write block (Search/Replace) from the clipboard'><span class="label-full">Execute Block</span><span class="label-short">Execute</span></button>
   </div>
 
   <div id="suggest" class="suggest" role="listbox" hidden></div>
