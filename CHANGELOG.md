@@ -2,7 +2,7 @@
 
 Selected highlights; dates are the tagged commits' dates. Directly linked commits are by [EffessDev](https://github.com/effessdev); PR authors are named below.
 
-## [v4.1.1] - 2026-12-08
+## [v4.1.1](https://github.com/effessdev/reptclip/compare/v4.1.0...v4.1.1) - 2026-12-08
 
 ### Added
 
@@ -12,23 +12,6 @@ Selected highlights; dates are the tagged commits' dates. Directly linked commit
 
 - collect nested markdown headings instead of dropping them
 - don't embed full file content on outline fallback
-
-### Docs
-
-- Use "commands" wording in docs; strictly validate write commands
-
-### Chore
-
-- use new commands terminology in docs
-- Remove block-type header; detect read/write blocks from content
-- update CHANGELOG
-
-### Reverted
-
-- Revert "Remove block-type header; detect read/write blocks from content"
-
-[v4.1.1]: https://github.com/effessdev/reptclip/compare/v4.1.0...HEAD
-**Full Changelog**: https://github.com/effessdev/reptclip/compare/v4.1.0...HEAD
 
 ## [v4.1.0](https://github.com/effessdev/reptclip/compare/v4.0.0...v4.1.0) - 2026-12-07
 
