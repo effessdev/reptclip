@@ -224,7 +224,10 @@ async function renderOutlineCommand(
       breaker.timeouts = 0;
     } else if (timedOut || slow) {
       breaker.timeouts += 1;
-      if (breaker.timeouts >= (options.outlineTimeoutBudget ?? MAX_OUTLINE_TIMEOUTS)) {
+      if (
+        breaker.timeouts >=
+        (options.outlineTimeoutBudget ?? MAX_OUTLINE_TIMEOUTS)
+      ) {
         breaker.open = true;
       }
     } else {
@@ -232,10 +235,7 @@ async function renderOutlineCommand(
     }
   }
   if (!body) {
-    return withNote(
-      fencedSection(command.line, content, false),
-      OUTLINE_FALLBACK_NOTE,
-    );
+    return `## ${command.line}\n\n> ${OUTLINE_FALLBACK_NOTE}`;
   }
 
   if (outlineHashes) {
@@ -291,9 +291,14 @@ export async function moreContext(
   const outlinedPaths: string[] = [];
 
   // Validate the complete batch before reading files or running searches.
-  const validated = await validateCommands(rootDir, commands, {
-    overrideGitignore: options.overrideGitignore,
-  }, stagedHashes);
+  const validated = await validateCommands(
+    rootDir,
+    commands,
+    {
+      overrideGitignore: options.overrideGitignore,
+    },
+    stagedHashes,
+  );
   const guard = createEmbeddingGuard(rootDir, {
     overrideGitignore: options.overrideGitignore,
   });

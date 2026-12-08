@@ -71,12 +71,12 @@ export async function withOutlineTimeout<T>(
 }
 
 /**
- * Prepended (as a blockquote) when no symbol map could be produced. The full
- * file follows, which is correct but not a map; without the note a reader
- * would think it received line numbers it can trust.
+ * Returned alone (no file content) when no symbol map could be produced, so
+ * the reader knows to fall back to `grep` or `read-lines` instead of
+ * expecting either a map or the full file.
  */
 export const OUTLINE_FALLBACK_NOTE =
-  "No symbol outline is available for this file; the full file follows.";
+  "No symbol outline is available for this file.";
 
 /**
  * Prepend to a `read-lines` section whose file changed since its outline.
@@ -104,7 +104,10 @@ export function outOfRangeNote(totalLines: number): string {
  */
 export function outlineHash(content: string): string {
   const normalised = content.replace(/\r\n?/g, "\n");
-  return createHash("sha256").update(normalised, "utf8").digest("hex").slice(0, 16);
+  return createHash("sha256")
+    .update(normalised, "utf8")
+    .digest("hex")
+    .slice(0, 16);
 }
 
 /**
@@ -121,11 +124,8 @@ function outlineLine(symbol: OutlineSymbol): string {
     raw.length > MAX_OUTLINE_NAME
       ? `${Array.from(raw).slice(0, MAX_OUTLINE_NAME).join("")}...`
       : raw;
-  const kind = rawKind
-    .trim()
-    .replace(/\s+/g, "-")
-    .toLowerCase()
-    .slice(0, 40) || "symbol";
+  const kind =
+    rawKind.trim().replace(/\s+/g, "-").toLowerCase().slice(0, 40) || "symbol";
   const line =
     Number.isFinite(symbol?.line) && (symbol?.line ?? 0) > 0
       ? Math.floor(symbol.line)

@@ -2104,7 +2104,7 @@ test("an outline block copies the symbol map instead of the file", async () => {
   );
 });
 
-test("an outline block without a language server copies the whole file", async () => {
+test("an outline block without a language server returns just a note", async () => {
   const root = await makeRoot("reptclip-outline-fallback-");
   await fs.writeFile(path.join(root, "notes.txt"), "plain text\n", "utf8");
 
@@ -2115,7 +2115,7 @@ test("an outline block without a language server copies the whole file", async (
 
   const copied = clipboardWrites.at(-1) ?? "";
   assert.match(copied, /No symbol outline is available for this file/);
-  assert.match(copied, /plain text/);
+  assert.doesNotMatch(copied, /plain text/);
 });
 
 test("a read-lines in a later click notices the file moved since its outline", async () => {

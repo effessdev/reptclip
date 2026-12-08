@@ -137,12 +137,13 @@ test("outline renders the map, never the body", async () => {
       result.markdown.indexOf("Alpha.run :5"),
   );
   assert.ok(
-    result.markdown.indexOf("Alpha.run :5") < result.markdown.indexOf("beta :20"),
+    result.markdown.indexOf("Alpha.run :5") <
+      result.markdown.indexOf("beta :20"),
   );
   assert.ok(!result.markdown.includes("const body = 1;"));
 });
 
-test("outline falls back to the whole file when no provider is configured", async () => {
+test("outline falls back to just a note when no provider is configured", async () => {
   const root = await makeRoot("reptclip-outline-noprovider-");
   await fs.writeFile(path.join(root, "a.ts"), "const a = 1;\n", "utf8");
 
@@ -150,7 +151,7 @@ test("outline falls back to the whole file when no provider is configured", asyn
 
   assert.ok(result.markdown.startsWith("## outline a.ts\n\n"));
   assert.ok(result.markdown.includes(FALLBACK_NOTE));
-  assert.ok(result.markdown.includes("const a = 1;"));
+  assert.ok(!result.markdown.includes("const a = 1;"));
   assert.deepEqual(result.attachedFiles, ["a.ts"]);
 });
 
@@ -163,7 +164,7 @@ test("outline falls back when the provider has no symbols", async () => {
   });
 
   assert.ok(result.markdown.includes(FALLBACK_NOTE));
-  assert.ok(result.markdown.includes("plain text"));
+  assert.ok(!result.markdown.includes("plain text"));
 });
 
 test("a provider that throws is a missing map, not a failed block", async () => {
@@ -177,7 +178,7 @@ test("a provider that throws is a missing map, not a failed block", async () => 
   });
 
   assert.ok(result.markdown.includes(FALLBACK_NOTE));
-  assert.ok(result.markdown.includes("const a = 1;"));
+  assert.ok(!result.markdown.includes("const a = 1;"));
 });
 
 test("outline does not ask the provider about a binary file", async () => {
@@ -211,7 +212,10 @@ test("an absurd symbol name and kind cannot grow the section", async () => {
   });
 
   assert.ok(result.markdown.includes(`weird-kind ${"y".repeat(200)}...`));
-  assert.ok(result.markdown.length < 400, `section was ${result.markdown.length} bytes`);
+  assert.ok(
+    result.markdown.length < 400,
+    `section was ${result.markdown.length} bytes`,
+  );
 });
 
 test("the map stops at the symbol cap and says how many are left", async () => {
@@ -227,7 +231,7 @@ test("the map stops at the symbol cap and says how many are left", async () => {
     outlineProvider: async () => ({ symbols }),
   });
 
-  const shown = (result.markdown.match(/^function f/mg) ?? []).length;
+  const shown = (result.markdown.match(/^function f/gm) ?? []).length;
   assert.equal(shown, MAX_OUTLINE_SYMBOLS);
   assert.ok(result.markdown.includes("... (7 more symbols)"));
 });
@@ -308,7 +312,11 @@ test("a concurrent caller's newer hash is not reverted", async () => {
 
   assert.equal(hashes.get("other.ts"), "new");
   assert.equal(hashes.get("third.ts"), "newer");
-  assert.equal(hashes.size, 3, "the outlined file is added, the others survive");
+  assert.equal(
+    hashes.size,
+    3,
+    "the outlined file is added, the others survive",
+  );
 });
 
 test("a read-lines after the file changed carries a stale note", async () => {
@@ -331,7 +339,10 @@ test("a read-lines after the file changed carries a stale note", async () => {
   });
 
   assert.ok(result.markdown.includes(STALE_NOTE));
-  assert.ok(result.markdown.includes("TWO"), "the requested lines still arrive");
+  assert.ok(
+    result.markdown.includes("TWO"),
+    "the requested lines still arrive",
+  );
   // The note sits between the heading and the fenced body.
   assert.ok(
     result.markdown.indexOf("## read-lines a.ts 1 3") <
@@ -463,7 +474,11 @@ test("a symbol name cannot inject a heading or close the fence", async () => {
   const result = await moreContext(root, "outline a.ts", {
     outlineProvider: async () => ({
       symbols: [
-        { kind: "function", name: "evil\n## Injected heading\n```\nleak", line: 3 },
+        {
+          kind: "function",
+          name: "evil\n## Injected heading\n```\nleak",
+          line: 3,
+        },
       ],
     }),
   });
@@ -474,8 +489,14 @@ test("a symbol name cannot inject a heading or close the fence", async () => {
     .split("\n")
     .filter((line) => /^`{3,}$/.test(line));
   assert.equal(fenceLines.length, 2, markdown);
-  assert.equal(fenceLines[0], "````", "the fence grows past the name's backticks");
-  const injected = markdown.split("\n").find((line) => line.includes("Injected"));
+  assert.equal(
+    fenceLines[0],
+    "````",
+    "the fence grows past the name's backticks",
+  );
+  const injected = markdown
+    .split("\n")
+    .find((line) => line.includes("Injected"));
   assert.ok(
     injected?.startsWith("function "),
     `the injected text must stay inside the symbol line, got: ${injected}`,
@@ -571,7 +592,7 @@ test("a provider that never answers stops being called after the budget", async 
     (result.markdown.match(/No symbol outline is available/g) ?? []).length,
     5,
   );
-  assert.ok(result.markdown.includes("export const x = 1;"));
+  assert.ok(!result.markdown.includes("export const x = 1;"));
 });
 
 test("a fast answer without symbols is not a timeout", async () => {
@@ -602,7 +623,11 @@ test("a success clears the consecutive-timeout count", async () => {
   const root = await makeRoot("reptclip-outline-timeout-reset-");
   const commands: string[] = [];
   for (let i = 0; i < 5; i += 1) {
-    await fs.writeFile(path.join(root, `f${i}.ts`), "export const x = 1;\n", "utf8");
+    await fs.writeFile(
+      path.join(root, `f${i}.ts`),
+      "export const x = 1;\n",
+      "utf8",
+    );
     commands.push(`outline f${i}.ts`);
   }
 
@@ -635,7 +660,11 @@ test("a slow but usable outline is not a timeout", async () => {
   const root = await makeRoot("reptclip-outline-slow-usable-");
   const commands: string[] = [];
   for (let i = 0; i < 3; i += 1) {
-    await fs.writeFile(path.join(root, `f${i}.ts`), "export const x = 1;\n", "utf8");
+    await fs.writeFile(
+      path.join(root, `f${i}.ts`),
+      "export const x = 1;\n",
+      "utf8",
+    );
     commands.push(`outline f${i}.ts`);
   }
 
@@ -664,10 +693,7 @@ test("a slow but usable outline is not a timeout", async () => {
     (result.markdown.match(/No symbol outline is available/g) ?? []).length,
     0,
   );
-  assert.equal(
-    (result.markdown.match(/^variable x :1$/gm) ?? []).length,
-    3,
-  );
+  assert.equal((result.markdown.match(/^variable x :1$/gm) ?? []).length, 3);
 });
 
 test("re-outlining an unchanged file refreshes its age", async () => {
@@ -698,8 +724,14 @@ test("re-outlining an unchanged file refreshes its age", async () => {
   });
 
   // The content hash does not change, so only the order can keep `kept` alive.
-  await moreContext(root, "outline kept.ts", { outlineHashes: hashes, outlineProvider });
-  await moreContext(root, "outline added.ts", { outlineHashes: hashes, outlineProvider });
+  await moreContext(root, "outline kept.ts", {
+    outlineHashes: hashes,
+    outlineProvider,
+  });
+  await moreContext(root, "outline added.ts", {
+    outlineHashes: hashes,
+    outlineProvider,
+  });
 
   assert.equal(hashes.size, 200);
   assert.equal(hashes.has(kept), true, "the just-outlined file was evicted");
