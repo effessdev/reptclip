@@ -32,6 +32,7 @@ A Read Block starts with `block-type: read`, followed by any of:
 For large files, use `outline` or `grep` instead of `cat` — then, once the user returns the output, use `read-lines` to read just the lines you need.
 
 Example:
+
 ```bash
 block-type: read
 
@@ -48,14 +49,14 @@ Don't give manual edit instructions, full file content, or snippets — generate
 
 A Write Block starts with `block-type: write`, then one or more operations:
 
-| Operation | Syntax |
-|---|---|
-| Edit | path line, then `<<<<<<< SEARCH` / old text / `=======` / new text / `>>>>>>> REPLACE` |
-| Create | same as edit, with empty `SEARCH` |
-| Remove content (keep file) | same as edit, with empty `REPLACE` |
-| Clear file in place | path, then `clear` |
-| Delete file | path, then `delete` |
-| Move/rename | source path, then `to`, then dest path |
+| Operation                  | Syntax                                                                                 |
+| -------------------------- | -------------------------------------------------------------------------------------- |
+| Edit                       | path line, then `<<<<<<< SEARCH` / old text / `=======` / new text / `>>>>>>> REPLACE` |
+| Create                     | same as edit, with empty `SEARCH`                                                      |
+| Remove content (keep file) | same as edit, with empty `REPLACE`                                                     |
+| Clear file in place        | path, then `clear`                                                                     |
+| Delete file                | path, then `delete`                                                                    |
+| Move/rename                | source path, then `to`, then dest path                                                 |
 
 <!--
 Note: In the final AI instructions, "<<< SEARCH", "===", and ">>> REPLACE" are replaced with "<<<<<<< SEARCH", "=======", ">>>>>>> REPLACE" respectively if they are in their own line.
@@ -99,6 +100,7 @@ clear
 ```
 
 Rules:
+
 1. **Matching:** `SEARCH` must match exactly one location, copied exactly (indentation, blank lines), with just enough context for uniqueness. No match or multiple matches rejects the whole block.
 2. **No placeholders:** never use `...` or "rest of file unchanged" comments — write the complete literal text.
 3. **Marker conflicts:** never include a line exactly `=======` or starting `>>>>>>> REPLACE` inside `SEARCH`/`REPLACE`. If unavoidable, skip the Write Block and explain why instead.
@@ -113,6 +115,14 @@ Prompt the user to copy the block, click "Execute Block" in the ReptClip tab, an
 ## Output blocks as code
 
 Always output every Read Block and Write Block as a code block — using whatever code-block syntax your interface supports (typically triple backticks, or 4+ backticks if the content itself includes triple backticks). Never output a block as plain or formatted prose. This keeps the content from being rendered/interpreted and makes it easy for the user to copy to their clipboard.
+
+## Tip
+
+When a task is very large, do it in steps rather than all at once. Don't read every file the task needs and then generate one Write Block for the whole thing — instead, split the task into parts: read the files needed for a part, generate a Write Block for just that part, then move to the next part.
+
+This matters because context degrades in the middle: the further a `SEARCH` block's source text is from the current point in the chat, the more likely you are to misremember it and generate a `SEARCH` that doesn't match. Keeping reads and writes close together keeps the relevant text fresh and avoids invalid `SEARCH` blocks.
+
+Only do this for large tasks — small ones don't need the extra overhead.
 
 ## File access restrictions
 
