@@ -97,9 +97,7 @@ export function createOutlineProvider(
     const uri = vscode.Uri.file(absPath);
     let document: vscode.TextDocument | undefined;
     let versionBefore: number | undefined;
-    let found:
-      | (vscode.DocumentSymbol | vscode.SymbolInformation)[]
-      | undefined;
+    let found: (vscode.DocumentSymbol | vscode.SymbolInformation)[] | undefined;
     try {
       found = await withTimeout(async () => {
         // Opening the document is what activates the file's language
@@ -189,14 +187,29 @@ function collect(
     const merged = symbol as vscode.DocumentSymbol &
       Partial<vscode.SymbolInformation>;
     const container =
-      typeof merged.containerName === "string" ? merged.containerName.trim() : "";
+      typeof merged.containerName === "string"
+        ? merged.containerName.trim()
+        : "";
     const containerKind = container ? containerKinds.get(container) : undefined;
     // A known non-member container owns locals: `runGrep.startTime`,
     // `formatted.result`, a callback inside a call.
-    if (containerKind !== undefined && !MEMBER_CONTAINER_KINDS.has(containerKind)) {
+    if (
+      containerKind !== undefined &&
+      !MEMBER_CONTAINER_KINDS.has(containerKind)
+    ) {
       continue;
     }
-    if (parentKind !== "" && !MEMBER_CONTAINER_KINDS.has(parentKind)) {
+    // Markdown headings nest under headings and both report
+    // `SymbolKind.String` — a kind never meant to signal containment, so it
+    // is not in MEMBER_CONTAINER_KINDS, but a heading under a heading is a
+    // structural container, not a local. This check is deliberately narrow
+    // to "string under string": a function nested under a function (locals)
+    // must keep being dropped below.
+    if (
+      parentKind !== "" &&
+      !MEMBER_CONTAINER_KINDS.has(parentKind) &&
+      !(kind === "string" && parentKind === "string")
+    ) {
       continue;
     }
 

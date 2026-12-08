@@ -13,7 +13,12 @@ import Module from "node:module";
  */
 
 type SymbolResult =
-  | { name: string; kind: number; range: { start: { line: number } }; children?: unknown[] }
+  | {
+      name: string;
+      kind: number;
+      range: { start: { line: number } };
+      children?: unknown[];
+    }
   | {
       name: string;
       kind: number;
@@ -135,6 +140,35 @@ test("nested document symbols become qualified, one-based entries", async () => 
   ]);
 });
 
+test("markdown headings nest under headings, not dropped as locals", async () => {
+  reset();
+  symbols = [
+    {
+      name: "Title",
+      kind: 14, // string (markdown heading)
+      range: { start: { line: 0 } },
+      children: [
+        {
+          name: "Section",
+          kind: 14, // string
+          range: { start: { line: 2 } },
+          children: [
+            { name: "Subsection", kind: 14, range: { start: { line: 4 } } }, // string
+          ],
+        },
+      ],
+    },
+  ];
+
+  const result = await createOutlineProvider()("src/a.md");
+
+  assert.deepEqual(result?.symbols, [
+    { kind: "string", name: "Title", line: 1 },
+    { kind: "string", name: "Title.Section", line: 3 },
+    { kind: "string", name: "Title.Section.Subsection", line: 5 },
+  ]);
+});
+
 test("locals inside a function are not map entries", async () => {
   reset();
   symbols = [
@@ -154,9 +188,12 @@ test("locals inside a function are not map entries", async () => {
         },
       ],
     },
-    { name: "Options", kind: 10, range: { start: { line: 207 } }, children: [
-      { name: "timeout", kind: 6, range: { start: { line: 213 } } },
-    ] },
+    {
+      name: "Options",
+      kind: 10,
+      range: { start: { line: 207 } },
+      children: [{ name: "timeout", kind: 6, range: { start: { line: 213 } } }],
+    },
   ];
 
   const result = await createOutlineProvider()("src/a.ts");
@@ -239,7 +276,9 @@ test("an unknown kind number and an unnamed symbol do not break the map", async 
 
   const result = await createOutlineProvider()("src/a.txt");
 
-  assert.deepEqual(result?.symbols, [{ kind: "symbol", name: "mystery", line: 1 }]);
+  assert.deepEqual(result?.symbols, [
+    { kind: "symbol", name: "mystery", line: 1 },
+  ]);
 });
 
 test("no symbols at all means no map", async () => {
@@ -376,7 +415,11 @@ test("a non-numeric kind cannot resolve through Array.prototype", async () => {
   reset();
   // `KIND_LABELS["constructor"]` is the array constructor, not a label.
   symbols = [
-    { name: "x", kind: "constructor" as unknown as number, range: { start: { line: 0 } } },
+    {
+      name: "x",
+      kind: "constructor" as unknown as number,
+      range: { start: { line: 0 } },
+    },
   ];
 
   const result = await createOutlineProvider()("src/a.ts");
