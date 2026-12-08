@@ -9,14 +9,9 @@ import {
   generateAdditionalAIInstructions,
 } from "./aiInstructions";
 
-test("the instructions define both block types and require no header", () => {
-  assert.match(generateAIInstructions(), /read commands/);
-  assert.match(generateAIInstructions(), /write commands/);
-  assert.match(
-    generateAIInstructions(),
-    /Never mix read commands and write commands/,
-  );
-  assert.doesNotMatch(generateAIInstructions(), /block-type/);
+test("the instructions still define both block types", () => {
+  assert.match(generateAIInstructions(), /block-type: read/);
+  assert.match(generateAIInstructions(), /block-type: write/);
 });
 
 test("the write examples use the real markers on their own lines", () => {

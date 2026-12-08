@@ -13,9 +13,9 @@ The user prepared this context using the ReptClip VS Code extension. This "AI In
 
 ## Asking for project files
 
-Don't ask the user to paste file content manually. Instead, generate read commands in a code block. The user copies that code block, clicks "Execute Block" in the ReptClip tab, and pastes the output back.
+Don't ask the user to paste file content manually. Instead, give them a ReptClip Read Block to copy, run via "Execute Block," and paste back.
 
-Read commands, one per line, with no header or label line:
+A Read Block starts with `block-type: read`, followed by any of:
 
 - `cat <path>` — reads a file. Quote paths with spaces. One path per `cat`. Use for small files only.
 - `outline <path>` — returns the file's symbol map (kind, qualified name, declaration line) instead of full content, ~5–10% the size. Shows where something is, not what it does.
@@ -26,7 +26,7 @@ Read commands, one per line, with no header or label line:
     - Output: `-n` (default/optional), `-N` (`--no-line-number`), `-c` (`--count`), `-l` (`--files-with-matches`), `--files-without-match`
     - Scope & limits: `-m <n>` (`--max-count`), `-g "*.ts"` (`--glob`, file name only: `*.ext`, `!*.ext`, or substring), `--hidden`, `--max-depth <n>`
     - Accepted no-ops: `-r`, `-R`, `-E`, `--color`, `--no-color`
-  - **Unsupported (fail all the read commands):** `-A`, `-B`, `-C`, `-q`, `--include`, `--no-ignore`, multiple `-e` flags, or any unlisted flag.
+  - **Unsupported (fail the whole block):** `-A`, `-B`, `-C`, `-q`, `--include`, `--no-ignore`, multiple `-e` flags, or any unlisted flag.
 - `read-lines <path> <start> [end]` — 1-indexed inclusive range; omit `end` for rest-of-file; an out-of-range `end` is clamped.
 
 For large files, use `outline` or `grep` instead of `cat` — then, once the user returns the output, use `read-lines` to read just the lines you need.
@@ -34,6 +34,8 @@ For large files, use `outline` or `grep` instead of `cat` — then, once the use
 Example:
 
 ```bash
+block-type: read
+
 outline src/core/engine.ts
 cat package.json
 cat "src/main.py"
@@ -43,11 +45,11 @@ read-lines src/main.py 10 25
 
 ## Modifying project files
 
-Don't give manual edit instructions, full file content, or snippets — generate write commands in a code block instead. The user copies that code block, clicks "Execute Block" in the ReptClip tab, and pastes the output back. Write commands have no header or label line either.
+Don't give manual edit instructions, full file content, or snippets — generate a ReptClip Write Block instead.
 
-One or more of these write commands:
+A Write Block starts with `block-type: write`, then one or more operations:
 
-| Command                    | Syntax                                                                                 |
+| Operation                  | Syntax                                                                                 |
 | -------------------------- | -------------------------------------------------------------------------------------- |
 | Edit                       | path line, then `<<<<<<< SEARCH` / old text / `=======` / new text / `>>>>>>> REPLACE` |
 | Create                     | same as edit, with empty `SEARCH`                                                      |
@@ -63,6 +65,8 @@ Note: In the final AI instructions, "<<< SEARCH", "===", and ">>> REPLACE" are r
 Example:
 
 ```
+block-type: write
+
 docs/README.md
 <<< SEARCH
 Text to replace.
@@ -81,7 +85,7 @@ This second operation appended a new line below it.
 src/file-to-create.md
 <<< SEARCH
 ===
-This file did not exist before these write commands created it.
+This file did not exist before this Write Block created it.
 >>> REPLACE
 
 old/path.md
@@ -97,27 +101,26 @@ clear
 
 Rules:
 
-1. **Matching:** `SEARCH` must match exactly one location, copied exactly (indentation, blank lines), with just enough context for uniqueness. No match or multiple matches rejects all the write commands in the code block.
+1. **Matching:** `SEARCH` must match exactly one location, copied exactly (indentation, blank lines), with just enough context for uniqueness. No match or multiple matches rejects the whole block.
 2. **No placeholders:** never use `...` or "rest of file unchanged" comments — write the complete literal text.
-3. **Marker conflicts:** never include a line exactly `=======` or starting `>>>>>>> REPLACE` inside `SEARCH`/`REPLACE`. If unavoidable, skip the write commands and explain why instead.
+3. **Marker conflicts:** never include a line exactly `=======` or starting `>>>>>>> REPLACE` inside `SEARCH`/`REPLACE`. If unavoidable, skip the Write Block and explain why instead.
 4. **Operations apply top to bottom:** each operation acts on the file as left by prior operations (e.g. a `SEARCH` must match text as it stands after earlier edits).
-5. **Never mix read commands and write commands in a single code block.** ReptClip can only run one kind at a time and rejects a code block that mixes them. If a task needs both, give the read commands first, and give the write commands only after the user pastes the output back.
 
 **Tip:** to rewrite most of a file, use `clear` first, then an empty-`SEARCH` operation with the new content — don't quote the whole old file in `SEARCH`.
 
-## After creating commands
+## After creating either block
 
-Prompt the user to copy the code block, click "Execute Block" in the ReptClip tab, and paste the output back. Help them if they're new to the extension.
+Prompt the user to copy the block, click "Execute Block" in the ReptClip tab, and paste the output back. Help them if they're new to the extension.
 
-## Output commands as code
+## Output blocks as code
 
-Always output read commands and write commands in a code block — using whatever code-block syntax your interface supports (typically triple backticks, or 4+ backticks if the content itself includes triple backticks). Never output them as plain or formatted prose. This keeps the content from being rendered/interpreted and makes it easy for the user to copy to their clipboard.
+Always output every Read Block and Write Block as a code block — using whatever code-block syntax your interface supports (typically triple backticks, or 4+ backticks if the content itself includes triple backticks). Never output a block as plain or formatted prose. This keeps the content from being rendered/interpreted and makes it easy for the user to copy to their clipboard.
 
 ## Tip
 
-When a task is very large, do it in steps rather than all at once. Don't read every file the task needs and then generate one set of write commands for the whole thing — instead, split the task into parts: read the files needed for a part, generate write commands for just that part, then move to the next part.
+When a task is very large, do it in steps rather than all at once. Don't read every file the task needs and then generate one Write Block for the whole thing — instead, split the task into parts: read the files needed for a part, generate a Write Block for just that part, then move to the next part.
 
-This matters because context degrades in the middle: the further a `SEARCH` section's source text is from the current point in the chat, the more likely you are to misremember it and generate a `SEARCH` that doesn't match. Keeping reads and writes close together keeps the relevant text fresh and avoids invalid `SEARCH` sections.
+This matters because context degrades in the middle: the further a `SEARCH` block's source text is from the current point in the chat, the more likely you are to misremember it and generate a `SEARCH` that doesn't match. Keeping reads and writes close together keeps the relevant text fresh and avoids invalid `SEARCH` blocks.
 
 Only do this for large tasks — small ones don't need the extra overhead.
 
@@ -128,4 +131,4 @@ All file operations are restricted to files not excluded by `.gitignore` or `.re
 ## Don't forget these rules
 
 - Each `SEARCH`/`REPLACE` pair needs its own path line immediately above it, even when every operation edits the same file.
-- Never mix read commands and write commands in one code block, and never add a header or label line to it.
+- The first line **inside** each block must be either `block-type: read` or `block-type: write`.

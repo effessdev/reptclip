@@ -170,9 +170,11 @@ test("the Skills section carries the instruction for reading a skill", () => {
   ]);
   assert.match(section, /`SKILL\.md`/);
   assert.match(section, /`cat`/);
-  assert.match(section, /read commands/);
-  assert.doesNotMatch(section, /block-type/);
-  assert.match(section, /```\ncat \.agent\/skills\/demo\/SKILL\.md\n```/);
+  assert.match(section, /Read Block/);
+  assert.match(
+    section,
+    /```\nblock-type: read\n\ncat \.agent\/skills\/demo\/SKILL\.md\n```/,
+  );
 });
 
 test("the Skills example quotes a path that contains spaces", () => {

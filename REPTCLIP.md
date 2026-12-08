@@ -1,22 +1,20 @@
 # About this project (ReptClip)
 
-ReptClip is a Visual Studio Code extension that helps users share project context with chatbots and apply chatbot-generated changes to their workspace. It generates clean Markdown context from project files and supports executing structured read and write commands directly from the clipboard.
+ReptClip is a Visual Studio Code extension that helps users share project context with chatbots and apply chatbot-generated changes to their workspace. It generates clean Markdown context from project files and supports executing structured read and edit blocks directly from the clipboard.
 
 Installing the extension adds a **ReptClip** tab to the bottom panel in VS Code. When the user clicks the "Initial Context" button, ReptClip copies the initial context to the clipboard. By default, it contains:
 
 1. **AI instructions**: Rules the chatbot must follow.
 2. **Project info**: A list of the relative paths to all unignored files, along with a raw line count.
 
-Then, the user pastes this initial context into their chatbot, types the prompt, and hits Send. The chatbot will output a single code block of commands and ask the user to copy that code block and click the "Execute Block" button. The chatbot knows it should do this because the AI instructions section (defined in `ai-instructions.md`) explicitly asks it to.
+Then, the user pastes this initial context into their chatbot, types the prompt, and hits Send. The chatbot will output a single code block and ask the user to copy that block and click the "Execute Block" button. The chatbot knows it should do this because the AI instructions section (defined in `ai-instructions.md`) explicitly asks it to.
 
-Then, the user can copy the code block and click **Execute Block**. There are two kinds of commands:
+Then, the user can copy the code block and click **Execute Block**. There are two types of blocks:
 
-1. **Read commands (`cat`, `outline`, `grep`, `read-lines`)**: Read files fully or partially and perform searches.
-2. **Write commands (a path followed by `SEARCH`/`REPLACE` markers, `to`, `clear`, or `delete`)**: Edit, create, delete, move, or rename files.
+1. **Read Blocks (start with `block-type: read`)**: Read files fully or partially and perform searches.
+2. **Edit Blocks (start with `block-type: write`)**: Edit, create, delete, move, or rename files.
 
-There is no header: ReptClip detects the kind from the commands themselves. A code block must contain only read commands or only write commands, and one that mixes them is rejected.
-
-Clicking Execute will run whatever those commands were meant to do and write the output back to the clipboard. The user can paste it back into the chatbot to continue to the next task.
+Clicking Execute will execute whatever that block was meant to do and write the output back to the clipboard. The user can paste it back into the chatbot to continue to the next task.
 
 ## Important note
 

@@ -25,7 +25,7 @@ import type { CheckpointHistory } from "./history";
 
 /**
  * Runs a "write" Execute block: Search/Replace diffs that were the body of
- * a write-block clipboard paste. On success, copies the usual
+ * a `block-type: write` clipboard paste. On success, copies the usual
  * applied-summary text to the clipboard and says so. On failure, copies
  * "Not applied. No files were changed. {error}" to the clipboard — except for
  * a cancellation, which is the user's decision and must not overwrite what was
@@ -50,7 +50,7 @@ export async function runWriteBlock(
     const outcome = await withLock(rootDir, async () => {
       if (!body.trim()) {
         throw new Error(
-          "The block has no changes. Add file operations (Search/Replace, create, move, delete).",
+          "The block has no changes. Add file operations below the header (Search/Replace, create, move, delete).",
         );
       }
       const fingerprint = fingerprintDiff(body);

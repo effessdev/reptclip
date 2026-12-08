@@ -19,9 +19,9 @@ import type { CheckpointHistory, Post } from "./history";
 
 /**
  * Handles the single "Execute" button. The clipboard is exactly one block:
- * its content decides which existing pipeline it runs through (read commands
- * cat/outline/grep/read-lines, or Search/Replace write operations) — never
- * both at once.
+ * a `block-type: read` or `block-type: write` header decides which existing
+ * pipeline the rest of the clipboard runs through (cat/outline/grep/read-lines, or
+ * Search/Replace diffs) — never both at once.
  */
 export async function handleExecute(
   message: Extract<WebviewToHostMessage, { type: "execute" }>,

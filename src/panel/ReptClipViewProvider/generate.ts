@@ -194,7 +194,7 @@ export async function handleRun(
 
 /**
  * Runs a "read" Execute block: cat/outline/grep/read-lines commands that were
- * the body of a read-block clipboard paste. On success, builds the same
+ * the body of a `block-type: read` clipboard paste. On success, builds the same
  * status text "More Context" always produced (unchanged). On failure, the
  * actual error goes to the clipboard and only a generic notice is returned.
  */
@@ -214,7 +214,7 @@ export async function runReadBlock(
   try {
     if (!body.trim()) {
       throw new Error(
-        "The block has no commands. Add cat/outline/grep/read-lines commands.",
+        "The block has no commands. Add cat/outline/grep/read-lines lines below the header.",
       );
     }
 

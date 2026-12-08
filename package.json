@@ -149,7 +149,7 @@
         "reptclip.warnOnSecrets": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Ask before copying generated context or a read-block result when it contains something that looks like a secret (a private key, a cloud token, a password-like assignment). The prompt names the file and the kind of secret, never the value. Turn this off to copy or write without the prompt; a workspace value can turn it on but never off."
+          "markdownDescription": "Ask before copying generated context or a `block-type: read` result when it contains something that looks like a secret (a private key, a cloud token, a password-like assignment). The prompt names the file and the kind of secret, never the value. Turn this off to copy or write without the prompt; a workspace value can turn it on but never off."
         },
         "reptclip.aiInstructions": {
           "type": "string",
