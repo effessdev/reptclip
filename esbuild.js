@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
+// SPDX-License-Identifier: GPL-3.0-only
+
 const esbuild = require("esbuild");
 
 const production = process.argv.includes("--production");

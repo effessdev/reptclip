@@ -1,5 +1,5 @@
 <!--
-SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
 SPDX-License-Identifier: GPL-3.0-only
 -->
 
@@ -15,9 +15,9 @@ SPDX-License-Identifier: GPL-3.0-only
 
 <!-- A map, not a file listing. Quote the hunk if a line matters. -->
 
-| file | change | pinned by |
-|---|---|---|
-| `src/...` | ... | `test name` |
+| file      | change | pinned by   |
+| --------- | ------ | ----------- |
+| `src/...` | ...    | `test name` |
 
 Reading order for a reviewer: `...` → `...` → `...`.
 

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
 // SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -48,7 +48,10 @@ export async function commitPlans(
   // had open. The dirty-buffer check below cannot see an edit that lands after
   // it, because the buffer was clean when it ran, and the full-range replace is
   // positional: a keystroke in that window would be typed over.
-  const openedVersions = new Map<vscode.TextDocument, { version: number; relPath: string }>();
+  const openedVersions = new Map<
+    vscode.TextDocument,
+    { version: number; relPath: string }
+  >();
 
   for (const plan of items) {
     const uri = vscode.Uri.file(plan.absPath);
