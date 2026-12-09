@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
 SPDX-License-Identifier: GPL-3.0-only
 -->
 
-# Contributing guidelines
+# Contributing
 
 Thanks for your interest in contributing to ReptClip!
 
@@ -11,7 +11,7 @@ Thanks for your interest in contributing to ReptClip!
 
 Please keep each PR focused on a single issue or bug fix, and try to minimize the number of files changed. Smaller, focused PRs are much easier to review and merge quickly.
 
-When adding a new feature, document it under the Features section of the README (or under Safety Features if it is a safety-related addition). Bug fixes do not need to be added. However, if your changes make any existing README content outdated, update it to match the current behavior.
+When adding a new feature, document it in the README. Bug fixes do not need to be added. However, if your changes make any existing README content outdated, update it to match the current behavior.
 
 ## Reporting and fixing bugs
 
@@ -21,25 +21,7 @@ Found a bug? You can open a PR directly — no need to file an issue first. Plea
 
 For anything beyond a bug fix, please open an issue first to discuss the approach. Once there's agreement, go ahead and open a PR, referencing the issue.
 
-## Writing a PR description
-
-The diff is not the explanation. Start with the three-line opener, then expand
-in the sections below:
-
-**What** — the behaviour before and after, one sentence.
-**Where** — `file:line` for each claim; the reading order, not the whole file.
-**How to check** — copy-paste commands or UI steps and the expected output.
-
-1. **What and why** (at most five lines): the user-visible behaviour before and after.
-2. **Where to look**: a table with file -> what changed -> the test that pins it.
-3. **How to verify**: copy-paste commands or UI steps, with expected output.
-4. **Compatibility and risks**: the VS Code floor and behaviour not covered by tests.
-5. **Follow-ups**: what was left out and why.
-
-One topic per PR. Quote hunks instead of whole files. Every claim has a
-`file:line` or a test name. UI changes carry a screenshot or a short recording.
-
-# Setup instructions
+## Setup instructions
 
 ```bash
 npm install
@@ -60,3 +42,7 @@ Run `npm test` to run the tests.
 npm run build
 npx vsce package
 ```
+
+## License
+
+All contributions to ReptClip are licensed under the GNU General Public License v3.0 (`GPL-3.0-only`), the same license that covers the project.
