@@ -32,9 +32,9 @@ The chatbot will give you a single code block, and ask you to copy that block an
 Copy the code block, and click **Execute Block**. There are two types of blocks:
 
 1. **Read Blocks (starts with `block-type: read`)**: Reads files fully or partially and perform searches.
-2. **Edit Blocks (starts with `block-type: write`)**: To Edit, create, delete, move, or rename files.
+2. **Write Blocks (starts with `block-type: write`)**: To Edit, create, delete, move, or rename files.
 
-Clicking Execute will execute whatever that block was meant to do, and writes the output back to your clipboard. Paste it back to the chatbot to continue to your next task. Undo and Redo are available for applied Edit Blocks.
+Clicking Execute will execute whatever that block was meant to do, and writes the output back to your clipboard. Paste it back to the chatbot to continue to your next task. Undo and Redo are available for applied Write Blocks.
 
 ## Table of contents
 
@@ -93,8 +93,8 @@ The panel consists of four kinds of controls:
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Initial Context**                 | Copies the project context to your clipboard (and/or the output file).                                                                                                                                                                                                                                                               |
 | **Execute Block**                   | Reads the entire block from your clipboard, including its `block-type: read` or `block-type: write` header, and routes the body through the corresponding pipeline. Read results are copied to the clipboard and/or written to the output file; write blocks apply their changes. Becomes **Apply** while a diff preview is pending. |
-| **↶ (counterclockwise arrow icon)** | Undoes the last applied Edit Block (supports up to the last 10 Edit Blocks).                                                                                                                                                                                                                                                         |
-| **↷ (clockwise arrow icon)**        | Redoes the last undone Edit Block.                                                                                                                                                                                                                                                                                                   |
+| **↶ (counterclockwise arrow icon)** | Undoes the last applied Write Block (supports up to the last 10 Write Blocks).                                                                                                                                                                                                                                                       |
+| **↷ (clockwise arrow icon)**        | Redoes the last undone Write Block.                                                                                                                                                                                                                                                                                                  |
 
 **Status** — displays status messages and errors beside the buttons, like the number of files attached or in the project info, rough token counts, and more.
 
@@ -108,8 +108,8 @@ The status line reports what ReptClip is doing and what it produced:
 - **While an action is running:** "Working…" or "Copying files…" indicates generation or file copying, "Undoing…" or "Redoing…" indicates history changes, and searches show live text or a percentage such as `Searching… 42%`.
 - **After Initial Context or an Execute read:** it names the destination (clipboard, output file, both, or neither), the number of attached files, the number of searches run and results found, the number of files in Project info, and a rough token estimate. For example: `Context copied to clipboard. 3 file(s) attached, 12 search(es) run, 5 result(s) found. 12 file(s) in Project info. ~1.2K token(s).`
 - **After copying with Enter in the Files fields:** it says that only the matched files were copied, followed by the file count and rough token estimate. It does not include Project info or AI instructions.
-- **After an Edit Block:** it reports the outcome, such as modified, created, deleted, and fuzzy-match counts, whether the summary was copied to the clipboard, or that the diff was already applied. "Not applied" and "Cancelled" outcomes explain when no files were changed.
-- **While an Edit Block preview is open:** it asks you to click "Apply" and explains that closing the preview discards the changes. The Execute button becomes Apply while this is pending.
+- **After an Write Block:** it reports the outcome, such as modified, created, deleted, and fuzzy-match counts, whether the summary was copied to the clipboard, or that the diff was already applied. "Not applied" and "Cancelled" outcomes explain when no files were changed.
+- **While an Write Block preview is open:** it asks you to click "Apply" and explains that closing the preview discards the changes. The Execute button becomes Apply while this is pending.
 - **After Undo or Redo:** it reports `Undone:` or `Redone:` with the number of modified, created, and deleted files. The line stays informative if there is nothing to undo or redo.
 - **For failures and refusals:** the line is marked as an error and explains the reason, including clipboard/output-file failures, invalid blocks, secret-copy cancellation, conflicts, an apply already in progress, or a preview that could not be opened.
 
@@ -322,13 +322,55 @@ Copy the entire block, including its header, and click **Execute**. ReptClip val
 
 Read blocks are subject to all the guarantees in [Safe reads and searches](#safe-reads).
 
+Example read block:
+
+```bash
+block-type: read
+
+outline src/core/engine.ts
+read-lines src/main.py 10 25
+grep -n "TODO" src
+ls tests
+ls -R docs
+```
+
 <a id="edit-blocks"></a>
 
-#### Edit blocks: applying changes
+#### Write blocks: applying changes
 
 When you click **Execute** with a `block-type: write` block on your clipboard, ReptClip sends the block body through the Search/Replace pipeline and applies the changes to your files. The changes can edit, create, delete, move, and rename files in your project.
 
 Every apply is validated, previewed, and checkpointed — see [Safe writes](#safe-writes), [Reviewing changes](#review), and [Undo and redo](#undo-redo).
+
+Example write block:
+
+```
+block-type: write
+
+src/main.py
+<<< SEARCH
+def greet():
+    print("Hello")
+===
+def greet(name):
+    print(f"Hello, {name}")
+>>> REPLACE
+
+docs/NOTES.md
+<<< SEARCH
+===
+# Notes
+
+This file did not exist before this Write Block created it.
+>>> REPLACE
+
+old-notes.txt
+delete
+
+draft.md
+to
+docs/draft.md
+```
 
 <a id="output"></a>
 
@@ -342,7 +384,7 @@ Every apply is validated, previewed, and checkpointed — see [Safe writes](#saf
 
 ### Undo and redo
 
-Next to the status message, **Undo** and **Redo** buttons step backward and forward through your last 10 applied Edit Blocks (each **Execute** click that applies an edit block counts as one checkpoint). Undo restores every file touched by that Edit Block to its exact pre-apply state, including recreating a file the Edit Block deleted, or deleting one it created, and Redo reverses that. Both buttons are greyed out when there's nothing to step to. This history is separate from your regular per-file `Ctrl + Z` undo.
+Next to the status message, **Undo** and **Redo** buttons step backward and forward through your last 10 applied Write Blocks (each **Execute** click that applies an write block counts as one checkpoint). Undo restores every file touched by that Write Block to its exact pre-apply state, including recreating a file the Write Block deleted, or deleting one it created, and Redo reverses that. Both buttons are greyed out when there's nothing to step to. This history is separate from your regular per-file `Ctrl + Z` undo.
 
 The history is persisted per project (see [Project state](#project-state)) and protected against data loss (see [Safe history](#safe-history)).
 
@@ -350,7 +392,7 @@ The history is persisted per project (see [Project state](#project-state)) and p
 
 ### Project state: the .reptclip folder
 
-**Run "ReptClip: Initialize Project" from the command palette to turn this on.** It creates a `.reptclip` folder in your project root and adds it to `.gitignore`. The first Edit Block you apply in a project also creates the folder automatically (see [Reviewing changes](#review)).
+**Run "ReptClip: Initialize Project" from the command palette to turn this on.** It creates a `.reptclip` folder in your project root and adds it to `.gitignore`. The first Write Block you apply in a project also creates the folder automatically (see [Reviewing changes](#review)).
 
 Once initialized, this folder stores exactly three files — your UI state and project state, project-wise:
 
@@ -370,7 +412,7 @@ A few things to know:
 
 ### Zero runtime dependencies
 
-ReptClip has no runtime dependencies of its own: it doesn't need Git, `grep`, or anything else installed, and it works even without a `.git` folder (though without one there's nothing to scope the project to or revert to). All ignore-rule parsing, searching, and applying Edit Blocks happen in-process.
+ReptClip has no runtime dependencies of its own: it doesn't need Git, `grep`, or anything else installed, and it works even without a `.git` folder (though without one there's nothing to scope the project to or revert to). All ignore-rule parsing, searching, and applying Write Blocks happen in-process.
 
 <a id="safety"></a>
 
@@ -408,7 +450,7 @@ The usual git limits still apply:
 Two caveats:
 
 - The setting is declared per folder, but the reads use the workspace configuration without a resource URI (the same way the extension's other settings are read), so in a multi-root window every folder uses the first folder's value.
-- The override is read-only. It changes what "Context" and `block-type: read` blocks may read; an Edit Block still cannot write a file the repository ignores.
+- The override is read-only. It changes what "Context" and `block-type: read` blocks may read; an Write Block still cannot write a file the repository ignores.
 
 <a id="safe-reads"></a>
 
@@ -442,36 +484,36 @@ The scan is a heuristic, not a guarantee: it knows the shapes listed above, and 
 #### Validation and matching
 
 - **Execute reads the clipboard the instant you click.** It acts on the entire block that was on the clipboard at that moment, including its `block-type` header — not on anything a later confirmation dialog might let you change in the meantime.
-- **Applying an Edit Block is all-or-nothing.** If any SEARCH block fails to validate (no match, not unique, edits a deleted file, etc.), the entire Edit Block isn't applied, and you get an error message stating the reason.
+- **Applying an Write Block is all-or-nothing.** If any SEARCH block fails to validate (no match, not unique, edits a deleted file, etc.), the entire Write Block isn't applied, and you get an error message stating the reason.
 - **SEARCH blocks support fuzzy matching.** They try an exact match first and only then fall back to tolerant matching: line-ending differences (CRLF/LF), trailing whitespace, shifted indentation, and tabs-vs-spaces. A unique match is still required at every level. The number of fuzzy SEARCH blocks (did not match the file byte-for-byte) will be displayed.
-- **A `=======` line in the REPLACE half asks for confirmation.** It usually means the parser read the second separator as the boundary and the intended SEARCH tail was folded into the replacement, so the Edit Block would change more than intended. Split the block instead, or confirm to apply anyway.
-- **The last applied Edit Block won't be silently re-applied.** Clicking Execute with an edit block hashes the parsed SEARCH/REPLACE blocks and compares the hash against the last applied Edit Block. That hash is stored per project in `.reptclip/last-applied.json` (only the most recent one is remembered), so the check still holds after restarting VS Code; with `reptclip.storeProjectState` turned off, it is remembered only until VS Code reloads. When it matches, a confirmation dialog asks before re-applying, which you can accept to bypass the guard.
+- **A `=======` line in the REPLACE half asks for confirmation.** It usually means the parser read the second separator as the boundary and the intended SEARCH tail was folded into the replacement, so the Write Block would change more than intended. Split the block instead, or confirm to apply anyway.
+- **The last applied Write Block won't be silently re-applied.** Clicking Execute with an write block hashes the parsed SEARCH/REPLACE blocks and compares the hash against the last applied Write Block. That hash is stored per project in `.reptclip/last-applied.json` (only the most recent one is remembered), so the check still holds after restarting VS Code; with `reptclip.storeProjectState` turned off, it is remembered only until VS Code reloads. When it matches, a confirmation dialog asks before re-applying, which you can accept to bypass the guard.
 
 <a id="write-paths"></a>
 
 #### Paths that are refused
 
-- **An Edit Block can only write files that aren't gitignored.** This is enforced by the exact same guard that governs reading, so whatever is off-limits for context (including `.gitignore` and `$GIT_DIR/info/exclude`) is off-limits for Edit Blocks too, including through a symlink or junction. This has no override: if a path is ignored, writing it is refused outright.
-- **`.git` is always refused.** At any depth, regardless of `.gitignore` content. Git executes content from there (hooks, aliases, `core.fsmonitor`), so an Edit Block must never be able to write to it. The `.reptclip` state folder is refused the same way (also through a symlink or junction), so a chatbot cannot tamper with the saved panel state or the "already applied" hash.
-- **A Windows NTFS alternate-data-stream alias can't bypass a `.gitignore` rule.** `.env::$DATA` refers to the same file as `.env`, so an Edit Block targeting that alias is checked against `.gitignore` as if it were the plain path.
-- **An Edit Block path must stay inside the workspace, even through symlinks and junctions.** Paths are resolved with `fs.realpath` before anything is written, including dangling links, and resolved again immediately before the edit, so a directory swapped for a link while a dialog is open cannot carry the write outside.
-- **Hard links are no shortcut.** They are not followed as paths (they are one file under two names); instead, an Edit Block refuses to edit any existing file that has another hard-link name, because the write would silently change every one of them — so a link to `.git/config` or an ignored `.env` cannot be rewritten through an innocent-looking path.
+- **An Write Block can only write files that aren't gitignored.** This is enforced by the exact same guard that governs reading, so whatever is off-limits for context (including `.gitignore` and `$GIT_DIR/info/exclude`) is off-limits for Write Blocks too, including through a symlink or junction. This has no override: if a path is ignored, writing it is refused outright.
+- **`.git` is always refused.** At any depth, regardless of `.gitignore` content. Git executes content from there (hooks, aliases, `core.fsmonitor`), so an Write Block must never be able to write to it. The `.reptclip` state folder is refused the same way (also through a symlink or junction), so a chatbot cannot tamper with the saved panel state or the "already applied" hash.
+- **A Windows NTFS alternate-data-stream alias can't bypass a `.gitignore` rule.** `.env::$DATA` refers to the same file as `.env`, so an Write Block targeting that alias is checked against `.gitignore` as if it were the plain path.
+- **An Write Block path must stay inside the workspace, even through symlinks and junctions.** Paths are resolved with `fs.realpath` before anything is written, including dangling links, and resolved again immediately before the edit, so a directory swapped for a link while a dialog is open cannot carry the write outside.
+- **Hard links are no shortcut.** They are not followed as paths (they are one file under two names); instead, an Write Block refuses to edit any existing file that has another hard-link name, because the write would silently change every one of them — so a link to `.git/config` or an ignored `.env` cannot be rewritten through an innocent-looking path.
 
 <a id="write-consistency"></a>
 
 #### Consistency with your editor
 
 - **Dirty editor buffers win over the disk copy.** If a file is open with unsaved changes, matching and the checkpoint use the buffer, so a block that only exists in the editor is found and the unrelated unsaved lines are kept. Nothing is matched against a stale copy anymore.
-- **If a file changes underneath while the Edit Block is being prepared** — you keep typing, or something else edits it — the apply aborts harmlessly instead of writing over stale content, with a message asking you to run **Execute** again. This is checked more than once, right up to the moment of the final write.
+- **If a file changes underneath while the Write Block is being prepared** — you keep typing, or something else edits it — the apply aborts harmlessly instead of writing over stale content, with a message asking you to run **Execute** again. This is checked more than once, right up to the moment of the final write.
 - **Inserted lines follow the file's line endings.** A single-line SEARCH used to leave LF lines inside a CRLF file; the replacement is now converted to whichever convention the matched region (or the file) uses.
-- **Every change lands as one atomic edit.** All creates, edits, and deletions in an Edit Block are committed together as a single VS Code workspace edit, so you never end up with only some of the files updated.
+- **Every change lands as one atomic edit.** All creates, edits, and deletions in an Write Block are committed together as a single VS Code workspace edit, so you never end up with only some of the files updated.
 - **Apply, Undo, and Redo can't interleave.** All three are queued behind the same per-project lock (keyed to the repository root), so two clicks, or an apply racing an undo, can never partially overlap and silently drop one of the edits. The queue and history live in the current VS Code window; a second window on the same folder keeps its own.
 
 <a id="review"></a>
 
 ### Reviewing changes: the diff preview and confirmations
 
-**The Edit Block is shown as a diff before it is applied.** Every write block opens the prepared changes in VS Code's diff editor instead of writing them. The proposal is a virtual document, so nothing on disk changes until you press **Apply**; closing the diff tab discards it. While the preview is open the **Execute Block** button becomes **Apply**, and the status line says _Click "Apply" to accept the changes. Close the preview to discard._ The panel's **Apply** decides; when the panel is hidden, the status-bar entry opens the same decision, and there is no notification. An unanswered preview expires after five minutes.
+**The Write Block is shown as a diff before it is applied.** Every write block opens the prepared changes in VS Code's diff editor instead of writing them. The proposal is a virtual document, so nothing on disk changes until you press **Apply**; closing the diff tab discards it. While the preview is open the **Execute Block** button becomes **Apply**, and the status line says _Click "Apply" to accept the changes. Close the preview to discard._ The panel's **Apply** decides; when the panel is hidden, the status-bar entry opens the same decision, and there is no notification. An unanswered preview expires after five minutes.
 
 **Preview fallbacks.** If the editor cannot open the multi-file diff, only the first file is shown. If more than one file changes, a confirmation lists the files that were not shown and requires **Apply all** before anything is written. The delete/move confirmation always runs, whether every file was shown or only the first, so a file operation is never approved by the diff alone.
 
@@ -489,7 +531,7 @@ The scan is a heuristic, not a guarantee: it knows the shapes listed above, and 
 
 - **Undo and Redo check for changes you'd lose first.** If a touched file has changed on disk since the checkpoint was recorded (edited elsewhere, or by another tool), you're warned before it gets overwritten, and declining leaves the checkpoint untouched so you can retry later. Dirty, unsaved editor buffers are also taken into account, the same way **Execute** does.
 - **A failed Undo or Redo doesn't cost you the checkpoint.** If something goes wrong partway through, the checkpoint is put back onto its stack before the error surfaces, so you can simply try again without losing history.
-- **Applying a new Edit Block clears the redo stack.** This works the same way it would in any other editor: once you make a new change, the old "redo" path no longer applies.
+- **Applying a new Write Block clears the redo stack.** This works the same way it would in any other editor: once you make a new change, the old "redo" path no longer applies.
 
 <a id="settings"></a>
 
