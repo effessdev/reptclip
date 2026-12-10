@@ -245,6 +245,151 @@ test("buildMarkdown omits line counts and the explanation when lineCounts is not
   assert.ok(!markdown.includes("raw line count"));
 });
 
+test("buildMarkdown keeps the full listing when it is under fileListTokenLimit", () => {
+  const markdown = buildMarkdown({
+    allFiles: ["src/a.ts", "src/b.ts", "notes.md"],
+    attachedFiles: [],
+    fileContents: {},
+    includeStructure: true,
+    includeDiffFormat: false,
+    includeFiles: false,
+    includePromptTail: false,
+    lineCounts: { "src/a.ts": 10, "src/b.ts": 20, "notes.md": 3 },
+    fileListTokenLimit: 1000,
+  });
+
+  assert.ok(markdown.includes("src/a.ts (10)"));
+  assert.ok(markdown.includes("src/b.ts (20)"));
+  assert.ok(markdown.includes("notes.md (3)"));
+  assert.ok(!markdown.includes("too many files"));
+});
+
+test("buildMarkdown collapses to root-level entries once the listing exceeds fileListTokenLimit", () => {
+  const markdown = buildMarkdown({
+    allFiles: ["src/a.ts", "src/b.ts", "docs/guide.md", "notes.md"],
+    attachedFiles: [],
+    fileContents: {},
+    includeStructure: true,
+    includeDiffFormat: false,
+    includeFiles: false,
+    includePromptTail: false,
+    lineCounts: {
+      "src/a.ts": 10,
+      "src/b.ts": 20,
+      "docs/guide.md": 5,
+      "notes.md": 3,
+    },
+    fileListTokenLimit: 1,
+  });
+
+  assert.ok(!markdown.includes("src/a.ts"));
+  assert.ok(!markdown.includes("src/b.ts"));
+  assert.ok(!markdown.includes("docs/guide.md"));
+  assert.ok(markdown.includes("src/ (2)"));
+  assert.ok(markdown.includes("docs/ (1)"));
+  assert.ok(markdown.includes("notes.md (3)"));
+  assert.ok(
+    markdown.includes(
+      "too many files to list individually, so only the files and folders directly in the project root are shown",
+    ),
+  );
+});
+
+test("buildMarkdown's collapsed folder entries count every file nested underneath, not just direct children", () => {
+  const markdown = buildMarkdown({
+    allFiles: ["src/a.ts", "src/deep/b.ts", "src/deep/deeper/c.ts"],
+    attachedFiles: [],
+    fileContents: {},
+    includeStructure: true,
+    includeDiffFormat: false,
+    includeFiles: false,
+    includePromptTail: false,
+    fileListTokenLimit: 1,
+  });
+
+  assert.ok(markdown.includes("src/ (3)"));
+  assert.ok(!markdown.includes("src/deep"));
+});
+
+test("buildMarkdown's collapsed listing shows a folder's file count even when lineCounts is provided", () => {
+  const markdown = buildMarkdown({
+    allFiles: ["src/a.ts", "root.ts"],
+    attachedFiles: [],
+    fileContents: {},
+    includeStructure: true,
+    includeDiffFormat: false,
+    includeFiles: false,
+    includePromptTail: false,
+    lineCounts: { "src/a.ts": 10, "root.ts": 4 },
+    fileListTokenLimit: 1,
+  });
+
+  assert.ok(markdown.includes("src/ (1)"));
+  assert.ok(markdown.includes("root.ts (4)"));
+});
+
+test("buildMarkdown's collapsed listing omits a root file's bracket when lineCounts is not provided", () => {
+  const markdown = buildMarkdown({
+    allFiles: ["src/a.ts", "root.ts"],
+    attachedFiles: [],
+    fileContents: {},
+    includeStructure: true,
+    includeDiffFormat: false,
+    includeFiles: false,
+    includePromptTail: false,
+    fileListTokenLimit: 1,
+  });
+
+  assert.ok(markdown.includes("src/ (1)"));
+  const lines = markdown.split("\n");
+  assert.ok(lines.includes("root.ts"));
+});
+
+test("buildMarkdown never collapses the listing when fileListTokenLimit is not provided", () => {
+  const manyFiles = Array.from({ length: 200 }, (_, i) => `src/file${i}.ts`);
+  const markdown = buildMarkdown({
+    allFiles: manyFiles,
+    attachedFiles: [],
+    fileContents: {},
+    includeStructure: true,
+    includeDiffFormat: false,
+    includeFiles: false,
+    includePromptTail: false,
+  });
+
+  assert.ok(markdown.includes("src/file0.ts"));
+  assert.ok(markdown.includes("src/file199.ts"));
+  assert.ok(!markdown.includes("too many files"));
+});
+
+test("buildMarkdown's collapsed listing preserves root entry order based on first appearance", () => {
+  const markdown = buildMarkdown({
+    allFiles: ["b.ts", "src/a.ts", "a.ts", "docs/x.md", "src/b.ts"],
+    attachedFiles: [],
+    fileContents: {},
+    includeStructure: true,
+    includeDiffFormat: false,
+    includeFiles: false,
+    includePromptTail: false,
+    fileListTokenLimit: 1,
+  });
+
+  const lines = markdown.split("\n");
+  const heading = lines.indexOf("## Un-ignored files in the project");
+  const bIndex = lines.findIndex((l, i) => i > heading && l.startsWith("b.ts"));
+  const srcIndex = lines.findIndex(
+    (l, i) => i > heading && l.startsWith("src/"),
+  );
+  const aIndex = lines.findIndex((l, i) => i > heading && l.startsWith("a.ts"));
+  const docsIndex = lines.findIndex(
+    (l, i) => i > heading && l.startsWith("docs/"),
+  );
+  assert.ok(bIndex > heading);
+  assert.ok(bIndex < srcIndex);
+  assert.ok(srcIndex < aIndex);
+  assert.ok(aIndex < docsIndex);
+});
+
 test("buildMarkdown replaces AI instructions with the configured override", () => {
   const markdown = buildMarkdown({
     allFiles: [],

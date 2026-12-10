@@ -10,6 +10,7 @@ import {
 import { normalizeMarkdownHeadingLevel } from "../util/markdown";
 import { formatSkillsSection } from "./skills";
 import type { SkillInfo } from "./skills";
+import { estimateTokens } from "../tokens/tokenEstimator";
 
 export interface BuildMarkdownInput {
   allFiles: string[];
@@ -38,6 +39,15 @@ export interface BuildMarkdownInput {
   skills?: SkillInfo[];
   /** Appends custom Markdown below the built-in or overridden AI instructions. */
   additionalAiInstructions?: string;
+  /**
+   * When the full "Un-ignored files" listing would estimate to more tokens
+   * than this, it collapses to just the entries directly in the project
+   * root: files keep their line count, and every path under a root-level
+   * folder is rolled into a single `<name>/ (<count>)` line, where `<count>`
+   * is how many files live anywhere under that folder. Leave `undefined` to
+   * never collapse.
+   */
+  fileListTokenLimit?: number;
 }
 
 // Instruction block placed before the project info when the
@@ -46,6 +56,46 @@ export interface BuildMarkdownInput {
 // text loader and can be imported and tested directly.
 function removeHtmlComments(markdown: string): string {
   return markdown.replace(/<!--[\s\S]*?-->/g, "").trim();
+}
+
+/**
+ * Collapses the full "Un-ignored files" listing down to just the entries
+ * directly in the project root, for when the full listing is too large to
+ * show. A path with no "/" keeps its own line; every other path is rolled up
+ * into its first path segment, shown once as a `<name>/` entry. Root entries
+ * appear in the order their name is first seen while scanning `allFiles`.
+ */
+function collapseToRootLevel(
+  allFiles: string[],
+  lineCounts?: Record<string, number | undefined>,
+): string[] {
+  const order: string[] = [];
+  const folderCounts = new Map<string, number>();
+  const seenRootFiles = new Set<string>();
+
+  for (const file of allFiles) {
+    const slash = file.indexOf("/");
+    if (slash === -1) {
+      if (!seenRootFiles.has(file)) {
+        seenRootFiles.add(file);
+        order.push(file);
+      }
+      continue;
+    }
+    const folder = file.slice(0, slash);
+    if (!folderCounts.has(folder)) {
+      order.push(`${folder}/`);
+    }
+    folderCounts.set(folder, (folderCounts.get(folder) ?? 0) + 1);
+  }
+
+  return order.map((entry) => {
+    if (entry.endsWith("/")) {
+      return `${entry} (${folderCounts.get(entry.slice(0, -1))})`;
+    }
+    const count = lineCounts?.[entry];
+    return count === undefined ? entry : `${entry} (${count})`;
+  });
 }
 
 /**
@@ -91,17 +141,26 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
       );
     }
 
-    const lines = input.lineCounts
+    const fullLines = input.lineCounts
       ? input.allFiles.map((file) => {
           const count = input.lineCounts![file];
           return count === undefined ? file : `${file} (${count})`;
         })
       : input.allFiles;
+    const isCollapsed =
+      input.fileListTokenLimit !== undefined &&
+      estimateTokens(fullLines.join("\n")) > input.fileListTokenLimit;
+    const lines = isCollapsed
+      ? collapseToRootLevel(input.allFiles, input.lineCounts)
+      : fullLines;
     const listing = lines.join("\n");
     const fence = fenceFor(listing);
-    const unignoredDescription = input.lineCounts
+    const baseDescription = input.lineCounts
       ? "A list of the relative paths of all files not excluded by `.gitignore` or `.reptclipignore` are shown in this section. The `.reptclipignore` file follows the same syntax and rules as `.gitignore`, but its exclusions apply only to ReptClip VS Code extension, applied on top of what `.gitignore` already excludes. The number in parentheses after a file is its raw line count (including blank lines). Binary or unreadable files are listed without a line count. Ignored files are completely hidden from you."
       : "A list of the relative paths of all files not excluded by `.gitignore` or `.reptclipignore`.";
+    const unignoredDescription = isCollapsed
+      ? `${baseDescription} The project has too many files to list individually, so only the files and folders directly in the project root are shown. Folders end in \`/\`, with the number of files inside shown in parentheses instead of a line count.`
+      : baseDescription;
     projectParts.push(
       `## Un-ignored files in the project\n\n${unignoredDescription}\n\n${fence}\n${listing}\n${fence}`,
     );

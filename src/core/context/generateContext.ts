@@ -56,6 +56,7 @@ export async function generateContext(
   includeProjectInstructions: boolean = true,
   additionalAiInstructions: string = "",
   includeSkills: boolean = true,
+  fileListTokenLimit: number = 1000,
 ): Promise<GenerateResult> {
   onProgress?.("Scanning project files…");
   const allFiles = await collectNonIgnoredFiles(rootDir, scanner);
@@ -113,6 +114,7 @@ export async function generateContext(
         : undefined,
       lineCounts,
       computeLineCounts,
+      fileListTokenLimit,
     },
     attachedFiles,
     allFiles,
@@ -325,6 +327,8 @@ interface SectionOptions {
    * `lineCounts` instead of leaving that file to `collectLineCounts`.
    */
   computeLineCounts?: boolean;
+  /** Token limit at which the file listing collapses to root-level entries. */
+  fileListTokenLimit?: number;
 }
 
 // Reads every selected file and assembles the final Markdown. Shared by
@@ -395,6 +399,7 @@ async function buildContext(
     projectInstructions: options.projectInstructions,
     skills: options.skills,
     rootDirName: path.basename(rootDir),
+    fileListTokenLimit: options.fileListTokenLimit,
   });
 
   return {

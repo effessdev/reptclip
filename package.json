@@ -147,6 +147,13 @@
           "default": true,
           "markdownDescription": "Show each file's raw line count in parentheses next to it in the **Project info** section, e.g. `main.py (120)`. Binary or unreadable files are listed without one."
         },
+        "reptclip.fileListTokenLimit": {
+          "type": "number",
+          "default": 1000,
+          "minimum": 0,
+          "scope": "resource",
+          "markdownDescription": "Maximum estimated token count (via the same rough estimate used for the status line) for the **Un-ignored files in the project** listing before it collapses to just the files and folders directly in the project root, with folders shown as `<name>/ (<file count>)`."
+        },
         "reptclip.warnOnSecrets": {
           "type": "boolean",
           "default": true,
