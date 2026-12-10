@@ -48,6 +48,26 @@ export async function validateCommands(
       continue;
     }
 
+    if (command.kind === "ls") {
+      const relPath = command.relPath ?? ".";
+      const absPath = await validateDirectoryPath(
+        rootDir,
+        relPath,
+        guard,
+        rejected,
+      );
+      if (absPath !== undefined) {
+        validated.push({
+          kind: "ls",
+          relPath,
+          absPath,
+          recursive: command.recursive,
+          line: command.line,
+        });
+      }
+      continue;
+    }
+
     const absPath = await validateFilePath(
       rootDir,
       command.relPath,
@@ -157,4 +177,33 @@ async function validateSearchPaths(
   }
 
   return valid ? absPaths : undefined;
+}
+
+/** Validate an `ls` target: it must clear the guard and be a directory. */
+async function validateDirectoryPath(
+  rootDir: string,
+  relPath: string,
+  guard: EmbeddingGuard,
+  rejected: string[],
+): Promise<string | undefined> {
+  if (relPath === "." || relPath === "./") {
+    return rootDir;
+  }
+  try {
+    const stat = await fs.stat(path.join(rootDir, relPath));
+    if (!stat.isDirectory()) {
+      rejected.push(`${relPath} (not a directory)`);
+      return undefined;
+    }
+  } catch {
+    rejected.push(`${relPath} (not found)`);
+    return undefined;
+  }
+
+  const verdict = await guard(relPath, { isDirectory: true });
+  if (!verdict.ok) {
+    rejected.push(`${relPath} (${verdict.reason ?? "cannot be listed"})`);
+    return undefined;
+  }
+  return verdict.absPath ?? path.join(rootDir, relPath);
 }

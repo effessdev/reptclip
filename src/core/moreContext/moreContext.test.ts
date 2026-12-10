@@ -186,8 +186,8 @@ test("the nested-quantifier check does not backtrack on its own input", () => {
 
 test("parseMoreContextCommands throws for unknown command", () => {
   assert.throws(
-    () => parseMoreContextCommands("ls -la"),
-    /unknown command "ls"/,
+    () => parseMoreContextCommands("find . -name x"),
+    /unknown command "find"; expected cat, outline, grep, read-lines, or ls/,
   );
 });
 

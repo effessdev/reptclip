@@ -10,6 +10,7 @@ export type EmbeddingGuard = ReturnType<typeof createEmbeddingGuard>;
 export type MoreContextCommand =
   | { kind: "cat"; relPath: string; line: string }
   | { kind: "outline"; relPath: string; line: string }
+  | { kind: "ls"; relPath?: string; recursive: boolean; line: string }
   | { kind: "grep"; request: GrepRequest; line: string }
   | {
       kind: "readLines";
@@ -77,6 +78,14 @@ export type ValidatedCommand =
   | { kind: "cat"; relPath: string; absPath: string; line: string }
   | { kind: "outline"; relPath: string; absPath: string; line: string }
   | { kind: "grep"; request: GrepRequest; absPaths: string[]; line: string }
+  | {
+      kind: "ls";
+      /** Project-relative path of the directory; "." for the project root. */
+      relPath: string;
+      absPath: string;
+      recursive: boolean;
+      line: string;
+    }
   | {
       kind: "readLines";
       relPath: string;

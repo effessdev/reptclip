@@ -2,11 +2,14 @@
 // SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
 // SPDX-License-Identifier: GPL-3.0-only
 
+import * as fs from "fs/promises";
+import * as path from "path";
 import {
   createEmbeddingGuard,
   collectNonIgnoredFiles,
 } from "../gitignoreScanner";
-import { countLines, readFileSafe } from "../files/fileGuards";
+import { countFileLines, countLines, readFileSafe } from "../files/fileGuards";
+import { mapLimit } from "../util/mapLimit";
 import { fencedSection } from "../context/fence";
 import { estimateTokens } from "../tokens/tokenEstimator";
 import {
@@ -154,6 +157,80 @@ async function renderFileCommand(
   // File content is embedded verbatim, like `buildMarkdown` does: trailing
   // spaces and newlines are part of the file, not decoration to trim.
   return withNote(fencedSection(heading, body, false), note);
+}
+
+/** How many line counts `ls` computes concurrently. */
+const LS_COUNT_CONCURRENCY = 32;
+
+/**
+ * `ls [-R] [path]`: the un-ignored files under a directory, taken from the
+ * same walker as the project-info listing, so ignore rules, hidden folders and
+ * symlinks are handled exactly as they are everywhere else.
+ *
+ * Without `-R`, each file directly inside the directory is `path (lines)` and
+ * each subfolder is `path/ (fileCount)`, in the order the walker found them.
+ * With `-R`, the output is a flat list of every file below, `path (lines)`;
+ * folders are not listed. Binary and oversized files carry no line count.
+ */
+async function renderLsCommand(
+  rootDir: string,
+  command: Extract<ValidatedCommand, { kind: "ls" }>,
+  getFiles: () => Promise<string[]>,
+): Promise<string> {
+  const rootReal = await fs
+    .realpath(rootDir)
+    .catch(() => path.resolve(rootDir));
+  const dirReal = await fs
+    .realpath(command.absPath)
+    .catch(() => command.absPath);
+  const rel = path.relative(rootReal, dirReal).split(path.sep).join("/");
+  const prefix = rel === "" ? "" : `${rel}/`;
+
+  const files = (await getFiles()).filter((file) => file.startsWith(prefix));
+  const listed = command.recursive
+    ? files
+    : files.filter((file) => !file.slice(prefix.length).includes("/"));
+
+  const lineCounts = new Map<string, number | undefined>();
+  await mapLimit(listed, LS_COUNT_CONCURRENCY, async (file) => {
+    lineCounts.set(
+      file,
+      await countFileLines(path.join(rootReal, ...file.split("/"))),
+    );
+  });
+  const withCount = (file: string): string => {
+    const count = lineCounts.get(file);
+    return count === undefined ? file : `${file} (${count})`;
+  };
+
+  let lines: string[];
+  if (command.recursive) {
+    lines = listed.map(withCount);
+  } else {
+    const order: string[] = [];
+    const folderCounts = new Map<string, number>();
+    for (const file of files) {
+      const rest = file.slice(prefix.length);
+      const slash = rest.indexOf("/");
+      if (slash === -1) {
+        order.push(file);
+        continue;
+      }
+      const folder = `${prefix}${rest.slice(0, slash)}/`;
+      if (!folderCounts.has(folder)) {
+        order.push(folder);
+      }
+      folderCounts.set(folder, (folderCounts.get(folder) ?? 0) + 1);
+    }
+    lines = order.map((entry) =>
+      entry.endsWith("/")
+        ? `${entry} (${folderCounts.get(entry)})`
+        : withCount(entry),
+    );
+  }
+
+  const body = lines.length > 0 ? lines.join("\n") : "[No files here]";
+  return fencedSection(command.line, body);
 }
 
 /**
@@ -333,6 +410,12 @@ export async function moreContext(
         ),
       );
       attachedFiles.set(attachmentKey(command.absPath), command.relPath);
+      continue;
+    }
+    if (command.kind === "ls") {
+      sections.push(
+        await renderLsCommand(rootDir, command, getNonIgnoredFiles),
+      );
       continue;
     }
     if (command.kind !== "grep") {

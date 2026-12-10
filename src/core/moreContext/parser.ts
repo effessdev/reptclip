@@ -55,9 +55,46 @@ function parseCommand(line: string): MoreContextCommand {
   if (command === "read-lines") {
     return { kind: "readLines", ...parseReadLinesArgs(args), line };
   }
+  if (command === "ls") {
+    return { kind: "ls", ...parseLsArgs(args), line };
+  }
   throw new Error(
-    `unknown command "${command}"; expected cat, outline, grep, or read-lines`,
+    `unknown command "${command}"; expected cat, outline, grep, read-lines, or ls`,
   );
+}
+
+/**
+ * Parses `ls [-R] [path]`. `-R` is the only flag; `--` ends flag parsing so a
+ * path can start with a dash. At most one path is allowed (quote paths that
+ * contain spaces); omitting it means the project root.
+ */
+function parseLsArgs(args: string[]): {
+  relPath?: string;
+  recursive: boolean;
+} {
+  let recursive = false;
+  let endOfFlags = false;
+  const positionals: string[] = [];
+  for (const arg of args) {
+    if (!endOfFlags && arg === "--") {
+      endOfFlags = true;
+      continue;
+    }
+    if (!endOfFlags && arg.startsWith("-") && arg !== "-") {
+      if (arg === "-R") {
+        recursive = true;
+        continue;
+      }
+      throw new Error(`unsupported flag "${arg}"; ls only supports -R`);
+    }
+    positionals.push(arg);
+  }
+  if (positionals.length > 1) {
+    throw new Error(
+      "ls takes at most one path (quote paths containing spaces)",
+    );
+  }
+  return { relPath: positionals[0], recursive };
 }
 
 /**

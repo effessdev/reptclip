@@ -28,6 +28,9 @@ A Read Block starts with `block-type: read`, followed by any of:
     - Accepted no-ops: `-r`, `-R`, `-E`, `--color`, `--no-color`
   - **Unsupported (fail the whole block):** `-A`, `-B`, `-C`, `-q`, `--include`, `--no-ignore`, multiple `-e` flags, or any unlisted flag.
 - `read-lines <path> <start> [end]` — 1-indexed inclusive range; omit `end` for rest-of-file; an out-of-range `end` is clamped.
+- `ls [-R] [path]` — lists the un-ignored files and folders in a directory (default: project root). Quote paths with spaces; at most one path.
+  - **Output:** project-relative paths, one per line. Files show their raw line count, e.g. `main.py (120)`; folders end in `/` and show how many files they contain, e.g. `src/ (14)`.
+  - `-R` is the only flag: it lists every file below the directory as a flat list (files only, no folders).
 
 For large files, use `outline` or `grep` instead of `cat` — then, once the user returns the output, use `read-lines` to read just the lines you need.
 
@@ -41,6 +44,8 @@ cat package.json
 cat "src/main.py"
 grep -n "TODO" src
 read-lines src/main.py 10 25
+ls src
+ls -R "my docs"
 ```
 
 ## Modifying project files

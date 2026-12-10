@@ -16,3 +16,7 @@ The chatbot should NOT be able to:
 ### Embedding guard rule
 
 Every file whose contents are embedded into generated context — including this `REPTCLIP.md` — must first pass through the embedding guard (`createEmbeddingGuard` in `src/core/gitignoreScanner/guard.ts`). No read path may skip it, and no new feature may embed a file by reading it directly. If a file is rejected by the guard (because `.gitignore` or `.reptclipignore` excludes it, because it resolves outside the project, or because it lives in `.git` or `.reptclip`), its contents must not appear in the output; at most a placeholder note may be emitted.
+
+### No CHANGELOG updates
+
+CHANGELOG.md is automatically generated.

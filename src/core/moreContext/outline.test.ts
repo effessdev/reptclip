@@ -84,7 +84,7 @@ test("outline takes exactly one path", () => {
 test("an unknown command names outline among the options", () => {
   assert.throws(
     () => parseMoreContextCommands("outlne a.ts"),
-    /expected cat, outline, grep, or read-lines/,
+    /expected cat, outline, grep, read-lines, or ls/,
   );
 });
 
