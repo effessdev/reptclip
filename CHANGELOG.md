@@ -2,6 +2,27 @@
 
 Selected highlights; dates are the tagged commits' dates. Directly linked commits are by [EffessDev](https://github.com/effessdev); PR authors are named below.
 
+## [v4.2.0] - 2026-12-11
+
+### Added
+
+- add `ls` command to Read Blocks
+
+### Chore
+
+- Merge branch 'main' of https://github.com/effessdev/reptclip-vscode
+- changelog-bot local setup
+- update preview
+- add read and write block examples in README
+- show only the root files and folders when there are a lot of files
+- update REPTCLIP.md
+- add email to SPDX copyright headers
+- remove AGENTS.md
+- update CONTRIBUTING.md
+
+[v4.2.0]: https://github.com/effessdev/reptclip/compare/v4.1.1...HEAD
+**Full Changelog**: https://github.com/effessdev/reptclip/compare/v4.1.1...HEAD
+
 ## [v4.1.1](https://github.com/effessdev/reptclip/compare/v4.1.0...v4.1.1) - 2026-12-08
 
 ### Added
