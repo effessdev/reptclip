@@ -220,9 +220,11 @@
     "watch": "node esbuild.js --watch",
     "compile": "tsc --noEmit -p ./",
     "test": "tsx --test",
-    "package": "vsce package"
+    "package": "vsce package",
+    "changelog": "changelog-bot --no-ai --output file"
   },
   "devDependencies": {
+    "@nyaomaru/changelog-bot": "0.13.1",
     "@types/micromatch": "^4.0.9",
     "@types/node": "^20.19.43",
     "@types/vscode": "^1.85.0",
