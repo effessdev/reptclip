@@ -228,6 +228,7 @@
   // The panel is the decision surface for a preview: Execute becomes Apply,
   // and the other actions are disabled until the decision is made.
   let previewPending = false;
+  let previewSession;
   let workspaceOpen = false;
   let undoAvailable = false;
   let redoAvailable = false;
@@ -260,7 +261,7 @@
 
   function execute() {
     if (previewPending) {
-      vscode.postMessage({ type: "applyPreview" });
+      vscode.postMessage({ type: "applyPreview", session: previewSession });
       return;
     }
     setStatus("Working…");
@@ -642,6 +643,7 @@
       undoAvailable = !!message.canUndo;
       redoAvailable = !!message.canRedo;
       previewPending = !!message.previewPending;
+      previewSession = previewPending ? message.previewSession : undefined;
       refreshActions();
       editors.forEach(renderBackdrop);
       if (message.hasWorkspace) {
@@ -749,6 +751,7 @@
 
     if (message.type === "previewState") {
       previewPending = !!message.pending;
+      previewSession = previewPending ? message.session : undefined;
       refreshActions();
       if (previewPending) {
         setStatus(

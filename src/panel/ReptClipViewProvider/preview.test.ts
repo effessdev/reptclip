@@ -707,6 +707,34 @@ test("a second preview in the same folder cancels the first", async () => {
   assert.equal(await second, "cancel");
 });
 
+test("an Apply for preview A cannot approve superseding preview B", async () => {
+  const first = showPreview("C:/workspace", request("a.txt", "first proposal\n"));
+  await flush();
+  const sessionA = Number(afterUri(0).authority);
+
+  const second = showPreview("C:/workspace", request("b.txt", "second proposal\n"));
+  await flush();
+  const sessionB = Number(afterUri(1).authority);
+  assert.notEqual(sessionB, sessionA);
+
+  // A real A -> B swap, not a fabricated `(shown + 1)` session.
+  assert.equal(approvePendingPreview("C:/workspace", sessionA), false);
+  assert.equal(await first, "cancel");
+
+  assert.equal(approvePendingPreview("C:/workspace", sessionB), true);
+  assert.equal(await second, "apply");
+});
+
+test("a non-numeric session fails closed at the sink", async () => {
+  const decision = showPreview("C:/workspace", request());
+  await flush();
+  assert.equal(approvePendingPreview("C:/workspace", NaN), false);
+
+  const session = Number(afterUri(0).authority);
+  assert.equal(approvePendingPreview("C:/workspace", session), true);
+  assert.equal(await decision, "apply");
+});
+
 test("an unopenable diff refuses instead of applying blind", async () => {
   failCommands = true;
 

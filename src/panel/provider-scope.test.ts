@@ -23,6 +23,8 @@ let clipboardReadError: string | undefined;
 let clipboardWriteError: string | undefined;
 const events: string[] = [];
 const posts: any[] = [];
+/** Session of the preview the panel was last told about, for Apply messages. */
+let previewSession: number | undefined;
 let handler: ((message: any) => Promise<void>) | undefined;
 const modalAnswers: (string | undefined)[] = [];
 const configOverrides = new Map<string, unknown>();
@@ -289,7 +291,7 @@ test.after(() => {
   (Module as any)._load = originalLoad;
 });
 
-const { ReptclipViewProvider } =
+const { ReptclipViewProvider, initMessage } =
   require("./ReptClipViewProvider") as typeof import("./ReptClipViewProvider");
 const { createWriteCounter } = require("./ReptClipViewProvider") as {
   createWriteCounter: () => {
@@ -347,6 +349,7 @@ function mount(rootDir: string): void {
   clipboardWriteError = undefined;
   events.length = 0;
   posts.length = 0;
+  previewSession = undefined;
   modalAnswers.length = 0;
   configOverrides.clear();
   configInspections.clear();
@@ -374,6 +377,12 @@ function mount(rootDir: string): void {
       cspSource: "vscode-resource:",
       asWebviewUri: (uri: any) => uri,
       postMessage: async (message: any) => {
+        if (message.type === "previewState") {
+          previewSession =
+            message.pending && typeof message.session === "number"
+              ? message.session
+              : undefined;
+        }
         posts.push(message);
         return true;
       },
@@ -644,8 +653,13 @@ test("the ready handshake sends init with the preview state", async () => {
     true,
     "a panel that attaches mid-preview starts in Apply",
   );
+  assert.equal(
+    typeof second?.previewSession,
+    "number",
+    "attaching mid-preview also learns the preview identity",
+  );
 
-  await handler!({ type: "applyPreview" });
+  await handler!({ type: "applyPreview", session: previewSession ?? 0 });
   await running;
 });
 
@@ -728,7 +742,7 @@ test("Apply without a pending preview resynchronises the panel", async () => {
   mount(root);
 
   posts.length = 0;
-  await handler!({ type: "applyPreview" });
+  await handler!({ type: "applyPreview", session: previewSession ?? 0 });
 
   const sync = posts.find(
     (post) => post.type === "previewState" && post.pending === false,
@@ -825,7 +839,7 @@ test("a preview for the panel's folder reaches it although another folder is act
     );
     assert.ok(pending, `the panel is told Apply: ${JSON.stringify(posts)}`);
 
-    await handler!({ type: "applyPreview" });
+    await handler!({ type: "applyPreview", session: previewSession ?? 0 });
     await running;
     assert.equal(
       await fs.readFile(path.join(rootA, "a.txt"), "utf8"),
@@ -874,7 +888,7 @@ test("actions are refused while the diff tab is still opening", async () => {
 
     release!();
     await waitForPreview(root);
-    await handler!({ type: "applyPreview" });
+    await handler!({ type: "applyPreview", session: previewSession ?? 0 });
     await running;
     assert.equal(await fs.readFile(file, "utf8"), "opening-two\n");
   } finally {
@@ -938,7 +952,7 @@ test("other panel actions are refused while a preview waits", async () => {
   );
 
   posts.length = 0;
-  await handler!({ type: "applyPreview" });
+  await handler!({ type: "applyPreview", session: previewSession ?? 0 });
   await running;
   assert.equal(await fs.readFile(file, "utf8"), "guard-two\n");
 });
@@ -970,7 +984,7 @@ test("closing a dirty buffer during the preview refuses the write", async () => 
     // The user discards the dirty editor while the diff is open.
     document.isClosed = true;
     fakeVscode.workspace.textDocuments = [];
-    await handler!({ type: "applyPreview" });
+    await handler!({ type: "applyPreview", session: previewSession ?? 0 });
     await running;
 
     const result = posts.find((post) => post.type === "executeResult");
@@ -2667,7 +2681,7 @@ test("an auto preview applies after Apply", async () => {
   const running = execute();
   await waitForPreview(root);
   assert.ok(events.includes("vscode.changes"), events.join(","));
-  await handler!({ type: "applyPreview" });
+  await handler!({ type: "applyPreview", session: previewSession ?? 0 });
   await running;
 
   const result = posts.find((post) => post.type === "executeResult");
@@ -2691,7 +2705,7 @@ test("the preview keeps the destructive warning", async () => {
 
   const running = execute();
   await waitForPreview(root);
-  await handler!({ type: "applyPreview" });
+  await handler!({ type: "applyPreview", session: previewSession ?? 0 });
   await running;
 
   assert.ok(events.includes("vscode.changes"), events.join(","));
@@ -2722,7 +2736,7 @@ test("a destructive preview that is not confirmed deletes nothing", async () => 
 
   const running = execute();
   await waitForPreview(root);
-  await handler!({ type: "applyPreview" });
+  await handler!({ type: "applyPreview", session: previewSession ?? 0 });
   await running;
 
   assert.ok(events.includes("vscode.changes"), events.join(","));
@@ -2754,7 +2768,7 @@ test("a multi-file fallback names the unseen files before applying", async () =>
 
   const running = execute();
   await waitForPreview(root);
-  await handler!({ type: "applyPreview" });
+  await handler!({ type: "applyPreview", session: previewSession ?? 0 });
   await running;
 
   const warning = posts.find((post) => post.type === "warning");
@@ -2841,4 +2855,111 @@ test("runFiles still asks before copying a file that looks like it holds a secre
   const result = posts.find((post) => post.type === "runResult");
   assert.equal(result?.ok, false, JSON.stringify(result));
   assert.match(result.error, /Cancelled/);
+});
+
+test("an Apply for a different preview cannot approve the current one", async () => {
+  const root = await makeRoot("reptclip-preview-identity-");
+  const file = path.join(root, "a.js");
+  const before = "if (value) {\n    run(value);\n}\n";
+  const after = "if (value) {\n    stop(value);\n}\n";
+  await fs.writeFile(file, before, "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "auto");
+  clipboardQueue.push(
+    writeBlock("a.js", "if (value) {\nrun(value);\n}", "if (value) {\n    stop(value);\n}"),
+  );
+
+  const running = execute();
+  await waitForPreview(root);
+  const shown = previewSession;
+  assert.equal(typeof shown, "number", "the panel learns the preview identity");
+
+  posts.length = 0;
+  await handler!({ type: "applyPreview", session: (shown ?? 0) + 1 });
+
+  assert.equal(
+    await fs.readFile(file, "utf8"),
+    before,
+    "a stale Apply must not write a preview the user never saw",
+  );
+  const sync = posts.find(
+    (post) => post.type === "previewState" && post.pending === true,
+  );
+  assert.ok(sync, "the panel is resynchronised with the preview still pending");
+  assert.equal(sync?.session, shown, "resync carries the live preview identity");
+  const refused = posts.find((post) => post.type === "executeResult");
+  assert.match(refused?.status ?? "", /preview changed/i);
+
+  await handler!({ type: "applyPreview", session: shown ?? 0 });
+  await running;
+  assert.equal(await fs.readFile(file, "utf8"), after);
+});
+
+test("an Apply without a session fails closed in the handler", async () => {
+  const root = await makeRoot("reptclip-preview-no-session-");
+  const file = path.join(root, "a.js");
+  const before = "if (value) {\n    run(value);\n}\n";
+  const after = "if (value) {\n    stop(value);\n}\n";
+  await fs.writeFile(file, before, "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "auto");
+  clipboardQueue.push(
+    writeBlock("a.js", "if (value) {\nrun(value);\n}", "if (value) {\n    stop(value);\n}"),
+  );
+
+  const running = execute();
+  await waitForPreview(root);
+  assert.equal(typeof previewSession, "number", "the panel learned the identity");
+
+  posts.length = 0;
+  await handler!({ type: "applyPreview" });
+  // The settle continues in a microtask; reading immediately would pass even
+  // if a rejected click had scheduled the write. Wait past that boundary.
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  assert.equal(
+    await fs.readFile(file, "utf8"),
+    before,
+    "a click with no session must not write",
+  );
+  // A busy writer may return without a status post; the invariant is the
+  // disk: no session, no write. The status message is not part of the guard.
+
+  await handler!({ type: "applyPreview", session: previewSession ?? 0 });
+  await running;
+  assert.equal(await fs.readFile(file, "utf8"), after);
+});
+
+test("both init paths carry the pending preview identity", async () => {
+  const root = await makeRoot("reptclip-preview-init-identity-");
+  const file = path.join(root, "a.js");
+  await fs.writeFile(file, "if (value) {\n    run(value);\n}\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "auto");
+  clipboardQueue.push(
+    writeBlock("a.js", "if (value) {\nrun(value);\n}", "if (value) {\n    stop(value);\n}"),
+  );
+
+  const running = execute();
+  await waitForPreview(root);
+
+  // One payload builder serves the ready handshake and the live config change,
+  // so neither path can omit the identity of a preview that is already waiting.
+  const init = initMessage(root, {} as any, false, false);
+  assert.equal(init.previewPending, true);
+  assert.equal(
+    typeof init.previewSession,
+    "number",
+    "init carries the preview identity",
+  );
+  assert.equal(init.previewSession, previewSession);
+
+  const none = initMessage(undefined, {} as any, false, false);
+  assert.equal(none.previewPending, false);
+  assert.equal(none.previewSession, undefined);
+
+  await handler!({ type: "applyPreview", session: init.previewSession });
+  await running;
 });

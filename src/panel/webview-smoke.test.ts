@@ -260,7 +260,7 @@ test("a pending preview turns Execute into Apply and locks the other actions", (
   assert.equal(el("undoBtn").disabled, false);
   assert.equal(el("runBtn").disabled, false);
 
-  webview.toWebview({ type: "previewState", pending: true });
+  webview.toWebview({ type: "previewState", pending: true, session: 42 });
   assert.equal(label(".label-full"), "Apply", "the panel offers the decision");
   assert.equal(label(".label-short"), "Apply");
   assert.equal(el("executeBtn").disabled, false, "Apply itself stays clickable");
@@ -274,7 +274,10 @@ test("a pending preview turns Execute into Apply and locks the other actions", (
 
   webview.sent.length = 0;
   el("executeBtn").dispatch("click");
-  assert.deepEqual(plain(webview.sent.at(-1)), { type: "applyPreview" });
+  assert.deepEqual(plain(webview.sent.at(-1)), {
+    type: "applyPreview",
+    session: 42,
+  });
 
   webview.toWebview({ type: "previewState", pending: false });
   assert.equal(label(".label-full"), "Execute Block", "the long label survives the switch");
