@@ -8,6 +8,8 @@ import { copyToClipboard } from "../clipboard";
 import {
   ApplyFailure,
   applyDiffs,
+  type ApplyOptions,
+  type ApplyResult,
   fingerprintDiff,
   formatDestructiveOperation,
 } from "../../core/diffApplier";
@@ -24,16 +26,161 @@ import { captureBuffers } from "./buffers";
 import type { CheckpointHistory } from "./history";
 
 /**
+ * The interactive side of an apply: what to ask, and when to show a diff. The
+ * panel and the MCP server answer these differently.
+ */
+export type WritePrompts = Omit<
+  ApplyOptions,
+  "bufferOverrides" | "assertBuffersCurrent"
+> & {
+  /** Asked when the diff equals the last one applied to this project. */
+  confirmReapply(): Promise<boolean>;
+  /** Extra check run right before files are written; throw to abort. */
+  beforeCommit?(): void;
+};
+
+/** The dialogs and preview the panel's Execute button uses. */
+export function createWritePrompts(rootDir: string): WritePrompts {
+  return {
+    confirmReapply: async () => {
+      const choice = await vscode.window.showWarningMessage(
+        "This is the same diff as the last one applied to this project. Applying it again may duplicate changes. Re-apply anyway?",
+        { modal: true },
+        "Re-apply",
+      );
+      return choice === "Re-apply";
+    },
+    confirmSuspiciousReplace: async (files) => {
+      const choice = await vscode.window.showWarningMessage(
+        `The REPLACE block for ${files.join(", ")} contains a "=======" line. That usually means a SEARCH separator was swallowed and more code will change than intended. Apply anyway?`,
+        { modal: true },
+        "Apply anyway",
+      );
+      return choice === "Apply anyway";
+    },
+    confirmGitignoreEdits: async (paths, moves) => {
+      const moveNote =
+        moves && moves.length > 0
+          ? ` It also moves ${moves.map((move) => `${move.from} -> ${move.to}`).join(", ")}.`
+          : "";
+      const choice = await vscode.window.showWarningMessage(
+        `This diff modifies an ignore file (${paths.join(", ")}).${moveNote} Changing it can un-ignore sensitive files, such as .env, so they would start being read and written by ReptClip. Apply anyway?`,
+        { modal: true },
+        "Apply anyway",
+      );
+      return choice === "Apply anyway";
+    },
+    confirmDestructive: async (operations) => {
+      const config = vscode.workspace.getConfiguration(
+        "reptclip",
+        vscode.Uri.file(rootDir),
+      );
+      if (!config.get<boolean>("confirmDestructiveOperations", true)) {
+        return true;
+      }
+
+      const preview = operations
+        .slice(0, 8)
+        .map(formatDestructiveOperation)
+        .join("\n");
+      const more =
+        operations.length > 8 ? `\nand ${operations.length - 8} more` : "";
+      const choice = await vscode.window.showWarningMessage(
+        `This block deletes or moves ${operations.length} file(s):\n\n${preview}${more}\n\nNothing has been changed yet. Apply anyway?\n\nYou can silence this confirmation in VS Code Settings: "ReptClip: Confirm Destructive Operations" (reptclip.confirmDestructiveOperations).`,
+        { modal: true },
+        "Apply changes",
+      );
+      return choice === "Apply changes";
+    },
+    shouldPreview: (request) => {
+      const mode = vscode.workspace
+        .getConfiguration("reptclip", vscode.Uri.file(rootDir))
+        .get<PreviewMode>("previewBeforeApply", "always");
+      return decidePreview(mode, {
+        changedFiles: request.changes.length,
+        fuzzy: request.fuzzy,
+        destructive: request.destructive.length,
+      });
+    },
+    preview: (request) => showPreview(rootDir, request),
+  };
+}
+
+/**
+ * The whole write transaction: the "already applied" check, the buffer
+ * snapshot, the edit, the fingerprint and the undo checkpoint, all inside the
+ * per-project lock. Shared by the Execute button and the MCP server.
+ */
+export async function commitWriteBlock(
+  rootDir: string,
+  body: string,
+  history: CheckpointHistory,
+  prompts: WritePrompts,
+  /** Called as soon as the files are written, before bookkeeping can throw. */
+  onApplied?: (result: ApplyResult) => void,
+): Promise<
+  { kind: "already-applied" } | { kind: "applied"; result: ApplyResult }
+> {
+  return withLock(rootDir, async () => {
+    if (!body.trim()) {
+      throw new Error(
+        "The block has no changes. Add file operations below the header (Search/Replace, create, move, delete).",
+      );
+    }
+    const fingerprint = fingerprintDiff(body);
+    // The "already applied" guard is persisted per project (only the most
+    // recent diff), so it still holds after a restart. When it trips we don't
+    // silently skip: the host decides whether to apply the diff again.
+    if (
+      (await loadLastAppliedFingerprint(rootDir)) === fingerprint &&
+      !(await prompts.confirmReapply())
+    ) {
+      return { kind: "already-applied" as const };
+    }
+
+    const captured = captureBuffers();
+    let result: ApplyResult;
+    try {
+      result = await applyDiffs(rootDir, body, {
+        ...prompts,
+        bufferOverrides: captured.buffers,
+        assertBuffersCurrent: async (paths) => {
+          prompts.beforeCommit?.();
+          await captured.assertCurrent(paths);
+        },
+      });
+    } catch (err) {
+      // The edit may have landed even though the call failed; keep the
+      // recovery entry so the user can undo a change they can see.
+      if (
+        err instanceof ApplyFailure &&
+        err.phase === "after-edit" &&
+        err.checkpoint !== undefined
+      ) {
+        history.pushUndo(rootDir, err.checkpoint, fingerprint);
+        history.clearRedo(rootDir);
+      }
+      throw err;
+    }
+    onApplied?.(result);
+    // A no-op block changed nothing: no recovery entry, no fingerprint, and
+    // no redo invalidation for an apply that wrote nothing.
+    if (result.modified + result.created + result.deleted > 0) {
+      await saveLastAppliedFingerprint(rootDir, fingerprint);
+      history.pushUndo(rootDir, result.checkpoint, fingerprint);
+      history.clearRedo(rootDir);
+    }
+    return { kind: "applied" as const, result };
+  });
+}
+
+/**
  * Runs a "write" Execute block: Search/Replace diffs that were the body of
  * a `block-type: write` clipboard paste. On success, copies the usual
  * applied-summary text to the clipboard and says so. On failure, copies
  * "Not applied. No files were changed. {error}" to the clipboard — except for
  * a cancellation, which is the user's decision and must not overwrite what was
  * copied, so it only updates the status line.
- *
- * The whole transaction — the "already applied" check, the buffer
- * snapshot, the edit, the fingerprint and the checkpoint — runs inside the
- * lock, exactly as before.
  */
 export async function runWriteBlock(
   rootDir: string,
@@ -45,115 +192,17 @@ export async function runWriteBlock(
 ): Promise<{ success: boolean; statusText: string; copiedText?: string }> {
   // Set as soon as the edit lands, before the bookkeeping that can still
   // throw. Once it is set, "No files were changed" would be a lie.
-  let applied: Awaited<ReturnType<typeof applyDiffs>> | undefined;
+  let applied: ApplyResult | undefined;
   try {
-    const outcome = await withLock(rootDir, async () => {
-      if (!body.trim()) {
-        throw new Error(
-          "The block has no changes. Add file operations below the header (Search/Replace, create, move, delete).",
-        );
-      }
-      const fingerprint = fingerprintDiff(body);
-      // The "already applied" guard is persisted per project (only
-      // the most recent diff), so it still holds after a restart.
-      // When it trips we don't silently skip: the user can confirm to
-      // re-apply the remembered diff anyway.
-      if ((await loadLastAppliedFingerprint(rootDir)) === fingerprint) {
-        const choice = await vscode.window.showWarningMessage(
-          "This is the same diff as the last one applied to this project. Applying it again may duplicate changes. Re-apply anyway?",
-          { modal: true },
-          "Re-apply",
-        );
-        if (choice !== "Re-apply") {
-          return { kind: "already-applied" as const };
-        }
-      }
-
-      const captured = captureBuffers();
-      let result: Awaited<ReturnType<typeof applyDiffs>>;
-      try {
-        result = await applyDiffs(rootDir, body, {
-          bufferOverrides: captured.buffers,
-          assertBuffersCurrent: captured.assertCurrent,
-          confirmSuspiciousReplace: async (files) => {
-            const choice = await vscode.window.showWarningMessage(
-              `The REPLACE block for ${files.join(", ")} contains a "=======" line. That usually means a SEARCH separator was swallowed and more code will change than intended. Apply anyway?`,
-              { modal: true },
-              "Apply anyway",
-            );
-            return choice === "Apply anyway";
-          },
-          confirmGitignoreEdits: async (paths, moves) => {
-            const moveNote =
-              moves && moves.length > 0
-                ? ` It also moves ${moves.map((move) => `${move.from} -> ${move.to}`).join(", ")}.`
-                : "";
-            const choice = await vscode.window.showWarningMessage(
-              `This diff modifies an ignore file (${paths.join(", ")}).${moveNote} Changing it can un-ignore sensitive files, such as .env, so they would start being read and written by ReptClip. Apply anyway?`,
-              { modal: true },
-              "Apply anyway",
-            );
-            return choice === "Apply anyway";
-          },
-          confirmDestructive: async (operations) => {
-            const config = vscode.workspace.getConfiguration(
-              "reptclip",
-              vscode.Uri.file(rootDir),
-            );
-            if (!config.get<boolean>("confirmDestructiveOperations", true)) {
-              return true;
-            }
-
-            const preview = operations
-              .slice(0, 8)
-              .map(formatDestructiveOperation)
-              .join("\n");
-            const more =
-              operations.length > 8
-                ? `\nand ${operations.length - 8} more`
-                : "";
-            const choice = await vscode.window.showWarningMessage(
-              `This block deletes or moves ${operations.length} file(s):\n\n${preview}${more}\n\nNothing has been changed yet. Apply anyway?\n\nYou can silence this confirmation in VS Code Settings: "ReptClip: Confirm Destructive Operations" (reptclip.confirmDestructiveOperations).`,
-              { modal: true },
-              "Apply changes",
-            );
-            return choice === "Apply changes";
-          },
-          shouldPreview: (request) => {
-            const mode = vscode.workspace
-              .getConfiguration("reptclip", vscode.Uri.file(rootDir))
-              .get<PreviewMode>("previewBeforeApply", "always");
-            return decidePreview(mode, {
-              changedFiles: request.changes.length,
-              fuzzy: request.fuzzy,
-              destructive: request.destructive.length,
-            });
-          },
-          preview: (request) => showPreview(rootDir, request),
-        });
-      } catch (err) {
-        // The edit may have landed even though the call failed; keep the
-        // recovery entry so the user can undo a change they can see.
-        if (
-          err instanceof ApplyFailure &&
-          err.phase === "after-edit" &&
-          err.checkpoint !== undefined
-        ) {
-          history.pushUndo(rootDir, err.checkpoint, fingerprint);
-          history.clearRedo(rootDir);
-        }
-        throw err;
-      }
-      applied = result;
-      // A no-op block changed nothing: no recovery entry, no fingerprint, and
-      // no redo invalidation for an apply that wrote nothing.
-      if (result.modified + result.created + result.deleted > 0) {
-        await saveLastAppliedFingerprint(rootDir, fingerprint);
-        history.pushUndo(rootDir, result.checkpoint, fingerprint);
-        history.clearRedo(rootDir);
-      }
-      return { kind: "applied" as const, result };
-    });
+    const outcome = await commitWriteBlock(
+      rootDir,
+      body,
+      history,
+      createWritePrompts(rootDir),
+      (result) => {
+        applied = result;
+      },
+    );
 
     const base =
       outcome.kind === "already-applied"

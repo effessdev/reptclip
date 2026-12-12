@@ -793,3 +793,21 @@ button#redoBtn:disabled {
 .suggest .item .name {
   font-weight: 600;
 }
+
+/* MCP server switch: deliberately quieter than the action buttons. */
+button#mcpBtn {
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  border: 1px solid var(--vscode-widget-border, #45494e);
+  border-radius: 2px;
+  padding: 3px 8px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: inherit;
+  white-space: nowrap;
+}
+
+button#mcpBtn[aria-pressed="true"] {
+  color: var(--vscode-foreground);
+  border-color: var(--vscode-focusBorder, #007fd4);
+}

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import * as vscode from "vscode";
+import { McpController } from "./panel/mcp/controller";
 import { initializeReptclip } from "./panel/initialize";
 import { ReptclipViewProvider } from "./panel/ReptClipViewProvider";
 import { disposePreview } from "./panel/ReptClipViewProvider/preview";
@@ -25,6 +26,12 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand("reptclip.initialize", initializeReptclip),
   );
+
+  // The MCP server (off by default) lets external AI tools use this project.
+  const mcp = new McpController(context, provider.panelLink());
+  provider.attachMcp(mcp);
+  mcp.register();
+  context.subscriptions.push(mcp);
 }
 
 export function deactivate(): void {

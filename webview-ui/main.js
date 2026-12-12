@@ -19,6 +19,7 @@
     executeBtn: document.getElementById("executeBtn"),
     undoBtn: document.getElementById("undoBtn"),
     redoBtn: document.getElementById("redoBtn"),
+    mcpBtn: document.getElementById("mcpBtn"),
     status: document.getElementById("status"),
     warning: document.getElementById("warning"),
     suggest: document.getElementById("suggest"),
@@ -615,6 +616,10 @@
   els.executeBtn.addEventListener("click", execute);
   els.undoBtn.addEventListener("click", undo);
   els.redoBtn.addEventListener("click", redo);
+  // The host owns the server; the button only asks and then shows its answer.
+  els.mcpBtn.addEventListener("click", () =>
+    vscode.postMessage({ type: "toggleMcp" }),
+  );
 
   // Switching to another tab in the bottom panel fires a visibilitychange
   // before dynamic content is suspended — flush any debounced save so edits
@@ -659,6 +664,12 @@
       return;
     }
 
+    if (message.type === "mcpState") {
+      els.mcpBtn.textContent = message.running ? "MCP: on" : "MCP: off";
+      els.mcpBtn.setAttribute("aria-pressed", String(!!message.running));
+      return;
+    }
+
     if (message.type === "suggestResult") {
       if (message.requestId === completion.requestId) {
         renderSuggestions(message.items);
@@ -699,7 +710,7 @@
               ? "Context copied to clipboard"
               : message.writtenToFile
                 ? "Context written to file"
-                : "Context generated but not written anywhere (please enable Copy to clipboard or specify Ouput file path)";
+                : "Context generated but not written anywhere (please enable Copy to clipboard or specify Output file path)";
 
         const tokenSuffix =
           message.tokenCount !== undefined

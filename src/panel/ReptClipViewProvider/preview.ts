@@ -286,8 +286,7 @@ function ensureBridge(): void {
     statusCommand = vscode.commands.registerCommand(
       "reptclip.applyPendingPreview",
       async (rootArg?: unknown, sessionArg?: unknown) => {
-        const root =
-          typeof rootArg === "string" ? rootArg : solePendingRoot();
+        const root = typeof rootArg === "string" ? rootArg : solePendingRoot();
         if (root === undefined || !pendings.has(root)) {
           return;
         }
@@ -390,13 +389,18 @@ export function approvePendingPreview(rootDir: string): boolean {
   return true;
 }
 
+/** Cancels the pending preview, e.g. when the caller that asked for it left. */
+export function cancelPendingPreview(rootDir: string): void {
+  settle(rootDir, false);
+}
+
 type PendingListener = (rootDir: string, pending: boolean) => void;
 const pendingListeners = new Set<PendingListener>();
 
 /** Tells the host UI when a preview opens or settles. */
-export function onPendingPreviewChange(
-  listener: PendingListener,
-): { dispose(): void } {
+export function onPendingPreviewChange(listener: PendingListener): {
+  dispose(): void;
+} {
   pendingListeners.add(listener);
   return {
     dispose: () => {

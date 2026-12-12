@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import * as path from "path";
-import * as fs from "fs/promises";
 import {
   collectNonIgnoredFiles,
   createEmbeddingGuard,
@@ -16,12 +15,12 @@ import { mapLimit } from "../util/mapLimit";
 import { loadProjectInstructions } from "./projectInstructions";
 import { loadSkills } from "./skills";
 import type { SkillInfo } from "./skills";
-
-/** How many files the "Context" click may have open at once. */
-const READ_CONCURRENCY = 32;
 import { buildMarkdown } from "./markdownBuilder";
 import { estimateTokens } from "../tokens/tokenEstimator";
 import { GenerateResult, UiState } from "../types";
+
+/** How many files the "Context" click may have open at once. */
+const READ_CONCURRENCY = 32;
 
 /**
  * Wraps a raw progress callback so it only fires when the percent-complete
@@ -200,115 +199,8 @@ async function collectLineCounts(
   return counts;
 }
 
-/**
- * Only the listed files are embedded: the project info, "AI instructions",
- * and "Prompt" sections are never added, so a mid-conversation supplement
- * pastes cleanly on top of the context already in the chat instead of
- * repeating scaffolding the chatbot has already seen. The file reads still go
- * through the exact same `buildContext` pipeline as "Context".
- *
- * Naming a file here grants no access: the same `.gitignore` rules that shape
- * "Context"'s candidate pool apply, and the whole list is validated up front so
- * a single unacceptable path aborts the run instead of producing partial
- * context.
- */
-/** @deprecated Superseded by `moreContext` (cat/grep command lists); kept until the docs/tests cleanup pass. */
-export async function moreFiles(
-  rootDir: string,
-  pathList: string,
-  includeFiles: boolean = true,
-): Promise<GenerateResult> {
-  if (!includeFiles) {
-    return buildContext(
-      rootDir,
-      {
-        includeStructure: false,
-        includeDiffFormat: false,
-        includeFiles: false,
-        includePromptTail: false,
-      },
-      [],
-      [],
-    );
-  }
-
-  const attachedFiles = parsePathList(pathList);
-
-  // Validate before touching the clipboard/output: if any listed path can't be
-  // embedded (missing, a directory, ignored by `.gitignore`, outside the root),
-  // abort and report each one with its reason.
-  const rejected = await findRejectedPaths(rootDir, attachedFiles);
-  if (rejected.length > 0) {
-    const detail = rejected.map((r) => `${r.path} (${r.reason})`).join(", ");
-    throw new Error(`Cannot embed: ${detail}`);
-  }
-
-  return buildContext(
-    rootDir,
-    {
-      includeStructure: false,
-      includeDiffFormat: false,
-      includeFiles: true,
-      includePromptTail: false,
-    },
-    attachedFiles,
-    [],
-  );
-}
-
-// Splits clipboard text into relative paths, one per line, the way Python's
-// str.split() drops empty pieces: surrounding whitespace trimmed, blank lines
-// (including runs of consecutive newlines) skipped, duplicates removed while
-// preserving order.
-function parsePathList(pathList: string): string[] {
-  const seen = new Set<string>();
-  const files: string[] = [];
-  for (const line of pathList.split(/\r?\n/)) {
-    const rel = line.trim();
-    if (!rel || seen.has(rel)) {
-      continue;
-    }
-    seen.add(rel);
-    files.push(rel);
-  }
-  return files;
-}
-
-// Checks each path against the embedding guard and the filesystem, returning
-// the ones that must not be embedded along with why. Directories are rejected
-// as clearly as missing files, since only file contents can be embedded.
-async function findRejectedPaths(
-  rootDir: string,
-  relPaths: string[],
-  scanner: ScannerOptions = {},
-): Promise<{ path: string; reason: string }[]> {
-  const guard = createEmbeddingGuard(rootDir, scanner);
-  const rejected: { path: string; reason: string }[] = [];
-
-  for (const rel of relPaths) {
-    const verdict = await guard(rel);
-    if (!verdict.ok) {
-      rejected.push({
-        path: rel,
-        reason: verdict.reason ?? "cannot be embedded",
-      });
-      continue;
-    }
-    try {
-      const stat = await fs.stat(verdict.absPath ?? path.join(rootDir, rel));
-      if (!stat.isFile()) {
-        rejected.push({ path: rel, reason: "not a file" });
-      }
-    } catch {
-      rejected.push({ path: rel, reason: "not found" });
-    }
-  }
-
-  return rejected;
-}
-
 // Which optional sections to wrap around the embedded files. Kept separate
-// from `UiState` so callers ("Context" vs. "More Context") can opt in explicitly.
+// from `UiState` so callers ("Context" vs. "files only") can opt in explicitly.
 interface SectionOptions {
   includeStructure: boolean;
   includeDiffFormat: boolean;
@@ -332,7 +224,7 @@ interface SectionOptions {
 }
 
 // Reads every selected file and assembles the final Markdown. Shared by
-// `generateContext` and `moreFiles`, and the only place that reads files for
+// `generateContext` and `generateFilesContext`, and the only place that reads files for
 // embedding — each path clears the embedding guard first, so anything
 // `.gitignore` hides can never be embedded regardless of which feature listed
 // it. A path that can't be read (e.g. deleted between validation and reading)

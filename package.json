@@ -40,7 +40,9 @@
     "Programming Languages",
     "Other"
   ],
-  "activationEvents": [],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "main": "./dist/extension.js",
   "contributes": {
     "viewsContainers": {
@@ -67,12 +69,48 @@
         "command": "reptclip.initialize",
         "title": "Initialize Project",
         "category": "ReptClip"
+      },
+      {
+        "command": "reptclip.mcp.start",
+        "title": "Start MCP Server",
+        "category": "ReptClip"
+      },
+      {
+        "command": "reptclip.mcp.stop",
+        "title": "Stop MCP Server",
+        "category": "ReptClip"
+      },
+      {
+        "command": "reptclip.mcp.copyConfig",
+        "title": "Copy MCP Client Config",
+        "category": "ReptClip"
+      },
+      {
+        "command": "reptclip.mcp.resetToken",
+        "title": "Reset MCP Access Token",
+        "category": "ReptClip"
       }
     ],
     "menus": {
       "commandPalette": [
         {
           "command": "reptclip.initialize",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
+          "command": "reptclip.mcp.start",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
+          "command": "reptclip.mcp.stop",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
+          "command": "reptclip.mcp.copyConfig",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
+          "command": "reptclip.mcp.resetToken",
           "when": "workspaceFolderCount != 0"
         }
       ]
@@ -210,6 +248,56 @@
           "default": "always",
           "scope": "resource",
           "markdownDescription": "Whether to show a write block's changes as a before/after diff before applying them. **always** (the default) shows every write block first; **auto** shows it only when the result is not predictable (a fuzzy match, a delete or move, or more than three files); **never** applies immediately. Approving the diff does not replace the destructive-operation confirmation: a delete or move is still confirmed."
+        },
+        "reptclip.mcp.autoStart": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Start the MCP server when VS Code opens a folder, so AI tools can connect without running **ReptClip: Start MCP Server**.",
+          "scope": "machine"
+        },
+        "reptclip.mcp.port": {
+          "type": "integer",
+          "default": 39277,
+          "minimum": 1024,
+          "maximum": 65535,
+          "markdownDescription": "Port of the MCP server on `127.0.0.1`. Only one VS Code window can use a port at a time.",
+          "scope": "machine"
+        },
+        "reptclip.mcp.allowWrites": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Let MCP clients change files through the `apply_changes` tool. Off means read-only.",
+          "scope": "machine"
+        },
+        "reptclip.mcp.requireApproval": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show every MCP change as a diff that you must approve. Turning this off makes MCP writes follow `#reptclip.previewBeforeApply#`, and refuses changes to files that can run commands (`.vscode/`, `.github/`, `.husky/`, `.devcontainer`, `*.code-workspace`).",
+          "scope": "machine"
+        },
+        "reptclip.mcp.allowedHosts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "Extra `Host` header values the MCP server accepts, for example the hostname of a tunnel you run.",
+          "scope": "machine"
+        },
+        "reptclip.mcp.allowedOrigins": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "Browser origins allowed to call the MCP server, for example `http://localhost:6274`. Requests from other web pages are refused.",
+          "scope": "machine"
+        },
+        "reptclip.mcp.allowTokenInUrl": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Also accept the token as part of the URL (`/mcp/<token>`), for web apps that cannot send headers. URLs are often logged, so enable only when needed.",
+          "scope": "machine"
         }
       }
     }
@@ -224,6 +312,7 @@
     "changelog": "changelog-bot --no-ai --output file"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.5.0",
     "@nyaomaru/changelog-bot": "0.13.1",
     "@types/micromatch": "^4.0.9",
     "@types/node": "^20.19.43",

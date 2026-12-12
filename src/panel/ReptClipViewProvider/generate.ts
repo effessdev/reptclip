@@ -79,40 +79,35 @@ export async function handleRun(
   }
 
   try {
-    const showLineCounts = vscode.workspace
-      .getConfiguration("reptclip")
-      .get<boolean>("showLineCounts", true);
-    const aiInstructions = vscode.workspace
-      .getConfiguration("reptclip")
-      .get<string>("aiInstructions", "");
-    const additionalAiInstructions = vscode.workspace
-      .getConfiguration("reptclip")
-      .get<string>("additionalAiInstructions", "");
-    const overrideGitignore = vscode.workspace
-      .getConfiguration("reptclip")
-      .get<boolean>("overrideGitignore", false);
-    const copyToClipboardEnabled = vscode.workspace
-      .getConfiguration("reptclip")
-      .get<boolean>("copyToClipboard", true);
-    const outputFileSetting = vscode.workspace
-      .getConfiguration("reptclip")
-      .get<string>("outputFile", "");
+    // Scoped to the folder: several settings are per-folder ("resource") ones,
+    // which an unscoped read would silently ignore in a multi-root window.
+    const config = vscode.workspace.getConfiguration(
+      "reptclip",
+      vscode.Uri.file(rootDir),
+    );
+    const showLineCounts = config.get<boolean>("showLineCounts", true);
+    const aiInstructions = config.get<string>("aiInstructions", "");
+    const additionalAiInstructions = config.get<string>(
+      "additionalAiInstructions",
+      "",
+    );
+    const overrideGitignore = config.get<boolean>("overrideGitignore", false);
+    const copyToClipboardEnabled = config.get<boolean>("copyToClipboard", true);
+    const outputFileSetting = config.get<string>("outputFile", "");
+    const includePromptSection = config.get<boolean>(
+      "includePromptSection",
+      true,
+    );
+    const includeProjectInstructions = config.get<boolean>(
+      "includeProjectInstructions",
+      true,
+    );
+    const includeSkills = config.get<boolean>("includeSkills", true);
+    const fileListTokenLimit = config.get<number>("fileListTokenLimit", 1000);
     const outputPolicy = outputWritePolicy(
       outputFileSetting,
-      inspectOutputFile(vscode.workspace.getConfiguration("reptclip")),
+      inspectOutputFile(config),
     );
-    const includePromptSection = vscode.workspace
-      .getConfiguration("reptclip")
-      .get<boolean>("includePromptSection", true);
-    const includeProjectInstructions = vscode.workspace
-      .getConfiguration("reptclip")
-      .get<boolean>("includeProjectInstructions", true);
-    const includeSkills = vscode.workspace
-      .getConfiguration("reptclip")
-      .get<boolean>("includeSkills", true);
-    const fileListTokenLimit = vscode.workspace
-      .getConfiguration("reptclip")
-      .get<number>("fileListTokenLimit", 1000);
     const result =
       message.type === "runFiles"
         ? await generateFilesContext(
@@ -222,7 +217,10 @@ export async function runReadBlock(
       );
     }
 
-    const config = vscode.workspace.getConfiguration("reptclip");
+    const config = vscode.workspace.getConfiguration(
+      "reptclip",
+      vscode.Uri.file(rootDir),
+    );
     // Loaded on first use, not at extension activation: `grepts` and the rest
     // of the `moreContext` module graph are otherwise required eagerly via a
     // static import, which blocks `resolveWebviewView` from rendering the
@@ -302,7 +300,7 @@ export async function runReadBlock(
           ? "Context copied to clipboard"
           : wroteFile
             ? "Context written to file"
-            : "Context generated but not written anywhere (please enable Copy to clipboard or specify Ouput file path)";
+            : "Context generated but not written anywhere (please enable Copy to clipboard or specify Output file path)";
 
     // `moreContext` keys attachments by resolved path (`./a.ts` and `a.ts`
     // are one file, and case is folded on Windows), so the length is already

@@ -31,6 +31,7 @@ import {
   withOutlineTimeout,
 } from "./outline";
 import type {
+  MoreContextCommand,
   MoreContextOptions,
   MoreContextResult,
   OutlineSymbol,
@@ -355,7 +356,18 @@ export async function moreContext(
   if (commands.length === 0) {
     throw new Error("No read commands found in the clipboard.");
   }
+  return runReadCommands(rootDir, commands, options);
+}
 
+/**
+ * `moreContext` for commands that are already parsed. MCP tools use this so
+ * their arguments never go through the text parser.
+ */
+export async function runReadCommands(
+  rootDir: string,
+  commands: MoreContextCommand[],
+  options: MoreContextOptions = {},
+): Promise<MoreContextResult> {
   // Outline hashes are staged, not written straight through: a batch that
   // fails half-way never reaches the model, so remembering what it outlined
   // would make a later `read-lines` compare against a map nobody received.

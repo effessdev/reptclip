@@ -22,6 +22,14 @@ import {
   hasPendingPreview,
   onPendingPreviewChange,
 } from "./preview";
+import type { PanelLink } from "../mcp/backend";
+
+/** The part of the MCP server the panel's button needs. */
+export interface McpToggle {
+  isRunning(): boolean;
+  toggle(): Promise<void>;
+  onChange(listener: (running: boolean) => void): vscode.Disposable;
+}
 
 /** Shown when a panel action is refused because a preview waits for a decision. */
 const PREVIEW_OPEN = "A preview is open: click Apply or Cancel first.";
@@ -67,7 +75,29 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
    */
   private readonly writes = createWriteCounter();
 
+  /** Set after construction; absent in hosts without the MCP server. */
+  private mcp: McpToggle | undefined;
+
+  /** Refreshes the open panel's Undo/Redo and Apply buttons. */
+  private refreshPanel: ((rootDir: string) => void) | undefined;
+
   constructor(private readonly extensionUri: vscode.Uri) {}
+
+  /** What MCP writes share with the panel: one history and one busy state. */
+  panelLink(): PanelLink {
+    return {
+      history: this.history,
+      writeStarted: () => this.writes.enter(),
+      writeFinished: (rootDir) => {
+        this.writes.leave();
+        this.refreshPanel?.(rootDir);
+      },
+    };
+  }
+
+  attachMcp(mcp: McpToggle): void {
+    this.mcp = mcp;
+  }
 
   resolveWebviewView(webviewView: vscode.WebviewView): void {
     // NOTE: the view's context is kept alive across panel-tab switches via
@@ -83,6 +113,23 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
     const post: Post = (message) => webviewView.webview.postMessage(message);
 
     const rootDir = this.getRootDir();
+
+    this.refreshPanel = (changedRoot) => {
+      if (changedRoot === rootDir) {
+        this.history.sendState(changedRoot, post);
+        post({
+          type: "previewState",
+          pending: hasPendingPreview(changedRoot),
+        });
+      }
+    };
+    const mcpListener = this.mcp?.onChange((running) =>
+      post({ type: "mcpState", running }),
+    );
+    webviewView.onDidDispose(() => {
+      mcpListener?.dispose();
+      this.refreshPanel = undefined;
+    });
 
     // "A preview waits" is not the whole busy state: the diff tab takes up to
     // ten seconds to appear, and the panel can click again meanwhile. `writes`
@@ -193,6 +240,9 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
         switch (message.type) {
           case "ready": {
             await sendInit();
+            if (this.mcp) {
+              post({ type: "mcpState", running: this.mcp.isRunning() });
+            }
             return;
           }
 
@@ -208,6 +258,11 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
                 });
               }
             }
+            return;
+          }
+
+          case "toggleMcp": {
+            await this.mcp?.toggle();
             return;
           }
 

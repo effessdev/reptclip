@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
 // SPDX-License-Identifier: GPL-3.0-only
 
+import { randomBytes } from "crypto";
 import * as vscode from "vscode";
 
 export function getHtml(
@@ -80,6 +81,7 @@ export function getHtml(
           </svg>
         </button>
       </span>
+      <button id="mcpBtn" type="button" aria-pressed="false" title="Let AI tools connect to this project over MCP">MCP: off</button>
       <section class="section checkboxes">
         <label class="checkbox">
           <input type="checkbox" id="diffFormat" />
@@ -106,12 +108,7 @@ export function getHtml(
 </html>`;
 }
 
+/** A fresh, unguessable value for the Content-Security-Policy. */
 function getNonce(): string {
-  const chars =
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-  let text = "";
-  for (let i = 0; i < 32; i++) {
-    text += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return text;
+  return randomBytes(24).toString("base64url");
 }

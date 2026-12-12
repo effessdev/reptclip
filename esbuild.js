@@ -8,14 +8,15 @@ const watch = process.argv.includes("--watch");
 
 async function main() {
   const ctx = await esbuild.context({
-    entryPoints: ["src/extension.ts"],
+    // The second entry is the stdio bridge that MCP clients run with Node.
+    entryPoints: ["src/extension.ts", "src/mcp-stdio.ts"],
     bundle: true,
     format: "cjs",
     minify: production,
     sourcemap: !production,
     platform: "node",
     target: "node18",
-    outfile: "dist/extension.js",
+    outdir: "dist",
     external: ["vscode"],
     logLevel: "info",
     loader: { ".md": "text" },
