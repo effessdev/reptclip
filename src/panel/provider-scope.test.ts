@@ -124,7 +124,6 @@ const fakeVscode: any = {
     onDidOpenTextDocument: () => ({ dispose: () => undefined }),
     registerTextDocumentContentProvider: () => ({ dispose: () => undefined }),
     registerFileSystemProvider: () => ({ dispose: () => undefined }),
-    registerFileSystemProvider: () => ({ dispose: () => undefined }),
     async applyEdit(edit: { operations: any[] }) {
       events.push("edit");
       if (failApplyEdit) {
