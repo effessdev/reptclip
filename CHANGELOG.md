@@ -2,6 +2,10 @@
 
 Selected highlights; dates are the tagged commits' dates. Directly linked commits are by [EffessDev](https://github.com/effessdev); PR authors are named below.
 
+## [v4.3.1](https://github.com/effessdev/reptclip/compare/v4.3.0...v4.3.1) - 2026-12-13
+
+- Update REAMDE
+
 ## [v4.3.0](https://github.com/effessdev/reptclip/compare/v4.2.0...v4.3.0) - 2026-12-13
 
 ### Added
