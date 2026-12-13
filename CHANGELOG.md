@@ -2,6 +2,21 @@
 
 Selected highlights; dates are the tagged commits' dates. Directly linked commits are by [EffessDev](https://github.com/effessdev); PR authors are named below.
 
+## [v4.3.0](https://github.com/effessdev/reptclip/compare/v4.2.0...v4.3.0) - 2026-12-13
+
+### Added
+
+- Allow editing proposed changes directly in the diff preview, then apply the live edited text instead of the original preview content
+- Report files that were edited in the preview in apply summaries
+
+### Fixed
+
+- Close standalone temporary preview tabs automatically when a preview is applied or cancelled
+
+### Chore
+
+- add test coverage for preview editing and provider scope
+
 ## [v4.2.0](https://github.com/effessdev/reptclip/compare/v4.1.1...v4.2.0) - 2026-12-11
 
 ### Added
