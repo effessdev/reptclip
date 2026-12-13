@@ -136,11 +136,19 @@ function lateAnswerMessage(session: number): string {
     : "This preview was already cancelled.";
 }
 
-/** The input shape of a single diff and of a text multi-diff tab. */
+/**
+ * The input shape of a single diff, a text multi-diff tab, and a plain
+ * text editor (`TabInputText`). Editing the "after" side can leave it open
+ * as its own standalone tab, separate from the diff tab; without matching
+ * `uri` here, that tab survives `closePreviewTab` and is left pointing at a
+ * session whose virtual content is about to be released, which VS Code then
+ * shows as the file having been deleted.
+ */
 type PreviewTabInput = {
   original?: vscode.Uri;
   modified?: vscode.Uri;
   textDiffs?: Array<{ original?: vscode.Uri; modified?: vscode.Uri }>;
+  uri?: vscode.Uri;
 };
 
 /** Whether the running host is at least 1.<minor>. */
@@ -182,7 +190,8 @@ function tabShowsSession(
   }
   if (
     uriIsSession(input?.original, session) ||
-    uriIsSession(input?.modified, session)
+    uriIsSession(input?.modified, session) ||
+    uriIsSession(input?.uri, session)
   ) {
     return true;
   }
