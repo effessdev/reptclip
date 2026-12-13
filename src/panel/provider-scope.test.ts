@@ -123,6 +123,8 @@ const fakeVscode: any = {
     onDidCloseTextDocument: () => ({ dispose: () => undefined }),
     onDidOpenTextDocument: () => ({ dispose: () => undefined }),
     registerTextDocumentContentProvider: () => ({ dispose: () => undefined }),
+    registerFileSystemProvider: () => ({ dispose: () => undefined }),
+    registerFileSystemProvider: () => ({ dispose: () => undefined }),
     async applyEdit(edit: { operations: any[] }) {
       events.push("edit");
       if (failApplyEdit) {
@@ -210,6 +212,24 @@ const fakeVscode: any = {
     registerCommand: () => ({ dispose: () => undefined }),
   },
   StatusBarAlignment: { Left: 1, Right: 2 },
+  EventEmitter: class {
+    listeners: Array<(e: any) => void> = [];
+    event = (listener: (e: any) => void) => {
+      this.listeners.push(listener);
+      return { dispose: () => undefined };
+    };
+    fire(e: any) {
+      this.listeners.forEach((listener) => listener(e));
+    }
+  },
+  FileSystemError: {
+    FileNotFound: (uri?: any) =>
+      new Error(`FileNotFound: ${uri?.toString?.() ?? ""}`),
+    NoPermissions: (uri?: any) =>
+      new Error(`NoPermissions: ${uri?.toString?.() ?? ""}`),
+  },
+  FilePermission: { Readonly: 1 },
+  FileType: { Unknown: 0, File: 1, Directory: 2, SymbolicLink: 64 },
   window: {
     activeTextEditor: undefined,
     get tabGroups() {

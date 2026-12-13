@@ -51,6 +51,12 @@ export interface Checkpoint {
 export interface ApplyResult extends ApplySummary {
   /** Lets the caller push this apply onto an undo stack. */
   checkpoint: Checkpoint;
+  /**
+   * Workspace-relative paths the user edited in the preview before approving
+   * it. Their edited text is what was written, not the diff's own REPLACE
+   * text. Omitted when no preview ran or nothing was edited there.
+   */
+  editedInPreview?: string[];
 }
 
 /** A delete or move, i.e. a file operation that removes the old path. */

@@ -155,10 +155,14 @@ export async function runWriteBlock(
       return { kind: "applied" as const, result };
     });
 
+    const editedNote =
+      outcome.kind === "applied" && outcome.result.editedInPreview?.length
+        ? ` Edited in the preview before applying: ${outcome.result.editedInPreview.join(", ")}.`
+        : "";
     const base =
       outcome.kind === "already-applied"
         ? "This diff was already applied."
-        : `Applied: ${outcome.result.modified} modified, ${outcome.result.created} created, ${outcome.result.deleted} deleted${outcome.result.fuzzy ? `, ${outcome.result.fuzzy} fuzzy` : ""}.`;
+        : `Applied: ${outcome.result.modified} modified, ${outcome.result.created} created, ${outcome.result.deleted} deleted${outcome.result.fuzzy ? `, ${outcome.result.fuzzy} fuzzy` : ""}.${editedNote}`;
 
     try {
       await copyToClipboard(base);
@@ -187,7 +191,10 @@ export async function runWriteBlock(
     if (applied) {
       // The files were written; the failure is in the bookkeeping that
       // follows, so the undo entry may be missing.
-      const summary = `Applied: ${applied.modified} modified, ${applied.created} created, ${applied.deleted} deleted${applied.fuzzy ? `, ${applied.fuzzy} fuzzy` : ""}.`;
+      const editedNote = applied.editedInPreview?.length
+        ? ` Edited in the preview before applying: ${applied.editedInPreview.join(", ")}.`
+        : "";
+      const summary = `Applied: ${applied.modified} modified, ${applied.created} created, ${applied.deleted} deleted${applied.fuzzy ? `, ${applied.fuzzy} fuzzy` : ""}.${editedNote}`;
       return {
         success: true,
         statusText: `${summary} The result could not be recorded (undo may be unavailable): ${message_}`,

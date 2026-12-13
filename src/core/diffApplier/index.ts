@@ -38,6 +38,7 @@ export type {
   ApplySummary,
   Checkpoint,
   DestructiveOperation,
+  FilePlan,
   FileSnapshot,
   PreviewOutcome,
   PreviewRequest,
@@ -227,13 +228,23 @@ export async function applyDiffs(
     (options.shouldPreview?.(previewRequest) ?? false);
 
   let previewOutcome: PreviewOutcome | undefined;
+  let editedInPreview: string[] = [];
   if (wantsPreview) {
+    // Taken before the preview runs, so an edit the user makes to the
+    // proposed text (which mutates `plan.content` directly — see
+    // `showPreview`) can be told apart from the diff's own REPLACE text.
+    const beforePreview = new Map(
+      changes.map((plan) => [plan.relPath, plan.content]),
+    );
     previewOutcome = await options.preview!(previewRequest);
     // Anything the host did not explicitly report as applied or partially
     // shown is treated as a cancel: the gate must fail closed.
     if (previewOutcome !== "apply" && previewOutcome !== "incomplete") {
       throw new Error("Cancelled: nothing was applied.");
     }
+    editedInPreview = changes
+      .filter((plan) => plan.content !== beforePreview.get(plan.relPath))
+      .map((plan) => plan.relPath);
   }
 
   if (destructive.length > 0) {
@@ -334,6 +345,7 @@ export async function applyDiffs(
     deleted,
     fuzzy,
     checkpoint: { files: snapshot },
+    editedInPreview: editedInPreview.length > 0 ? editedInPreview : undefined,
   };
 }
 
