@@ -911,3 +911,108 @@ test("disposing the preview cancels a pending decision", async () => {
 
   assert.equal(await decision, "cancel");
 });
+
+test("an edited after document is captured into the plan on approval", async () => {
+  const req = request("a.txt", "proposal\n");
+  const decision = showPreview("C:/workspace", req);
+  await flush();
+
+  const after = afterUri(0);
+  textDocuments.push({
+    uri: after,
+    getText: () => "edited by hand\n",
+    isDirty: true,
+    save: async () => true,
+  });
+
+  assert.equal(approvePendingPreview("C:/workspace"), true);
+  assert.equal(await decision, "apply");
+
+  // The same object `showPreview` was handed is the one `applyDiffs` commits,
+  // so the plan itself must carry the edited text, not the diff's own text.
+  assert.equal(req.changes[0].content, "edited by hand\n");
+});
+
+test("a dirty after document is saved before the preview tab closes", async () => {
+  const req = request("a.txt", "proposal\n");
+  const decision = showPreview("C:/workspace", req);
+  await flush();
+
+  const after = afterUri(0);
+  let saved = false;
+  textDocuments.push({
+    uri: after,
+    getText: () => "edited by hand\n",
+    isDirty: true,
+    save: async () => {
+      saved = true;
+      return true;
+    },
+  });
+
+  assert.equal(approvePendingPreview("C:/workspace"), true);
+  assert.equal(await decision, "apply");
+  await flush();
+
+  // Without this, closing a dirty virtual document would pop VS Code's own
+  // "Save your changes?" prompt over the Apply/Cancel confirmation.
+  assert.equal(
+    saved,
+    true,
+    "the dirty document must be saved before the tab closes",
+  );
+});
+
+test("editing a deleted file's after document has no effect", async () => {
+  const deleting = request("a.txt", "gone\n");
+  deleting.changes[0].deleted = true;
+  const decision = showPreview("C:/workspace", deleting);
+  await flush();
+
+  const after = afterUri(0);
+  textDocuments.push({
+    uri: after,
+    getText: () => "should be ignored\n",
+    isDirty: true,
+    save: async () => true,
+  });
+
+  assert.equal(approvePendingPreview("C:/workspace"), true);
+  assert.equal(await decision, "apply");
+
+  // A deletion's "after" side is intentionally blank; it is not something to
+  // resurrect edits from.
+  assert.equal(deleting.changes[0].content, "gone\n");
+});
+
+test("cancelling a preview discards edits but still saves the dirty document", async () => {
+  const req = request("a.txt", "proposal\n");
+  const decision = showPreview("C:/workspace", req);
+  await flush();
+
+  const after = afterUri(0);
+  let saved = false;
+  textDocuments.push({
+    uri: after,
+    getText: () => "edited by hand\n",
+    isDirty: true,
+    save: async () => {
+      saved = true;
+      return true;
+    },
+  });
+
+  closeTab();
+  assert.equal(await decision, "cancel");
+
+  assert.equal(
+    req.changes[0].content,
+    "proposal\n",
+    "a cancelled edit must not be committed",
+  );
+  assert.equal(
+    saved,
+    true,
+    "the dirty document is still saved so closing the tab needs no prompt",
+  );
+});

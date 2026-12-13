@@ -2699,6 +2699,56 @@ test("an auto preview applies after Apply", async () => {
   );
 });
 
+test("an auto preview applies hand-edited text from the diff editor", async () => {
+  const root = await makeRoot("reptclip-preview-edit-apply-");
+  const file = path.join(root, "a.js");
+  await fs.writeFile(file, "if (value) {\n    run(value);\n}\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "auto");
+  clipboardQueue.push(
+    writeBlock(
+      "a.js",
+      "if (value) {\nrun(value);\n}",
+      "if (value) {\n    stop(value);\n}",
+    ),
+  );
+
+  const running = execute();
+  await waitForPreview(root);
+  assert.ok(events.includes("vscode.changes"), events.join(","));
+
+  // Stand in for the user typing into the diff editor's "after" document.
+  const after = previewTabs[0].input.textDiffs[0].modified;
+  fakeVscode.workspace.textDocuments = [
+    {
+      uri: after,
+      getText: () => "if (value) {\n    stop(value); // hand-edited\n}\n",
+      isDirty: true,
+      save: async () => true,
+    },
+  ];
+
+  try {
+    await handler!({ type: "applyPreview" });
+    await running;
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, false, JSON.stringify(result));
+  // The hand-edited text was written, not the diff's own REPLACE text.
+  assert.equal(
+    await fs.readFile(file, "utf8"),
+    "if (value) {\n    stop(value); // hand-edited\n}\n",
+  );
+  assert.match(
+    clipboardWrites.at(-1) ?? "",
+    /Edited in the preview before applying: a\.js/,
+  );
+});
+
 test("the preview keeps the destructive warning", async () => {
   const root = await makeRoot("reptclip-preview-panel-del-");
   const file = path.join(root, "a.txt");
