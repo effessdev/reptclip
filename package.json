@@ -221,10 +221,10 @@
     "compile": "tsc --noEmit -p ./",
     "test": "tsx --test",
     "package": "vsce package",
-    "changelog": "changelog-bot --no-ai --output file"
+    "changelog": "changelog-bot --no-ai --output file --heading-link-style inline --no-full-changelog"
   },
   "devDependencies": {
-    "@nyaomaru/changelog-bot": "0.13.1",
+    "@nyaomaru/changelog-bot": "0.14.0",
     "@types/micromatch": "^4.0.9",
     "@types/node": "^20.19.43",
     "@types/vscode": "^1.85.0",
