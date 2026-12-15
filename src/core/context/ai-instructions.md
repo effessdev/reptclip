@@ -27,6 +27,7 @@ A Read Block starts with `block-type: read`, followed by any of:
     - Scope & limits: `-m <n>` (`--max-count`), `-g "*.ts"` (`--glob`, file name only: `*.ext`, `!*.ext`, or substring), `--hidden`, `--max-depth <n>`
     - Accepted no-ops: `-r`, `-R`, `-E`, `--color`, `--no-color`
   - **Unsupported (fail the whole block):** `-A`, `-B`, `-C`, `-q`, `--include`, `--no-ignore`, multiple `-e` flags, or any unlisted flag.
+  - **Grep pattern safety:** use `-F` for patterns with quotes/punctuation, not regex escaping; `'` is not special in `RegExp` and must never be backslash-escaped. Prefer separate `-F` greps over one multi-literal alternation.
 - `read-lines <path> <start> [end]` — 1-indexed inclusive range; omit `end` for rest-of-file; an out-of-range `end` is clamped.
 - `ls [-R] [path]` — lists the un-ignored files and folders in a directory (default: project root). Quote paths with spaces; at most one path.
   - **Output:** project-relative paths, one per line. Files show their raw line count, e.g. `main.py (120)`; folders end in `/` and show how many files they contain, e.g. `src/ (14)`.
