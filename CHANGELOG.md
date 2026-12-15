@@ -2,6 +2,13 @@
 
 Selected highlights; dates are the tagged commits' dates. Directly linked commits are by [EffessDev](https://github.com/effessdev); PR authors are named below.
 
+## [v4.3.4](https://github.com/effessdev/reptclip-vscode/compare/v4.3.3...v4.3.4) - 2026-12-15
+
+### Chore
+
+- update ReptClip main icon
+- update changelog-bot to v0.14.0 by @nyaomaru in [#59](https://github.com/effessdev/reptclip/pull/59)
+
 ## [v4.3.3](https://github.com/effessdev/reptclip/compare/v4.3.2...v4.3.3) - 2026-12-15
 
 ### Docs
