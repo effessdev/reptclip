@@ -2,6 +2,12 @@
 
 Selected highlights; dates are the tagged commits' dates. Directly linked commits are by [EffessDev](https://github.com/effessdev); PR authors are named below.
 
+## [v4.3.3](https://github.com/effessdev/reptclip/compare/v4.3.2...v4.3.3) - 2026-12-15
+
+### Docs
+
+- add grep pattern safety rule to AI instructions
+
 ## [v4.3.2](https://github.com/effessdev/reptclip/compare/v4.3.1...v4.3.2) - 2026-12-13
 
 - Remove duplicate file-system provider stub from the provider-scope test mock
