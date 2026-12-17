@@ -171,13 +171,10 @@ test("the Skills section carries the instruction for reading a skill", () => {
   assert.match(section, /`SKILL\.md`/);
   assert.match(section, /`cat`/);
   assert.match(section, /Read Block/);
-  assert.match(
-    section,
-    /```\nblock-type: read\n\ncat \.agent\/skills\/demo\/SKILL\.md\n```/,
-  );
+  assert.doesNotMatch(section, /block-type: read/);
 });
 
-test("the Skills example quotes a path that contains spaces", () => {
+test("the Skills section does not add a read example", () => {
   const section = formatSkillsSection([
     {
       name: "spaced",
@@ -185,5 +182,6 @@ test("the Skills example quotes a path that contains spaces", () => {
       path: ".agent/skills/my skill/SKILL.md",
     },
   ]);
-  assert.match(section, /cat "\.agent\/skills\/my skill\/SKILL\.md"/);
+  assert.doesNotMatch(section, /```/);
+  assert.doesNotMatch(section, /block-type: read/);
 });
