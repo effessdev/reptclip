@@ -2,6 +2,12 @@
 
 Selected highlights; dates are the tagged commits' dates. Directly linked commits are by [EffessDev](https://github.com/effessdev); PR authors are named below.
 
+## [v5.1.0](https://github.com/effessdev/reptclip-vscode/compare/v5.0.0...6438537563965eb7c299323191b1296d7ac035dd) - 2026-12-17
+
+### Added
+
+- support @syntax in REPTCLIP.md
+
 ## [v5.0.0](https://github.com/effessdev/reptclip-vscode/compare/v4.3.4...6dce88349f22a3affbc6ce487832aaa2efd9853c) - 2026-12-17
 
 ### Added
