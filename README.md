@@ -579,7 +579,7 @@ The `default…` settings configure the default panel state used for any project
 
 ## A little behind-the-scenes
 
-The video demos you see above were captured, edited, and exported using [GiffyPy](https://github.com/effessdev/GiffyPy), an all-in-one screen recording and video editing tool that I built myself, specifically for GitHub READMEs! Feel free to check it out!
+The video demos you see above were captured, edited, and exported using [GiffyPlus](https://github.com/effessdev/GiffyPlus), an all-in-one screen recording and video editing tool that I built myself, specifically for GitHub READMEs! Feel free to check it out!
 
 The screenshots above have GitHub-like borders. I added them using this website I built:
 
