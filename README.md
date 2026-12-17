@@ -3,14 +3,14 @@ SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/
 SPDX-License-Identifier: GPL-3.0-only
 -->
 
-# <img width="48" height="48" alt="ReptClip icon" src="https://github.com/user-attachments/assets/d41b89fc-0330-4b28-8178-3f1bcacb2c11" /> ReptClip
+# <img width="32" height="32" alt="ReptClip icon" src="https://github.com/user-attachments/assets/d41b89fc-0330-4b28-8178-3f1bcacb2c11" /> ReptClip
 
 [![VS Code Marketplace](https://img.shields.io/badge/VS%20Code-Marketplace-blue?logo=visualstudiocode)](https://marketplace.visualstudio.com/items?itemName=effessdev.reptclip-for-vscode)
 [![Open VSX](https://img.shields.io/badge/Open%20VSX-Registry-purple)](https://open-vsx.org/extension/effessdev/reptclip-for-vscode)
 
 Paste your project as clean Markdown context into any free Chatbot, and execute its read requests or apply its generated diffs in one click!
 
-<img width="1920" alt="reptclip_v4_2_0_preview" src="https://github.com/user-attachments/assets/27fd3e07-f6f1-4765-a8e1-b054d65d3308" />
+<img width="1920" alt="Executing an edit block with ReptClip" src="https://github.com/user-attachments/assets/90c83be9-6c38-45c9-86f5-77df9ecb6aa5" />
 
 ## Getting started
 
@@ -586,7 +586,7 @@ The `default…` settings configure the default panel state used for any project
 
 ## A little behind-the-scenes
 
-The video demos you see above were captured, edited, and exported using [GiffyPy](https://github.com/effessdev/GiffyPy), an all-in-one screen recording and video editing tool that I built myself, specifically for GitHub READMEs! Feel free to check it out!
+The video demos you see above were captured, edited, and exported using [GiffyPlus](https://github.com/effessdev/GiffyPlus), an all-in-one screen recording and video editing tool that I built myself, specifically for GitHub READMEs! Feel free to check it out!
 
 The screenshots above have GitHub-like borders. I added them using this website I built:
 
