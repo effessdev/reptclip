@@ -67,12 +67,21 @@
         "command": "reptclip.initialize",
         "title": "Initialize Project",
         "category": "ReptClip"
+      },
+      {
+        "command": "reptclip.createSkill",
+        "title": "Create Skill",
+        "category": "ReptClip"
       }
     ],
     "menus": {
       "commandPalette": [
         {
           "command": "reptclip.initialize",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
+          "command": "reptclip.createSkill",
           "when": "workspaceFolderCount != 0"
         }
       ]

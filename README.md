@@ -236,6 +236,8 @@ The initial context lists each skill under `## Skills` inside `# AI instructions
 
 This feature is enabled by default with `reptclip.includeSkills`.
 
+To create a skill quickly, run **ReptClip: Create Skill** from the Command Palette. Enter a folder name, and ReptClip creates `.agent/skills/<name>/SKILL.md` with placeholder frontmatter and instructions, then opens it for editing. Running the command with an existing skill name opens the existing file instead of overwriting it.
+
 <a id="user-ai-instructions"></a>
 
 #### Your own AI instructions

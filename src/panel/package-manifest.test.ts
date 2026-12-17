@@ -64,6 +64,32 @@ test("skills are enabled by default", () => {
   assert.equal(setting.default, true);
 });
 
+test("the Create Skill command is declared", () => {
+  const manifest = JSON.parse(
+    readFileSync(path.resolve("package.json"), "utf8"),
+  ) as {
+    contributes?: {
+      commands?: Array<{ command?: string; title?: string; category?: string }>;
+      menus?: {
+        commandPalette?: Array<{ command?: string; when?: string }>;
+      };
+    };
+  };
+  const command = manifest.contributes?.commands?.find(
+    (item) => item.command === "reptclip.createSkill",
+  );
+  assert.ok(command, "reptclip.createSkill is missing");
+  assert.equal(command.title, "Create Skill");
+  assert.equal(command.category, "ReptClip");
+  assert.ok(
+    manifest.contributes?.menus?.commandPalette?.some(
+      (item) =>
+        item.command === "reptclip.createSkill" &&
+        item.when === "workspaceFolderCount != 0",
+    ),
+  );
+});
+
 test("the minimum editor version is still declared", () => {
   assert.match(pkg.engines?.vscode ?? "", /^\^1\.\d+\.0$/);
 });
