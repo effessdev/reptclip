@@ -4,6 +4,7 @@
 import * as vscode from "vscode";
 import { initializeReptclip } from "./panel/initialize";
 import { createSkill } from "./panel/createSkill";
+import { createReptclip } from "./panel/createReptclip";
 import { ReptclipViewProvider } from "./panel/ReptClipViewProvider";
 import { disposePreview } from "./panel/ReptClipViewProvider/preview";
 
@@ -28,6 +29,9 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   context.subscriptions.push(
     vscode.commands.registerCommand("reptclip.createSkill", createSkill),
+  );
+  context.subscriptions.push(
+    vscode.commands.registerCommand("reptclip.createReptclip", createReptclip),
   );
 }
 

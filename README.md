@@ -206,6 +206,8 @@ Create a `REPTCLIP.md` file in the project root to include persistent project in
 
 This feature is enabled by default with `reptclip.includeProjectInstructions`. It requires the **AI instructions** checkbox to be enabled — with AI instructions off, the `REPTCLIP.md` section is omitted.
 
+To create it quickly, run **ReptClip: Create REPTCLIP.md** from the Command Palette. ReptClip creates `REPTCLIP.md` in the project root with the project directory name as a level-one heading and a placeholder instruction. Running the command when `REPTCLIP.md` already exists opens the existing file instead of overwriting it.
+
 <a id="skills"></a>
 
 #### Skills via .agent/skills

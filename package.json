@@ -72,6 +72,11 @@
         "command": "reptclip.createSkill",
         "title": "Create Skill",
         "category": "ReptClip"
+      },
+      {
+        "command": "reptclip.createReptclip",
+        "title": "Create REPTCLIP.md",
+        "category": "ReptClip"
       }
     ],
     "menus": {
@@ -82,6 +87,10 @@
         },
         {
           "command": "reptclip.createSkill",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
+          "command": "reptclip.createReptclip",
           "when": "workspaceFolderCount != 0"
         }
       ]
