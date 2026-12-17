@@ -2,6 +2,29 @@
 
 Selected highlights; dates are the tagged commits' dates. Directly linked commits are by [EffessDev](https://github.com/effessdev); PR authors are named below.
 
+## [v5.0.0](https://github.com/effessdev/reptclip-vscode/compare/v4.3.4...6dce88349f22a3affbc6ce487832aaa2efd9853c) - 2026-12-17
+
+### Added
+
+- Add command to create REPTCLIP.md
+- Add command to create placeholder skills
+
+### Docs
+
+- update README
+
+### Chore
+
+- update ignore warning
+- remove artefact
+- remove example from the skills section
+- Merge branch 'main' of https://github.com/effessdev/reptclip-vscode
+- Update AI instructions and project structure context sections
+- replace GiffyPy link with GiffyPlus
+- update preview
+- resize heading image
+- add icon in readme heading
+
 ## [v4.3.4](https://github.com/effessdev/reptclip-vscode/compare/v4.3.3...v4.3.4) - 2026-12-15
 
 ### Chore
