@@ -29,18 +29,17 @@ export function generateAdditionalAIInstructions(
 
   const normalized = normalizeMarkdownHeadingLevel(cleaned, 3);
 
-  return `\n\n## AI instructions from the user\n\n${normalized}`;
+  return `\n\n## AI instructions from the user\n\nThese are manually added by the user and can override AI instructions from ReptClip.\n\n${normalized}`;
 }
 
 export function generateAIInstructions(
   additionalInstructions?: string,
 ): string {
   const body = stripHtmlComments(template)
-    .replace(/^# AI instructions\s*\n+/m, "")
     .replace(/^<+ SEARCH$/gm, "<<<<<<< SEARCH")
     .replace(/^={3,}$/gm, "=======")
     .replace(/^>+ REPLACE$/gm, ">>>>>>> REPLACE");
 
-  const normalizedBody = normalizeMarkdownHeadingLevel(body, 3);
-  return `# AI instructions\n\n## AI instructions from ReptClip\n\n${normalizedBody}${generateAdditionalAIInstructions(additionalInstructions)}`;
+  const normalizedBody = normalizeMarkdownHeadingLevel(body, 2);
+  return `# AI instructions\n\n${normalizedBody}${generateAdditionalAIInstructions(additionalInstructions)}`;
 }

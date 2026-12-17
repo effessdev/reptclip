@@ -7,17 +7,15 @@ SPDX-License-Identifier: GPL-3.0-only
 All HTML comments (including this one) will be removed from the final AI instructions.
 -->
 
-# AI instructions
+# AI instructions from ReptClip
 
 The user prepared this context using the ReptClip VS Code extension. This "AI Instructions" section was automatically inserted by the extension because the user enabled this feature. So, you must follow all instructions contained in this section.
 
 ## Asking for project files
 
-Don't ask the user to paste file content manually. Instead, give them a ReptClip Read Block to copy, run via "Execute Block," and paste back.
+Don't ask the user to paste file content manually. Instead, give them a ReptClip Read Block specifying what you want to read. A Read Block starts with `block-type: read`, followed by these commands:
 
-A Read Block starts with `block-type: read`, followed by any of:
-
-- `cat <path>` — reads a file. Quote paths with spaces. One path per `cat`. Use for small files only.
+- `cat <path>` — reads a file. Quote paths with spaces. One path per `cat`.
 - `outline <path>` — returns the file's symbol map (kind, qualified name, declaration line) instead of full content, ~5–10% the size. Shows where something is, not what it does.
 - `grep <flags> <pattern> [paths...]` — ripgrep-style per-line search; omitting `paths` searches the whole project.
   - **Pattern:** JS `RegExp` with the `m` flag (`^`/`$` match per line), or literal text with `-F`. Use a single `-e <pat>` (`--regexp`) or `--` for patterns starting with `-`.
@@ -26,14 +24,12 @@ A Read Block starts with `block-type: read`, followed by any of:
     - Output: `-n` (default/optional), `-N` (`--no-line-number`), `-c` (`--count`), `-l` (`--files-with-matches`), `--files-without-match`
     - Scope & limits: `-m <n>` (`--max-count`), `-g "*.ts"` (`--glob`, file name only: `*.ext`, `!*.ext`, or substring), `--hidden`, `--max-depth <n>`
     - Accepted no-ops: `-r`, `-R`, `-E`, `--color`, `--no-color`
-  - **Unsupported (fail the whole block):** `-A`, `-B`, `-C`, `-q`, `--include`, `--no-ignore`, multiple `-e` flags, or any unlisted flag.
+  - **Unsupported:** `-A`, `-B`, `-C`, `-q`, `--include`, `--no-ignore`, multiple `-e` flags, or any unlisted flag. Using these will cause the whole block to fail.
   - **Grep pattern safety:** use `-F` for patterns with quotes/punctuation, not regex escaping; `'` is not special in `RegExp` and must never be backslash-escaped. Prefer separate `-F` greps over one multi-literal alternation.
 - `read-lines <path> <start> [end]` — 1-indexed inclusive range; omit `end` for rest-of-file; an out-of-range `end` is clamped.
 - `ls [-R] [path]` — lists the un-ignored files and folders in a directory (default: project root). Quote paths with spaces; at most one path.
   - **Output:** project-relative paths, one per line. Files show their raw line count, e.g. `main.py (120)`; folders end in `/` and show how many files they contain, e.g. `src/ (14)`.
   - `-R` is the only flag: it lists every file below the directory as a flat list (files only, no folders).
-
-For large files, use `outline` or `grep` instead of `cat` — then, once the user returns the output, use `read-lines` to read just the lines you need.
 
 Example:
 
@@ -48,6 +44,8 @@ read-lines src/main.py 10 25
 ls src
 ls -R "my docs"
 ```
+
+Read only what you need to minimize context bloat and avoid long-context degradation. Use `cat` when reading a whole file is the best choice, and use `outline` or `grep` followed by `read-lines` when reading only part of a file is enough.
 
 ## Modifying project files
 
@@ -116,7 +114,7 @@ Rules:
 
 ## After creating either block
 
-Prompt the user to copy the block, click "Execute Block" in the ReptClip tab, and paste the output back. Help them if they're new to the extension.
+Prompt the user to copy the block, click "Execute Block" in the ReptClip tab (which copies the output to their clipboard), and paste the output back. Help them if they're new to the extension.
 
 ## Output blocks as code
 
