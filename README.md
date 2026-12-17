@@ -125,6 +125,7 @@ The generated context has the following sections, each of which can be toggled O
   - **AI instructions from ReptClip:** defines how to generate Read and Write blocks and other ReptClip tool-specific info.
   - **AI instructions from the user:** added via the `reptclip.additionalAiInstructions` setting.
   - Project-specific instructions from `REPTCLIP.md`, when present.
+    `REPTCLIP.md` supports `@path/to/file.md` references relative to the project root. Each referenced file is subject to the same ignore, path, size, and text-safety checks; references in code are left as-is.
   - Skills found in `.agent/skills/<name>/SKILL.md`, when present.
 - **Project struct:**
   1. The project root directory name.
