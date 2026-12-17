@@ -27,7 +27,7 @@ test("buildMarkdown omits file sections when includeFiles is false", () => {
     includeFiles: false,
   });
 
-  assert.ok(markdown.includes("# Project information"));
+  assert.ok(markdown.includes("# Project structure"));
   assert.ok(!markdown.includes("# Attached files"));
   assert.ok(!markdown.includes("## src/a.ts"));
 });
@@ -43,7 +43,7 @@ test("buildMarkdown includes the enabled sections and omits the disabled ones", 
     includePromptTail: true,
   });
 
-  assert.ok(markdown.includes("# Project information"));
+  assert.ok(markdown.includes("# Project structure"));
   assert.ok(markdown.includes("# AI instructions"));
   assert.ok(markdown.includes("# Attached files"));
   assert.ok(markdown.includes("## src/a.ts"));
@@ -59,7 +59,7 @@ test("buildMarkdown includes the enabled sections and omits the disabled ones", 
     includePromptTail: false,
   });
 
-  assert.ok(!trimmed.includes("# Project information"));
+  assert.ok(!trimmed.includes("# Project structure"));
   assert.ok(!trimmed.includes("# AI instructions"));
   assert.ok(!trimmed.includes("# Attached files"));
   assert.ok(!trimmed.includes("## src/a.ts"));
@@ -445,7 +445,7 @@ test("buildMarkdown appends user AI instructions after an override", () => {
   assert.ok(markdown.includes("Be concise."));
 });
 
-test("buildMarkdown adds project-specific instructions below AI instructions when Project info is enabled", () => {
+test("buildMarkdown adds project-specific instructions and skills inside AI instructions", () => {
   const markdown = buildMarkdown({
     allFiles: ["src/a.ts"],
     attachedFiles: [],
@@ -458,7 +458,7 @@ test("buildMarkdown adds project-specific instructions below AI instructions whe
   });
 
   const aiAt = markdown.indexOf("# AI instructions");
-  const projectAt = markdown.indexOf("# Project information");
+  const projectAt = markdown.indexOf("## Project specific instructions from user");
   assert.ok(aiAt >= 0);
   assert.ok(projectAt > aiAt);
   assert.ok(markdown.includes("## Project rules"));
@@ -481,7 +481,7 @@ test("buildMarkdown omits project-specific instructions when AI instructions are
   assert.ok(!markdown.includes("Project rules"));
 });
 
-test("buildMarkdown includes project-specific instructions when Project info is enabled even if AI instructions are disabled", () => {
+test("buildMarkdown omits project instructions when AI instructions are disabled even if Project struct is enabled", () => {
   const markdown = buildMarkdown({
     allFiles: ["src/a.ts"],
     attachedFiles: [],
@@ -493,13 +493,12 @@ test("buildMarkdown includes project-specific instructions when Project info is 
     projectInstructions: "## Project rules",
   });
 
-  assert.ok(markdown.includes("# Project information"));
-  assert.ok(markdown.includes("## Project rules"));
-  assert.ok(markdown.includes("# Project information"));
+  assert.ok(markdown.includes("# Project structure"));
+  assert.ok(!markdown.includes("## Project rules"));
   assert.ok(!markdown.includes("# AI instructions"));
 });
 
-test("buildMarkdown omits project-specific instructions when Project info is disabled", () => {
+test("buildMarkdown includes project-specific instructions when AI instructions is enabled", () => {
   const markdown = buildMarkdown({
     allFiles: [],
     attachedFiles: [],
@@ -511,8 +510,8 @@ test("buildMarkdown omits project-specific instructions when Project info is dis
     projectInstructions: "## Project rules",
   });
 
-  assert.ok(!markdown.includes("Project-specific instructions"));
-  assert.ok(!markdown.includes("Project rules"));
+  assert.ok(markdown.includes("## Project specific instructions from user"));
+  assert.ok(markdown.includes("Project rules"));
 });
 
 test("buildMarkdown removes HTML comments from the built-in AI instructions", () => {

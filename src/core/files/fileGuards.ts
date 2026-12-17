@@ -117,7 +117,7 @@ function formatBytes(bytes: number): string {
 
 /**
  * Counts a file's raw lines (including blank lines), the same way the
- * "Project info" listing annotates each path. Returns `undefined`
+ * "Project struct" listing annotates each path. Returns `undefined`
  * instead of a number for anything that can't be sensibly counted: missing
  * files, files over the same 1 MB threshold used for embedding, and binary
  * content (same NUL-byte sniff as `readFileSafe`).

@@ -21,7 +21,7 @@ Installing the extension adds a **ReptClip** tab to the bottom panel in VS Code.
 This copies the initial context to the clipboard. By default, it contains:
 
 1. **AI instructions**: Rules the chatbot must follow.
-2. **Project info**: Basic information about your project.
+2. **Project struct**: The project root directory name and relative file paths.
 
 ### Step 2: Paste it into your chatbot, type the prompt, and hit Send
 
@@ -79,7 +79,7 @@ The panel consists of four kinds of controls:
 | Checkbox            | What it does                                                                                                               |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | **AI instructions** | Turn this on so the chatbot knows you are using ReptClip and responds accordingly.                                         |
-| **Project info**    | Includes the relative paths of the project's files, along with a line count (plus `REPTCLIP.md` and skills, when present). |
+| **Project struct**  | Includes the project root directory name and relative paths of the project files, with line counts. |
 | **Files**           | Shows the file inputs and includes the attached files in the context (see [Attaching files](#attaching-files)).            |
 
 **Text boxes**
@@ -106,8 +106,8 @@ The status line reports what ReptClip is doing and what it produced:
 
 - **Before an action:** it starts with instructions for copying the initial context, or is blank after a completed preview or another action that has already cleared it.
 - **While an action is running:** "Working…" or "Copying files…" indicates generation or file copying, "Undoing…" or "Redoing…" indicates history changes, and searches show live text or a percentage such as `Searching… 42%`.
-- **After Initial Context or an Execute read:** it names the destination (clipboard, output file, both, or neither), the number of attached files, the number of searches run and results found, the number of files in Project info, and a rough token estimate. For example: `Context copied to clipboard. 3 file(s) attached, 12 search(es) run, 5 result(s) found. 12 file(s) in Project info. ~1.2K token(s).`
-- **After copying with Enter in the Files fields:** it says that only the matched files were copied, followed by the file count and rough token estimate. It does not include Project info or AI instructions.
+- **After Initial Context or an Execute read:** it names the destination (clipboard, output file, both, or neither), the number of attached files, the number of searches run and results found, the number of files in Project struct, and a rough token estimate. For example: `Context copied to clipboard. 3 file(s) attached, 12 search(es) run, 5 result(s) found. 12 file(s) in Project struct. ~1.2K token(s).`
+- **After copying with Enter in the Files fields:** it says that only the matched files were copied, followed by the file count and rough token estimate. It does not include Project struct or AI instructions.
 - **After an Write Block:** it reports the outcome, such as modified, created, deleted, and fuzzy-match counts, whether the summary was copied to the clipboard, or that the diff was already applied. "Not applied" and "Cancelled" outcomes explain when no files were changed.
 - **While an Write Block preview is open:** it asks you to click "Apply" and explains that closing the preview discards the changes. The Execute button becomes Apply while this is pending.
 - **After Undo or Redo:** it reports `Undone:` or `Redone:` with the number of modified, created, and deleted files. The line stays informative if there is nothing to undo or redo.
@@ -124,13 +124,14 @@ The generated context has the following sections, each of which can be toggled O
 - **AI instructions:**
   - **AI instructions from ReptClip:** defines how to generate Read and Write blocks and other ReptClip tool-specific info.
   - **AI instructions from the user:** added via the `reptclip.additionalAiInstructions` setting.
-- **Project-specific instructions:**
-  1. A list of the relative file paths of all un-ignored files in the project.
-  2. Content of `REPTCLIP.md` (if present).
-  3. Skills found in `.agent/skills/<name>/SKILL.md` (if any): the name, description and path of each.
+  - Project-specific instructions from `REPTCLIP.md`, when present.
+  - Skills found in `.agent/skills/<name>/SKILL.md`, when present.
+- **Project struct:**
+  1. The project root directory name.
+  2. A list of the relative file paths of all un-ignored files in the project.
 - **Attached files:** along with their relative paths.
 
-Unchecking the **AI instructions** checkbox removes the whole `# AI instructions` section from the initial context. Unchecking **Project info** removes the whole `# Project-specific instructions` section. Unchecking **Files** hides the text areas to attach files and also ensures no files are attached.
+Unchecking the **AI instructions** checkbox removes the whole `# AI instructions` section from the initial context, including `REPTCLIP.md` and skills. Unchecking **Project struct** removes the whole `# Project structure` section. Unchecking **Files** hides the text areas to attach files and also ensures no files are attached.
 
 Example generated context when all sections are enabled and only `AGENTS.md` is attached:
 
@@ -147,7 +148,21 @@ Example generated context when all sections are enabled and only `AGENTS.md` is 
 [Content of `reptclip.additionalAiInstructions`]
 [Shown only when the setting is not empty]
 
-# Project-specific instructions
+## Project specific instructions from user
+
+These are instructions specific to this project only, specified by the user. The content comes from REPTCLIP.md, with headings lowered to preserve the hierarchy.
+
+[Content of REPTCLIP.md]
+
+## Skills
+
+[Skills found under `.agent/skills/<name>/SKILL.md`]
+
+# Project structure
+
+## Project root directory name
+
+reptclip
 
 ## Un-ignored files in the project
 
@@ -159,14 +174,6 @@ AGENTS.md (9)
 media/icon.png
 src/main.py (387)
 ```
-
-## Project specific instructions from user
-
-These are instructions specific to this project only, from `REPTCLIP.md`. All headings are normalized to preserve the hierarchy.
-
-[Content of REPTCLIP.md]
-
-## Skills
 
 [Shown only when `.agent/skills` contains skills]
 
@@ -198,9 +205,9 @@ Three sources let you feed your own instructions into the context: a `REPTCLIP.m
 
 #### Project instructions via REPTCLIP.md
 
-Create a `REPTCLIP.md` file in the project root to include persistent project instructions in the generated initial context. ReptClip adds the file under `## Project specific instructions from user` inside `# Project-specific instructions`, with all headings normalized to preserve the hierarchy. Nested `REPTCLIP.md` files are not included.
+Create a `REPTCLIP.md` file in the project root to include persistent project instructions in the generated initial context. ReptClip adds the file under `## Project specific instructions from user` inside `# AI instructions`, with all headings normalized to preserve the hierarchy. Nested `REPTCLIP.md` files are not included.
 
-This feature is enabled by default with `reptclip.includeProjectInstructions`. It requires the **Project info** checkbox to be enabled — with Project info off, the `REPTCLIP.md` section is omitted.
+This feature is enabled by default with `reptclip.includeProjectInstructions`. It requires the **AI instructions** checkbox to be enabled — with AI instructions off, the `REPTCLIP.md` section is omitted.
 
 <a id="skills"></a>
 
@@ -223,12 +230,12 @@ description: Use when writing a changelog entry or release notes.
 Steps and conventions the chatbot should follow...
 ```
 
-The initial context lists each skill under `## Skills` inside `# Project-specific instructions`, with its name, description and path. The body of `SKILL.md` is not included. When the task matches a skill's description, the chatbot asks for the file with a normal `cat` in a Read Block, as the Skills section tells it to.
+The initial context lists each skill under `## Skills` inside `# AI instructions`, with its name, description and path. The body of `SKILL.md` is not included. When the task matches a skill's description, the chatbot asks for the file with a normal `cat` in a Read Block, as the Skills section tells it to.
 
 - `name` and `description` are optional. A missing `name` falls back to the folder name, and a missing `description` to the first line of text in the file. Long descriptions are shortened to 400 characters.
 - Only `.agent/skills/<name>/SKILL.md` is recognized. Other files in a skill folder are not listed, but the chatbot can read them like any other un-ignored file.
 - Skills excluded by `.gitignore` or `.reptclipignore` are never listed, and the chatbot cannot read them.
-- Skills are listed only when **Project info** is enabled. The instruction for reading them is part of the Skills section itself, so projects without skills add nothing to the context.
+- Skills are listed only when **AI instructions** is enabled. The instruction for reading them is part of the Skills section itself, so projects without skills add nothing to the context.
 
 This feature is enabled by default with `reptclip.includeSkills`.
 
@@ -548,16 +555,16 @@ The `default…` settings configure the default panel state used for any project
 | `reptclip.defaultAttach`                | `""`      | Default value for the Files to attach field.                                                                                                                                                                                                                                                                                                                            |
 | `reptclip.defaultExclude`               | `""`      | Default value for the Files to exclude field.                                                                                                                                                                                                                                                                                                                           |
 | `reptclip.showExcludeField`             | `false`   | Show the Files to exclude text area in the panel.                                                                                                                                                                                                                                                                                                                       |
-| `reptclip.defaultProjectStructure`      | `true`    | Whether the Project info section is checked by default.                                                                                                                                                                                                                                                                                                                 |
+| `reptclip.defaultProjectStructure`      | `true`    | Whether the Project struct section is checked by default.                                                                                                                                                                                                                                                                                                                |
 | `reptclip.defaultDiffFormat`            | `true`    | Whether the AI instructions section is checked by default.                                                                                                                                                                                                                                                                                                              |
 | `reptclip.defaultFiles`                 | `false`   | Whether the Files section is checked by default.                                                                                                                                                                                                                                                                                                                        |
 | `reptclip.storeProjectState`            | `true`    | Remember the panel's checkboxes and file patterns, the hash of the last applied diff, and the undo/redo checkpoint stacks, per project in a `.reptclip` folder (created by running ReptClip: Initialize Project from the Command Palette, which also adds `.reptclip/` to `.gitignore`). When off, nothing is saved or read and state lasts only until VS Code reloads. |
-| `reptclip.includeProjectInstructions`   | `true`    | Include project-root `REPTCLIP.md` content under Project specific instructions from user when Project info is enabled.                                                                                                                                                                                                                                                  |
-| `reptclip.includeSkills`                | `true`    | List the skills in `.agent/skills/<name>/SKILL.md` (name, description and path) under Skills when Project info is enabled. Ignored skills are never listed.                                                                                                                                                                                                             |
+| `reptclip.includeProjectInstructions`   | `true`    | Include project-root `REPTCLIP.md` content under Project specific instructions from user when AI instructions is enabled.                                                                                                                                                                                                                                           |
+| `reptclip.includeSkills`                | `true`    | List the skills in `.agent/skills/<name>/SKILL.md` (name, description and path) under Skills when AI instructions is enabled. Ignored skills are never listed.                                                                                                                                                                                             |
 | `reptclip.includePromptSection`         | `true`    | Include the empty Prompt section at the end of the generated context.                                                                                                                                                                                                                                                                                                   |
 | `reptclip.copyToClipboard`              | `true`    | Copy the generated context to the clipboard when Context or Execute runs.                                                                                                                                                                                                                                                                                               |
 | `reptclip.outputFile`                   | `""`      | Path to also write the generated context to, e.g. `out.md`. Relative paths resolve against the workspace; a path outside it is allowed only when set in user settings, never by a workspace. Empty disables the file write.                                                                                                                                             |
-| `reptclip.showLineCounts`               | `true`    | Show each file's raw line count in the Project info section.                                                                                                                                                                                                                                                                                                            |
+| `reptclip.showLineCounts`               | `true`    | Show each file's raw line count in the Project struct section.                                                                                                                                                                                                                                                                                                           |
 | `reptclip.warnOnSecrets`                | `true`    | Ask before copying or writing text that looks like it contains a credential. A workspace value can turn this on, not off.                                                                                                                                                                                                                                               |
 | `reptclip.aiInstructions`               | `""`      | Markdown that replaces the built-in AI instructions section; empty uses the default.                                                                                                                                                                                                                                                                                    |
 | `reptclip.additionalAiInstructions`     | `""`      | Markdown shown under AI instructions from the user when AI instructions is enabled; empty omits the subsection.                                                                                                                                                                                                                                                         |

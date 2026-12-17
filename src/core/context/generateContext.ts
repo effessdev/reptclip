@@ -99,13 +99,13 @@ export async function generateContext(
       includePromptTail: includePromptSection,
       aiInstructions,
       additionalAiInstructions,
-      projectInstructions: includeProjectInstructions
+      projectInstructions: state.diffFormat && includeProjectInstructions
         ? await loadProjectInstructions(
             rootDir,
             createEmbeddingGuard(rootDir, scanner),
           )
         : undefined,
-      skills: includeSkills
+      skills: state.diffFormat && includeSkills
         ? await loadSkills(
             rootDir,
             allFiles,
@@ -173,7 +173,7 @@ export async function generateFilesContext(
 }
 
 /**
- * Counts raw lines per file for the "Project info" listing. A file that
+ * Counts raw lines per file for the "Project struct" listing. A file that
  * `countFileLines` can't count (oversized or binary) is left out of the map
  * entirely, so it renders in the listing with no count rather than a 0.
  */
@@ -317,9 +317,9 @@ interface SectionOptions {
   aiInstructions?: string;
   additionalAiInstructions?: string;
   projectInstructions?: string;
-  /** Skills found under `.agent/skills`, listed in Project information. */
+  /** Skills found under `.agent/skills`, listed in AI instructions. */
   skills?: SkillInfo[];
-  /** Per-file raw line counts for the project info listing. */
+  /** Per-file raw line counts for the Project struct listing. */
   lineCounts?: Record<string, number | undefined>;
   /**
    * When true, the attached-file read pass below also derives each attached

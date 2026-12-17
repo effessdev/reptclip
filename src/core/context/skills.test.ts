@@ -143,13 +143,13 @@ test("formatSkillsSection is empty without skills and lists each skill", () => {
   assert.match(section, /- \*\*bare\*\*\n/);
 });
 
-test("buildMarkdown puts the Skills section inside Project information", () => {
+test("buildMarkdown puts the Skills section inside AI instructions", () => {
   const base = {
     allFiles: ["a.ts"],
     attachedFiles: [],
     fileContents: {},
     includeStructure: true,
-    includeDiffFormat: false,
+    includeDiffFormat: true,
     includeFiles: false,
     includePromptTail: false,
   };
@@ -158,7 +158,7 @@ test("buildMarkdown puts the Skills section inside Project information", () => {
     ...base,
     skills: [{ name: "demo", description: "Does a thing.", path: DEMO_PATH }],
   });
-  assert.match(withSkills, /# Project information[\s\S]*\n## Skills\n/);
+  assert.match(withSkills, /# AI instructions[\s\S]*\n## Skills\n/);
 
   assert.doesNotMatch(buildMarkdown(base), /## Skills/);
   assert.doesNotMatch(buildMarkdown({ ...base, skills: [] }), /## Skills/);

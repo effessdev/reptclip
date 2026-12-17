@@ -146,7 +146,7 @@ export async function loadSkills(
     .sort((a, b) => a.path.localeCompare(b.path));
 }
 
-/** The "Skills" subsection of Project information, or "" when there are none. */
+/** The "Skills" subsection of AI instructions, or "" when there are none. */
 export function formatSkillsSection(skills: SkillInfo[]): string {
   if (skills.length === 0) {
     return "";

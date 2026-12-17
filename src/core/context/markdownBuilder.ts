@@ -35,7 +35,7 @@ export interface BuildMarkdownInput {
   lineCounts?: Record<string, number | undefined>;
   /** Name of the project's root folder, shown above the file listing. */
   rootDirName?: string;
-  /** Skills from `.agent/skills`; listed under Project information when non-empty. */
+  /** Skills from `.agent/skills`; listed under AI instructions when non-empty. */
   skills?: SkillInfo[];
   /** Appends custom Markdown below the built-in or overridden AI instructions. */
   additionalAiInstructions?: string;
@@ -101,7 +101,7 @@ function collapseToRootLevel(
 /**
  * Produces the same overall shape as the original CLI's output:
  *   # AI instructions     (optional, Search/Replace instructions)
- *   # Project info   (optional, full non-ignored tree)
+ *   # Project structure   (optional, root name and full non-ignored tree)
  *   # Attached files               (optional, one section containing attached files)
  *     ## <path>           (one subsection per attached file)
  *   # Prompt              (optional tail)
@@ -120,15 +120,44 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
         removeHtmlComments(override),
         3,
       );
-      parts.push(
+      const aiParts = [
         `# AI instructions\n\n## AI instructions from ReptClip\n\n${overrideBody}${additionalSection}`,
-      );
+      ];
+      const projectInstructions = input.projectInstructions?.trim();
+      if (projectInstructions) {
+        const normalized = normalizeMarkdownHeadingLevel(
+          removeHtmlComments(projectInstructions),
+          3,
+        );
+        aiParts.push(
+          `## Project specific instructions from user\n\nThese are instructions specific to this project only, specified by the user. The content comes from REPTCLIP.md, with headings lowered to preserve the hierarchy.\n\n${normalized}`,
+        );
+      }
+      const skillsSection = formatSkillsSection(input.skills ?? []);
+      if (skillsSection) {
+        aiParts.push(skillsSection);
+      }
+      parts.push(aiParts.join("\n\n"));
     } else {
-      parts.push(
-        removeHtmlComments(
-          generateAIInstructions(input.additionalAiInstructions),
-        ),
+      const aiMarkdown = removeHtmlComments(
+        generateAIInstructions(input.additionalAiInstructions),
       );
+      const aiParts = [aiMarkdown];
+      const projectInstructions = input.projectInstructions?.trim();
+      if (projectInstructions) {
+        const normalized = normalizeMarkdownHeadingLevel(
+          removeHtmlComments(projectInstructions),
+          3,
+        );
+        aiParts.push(
+          `## Project specific instructions from user\n\nThese are instructions specific to this project only, specified by the user. The content comes from REPTCLIP.md, with headings lowered to preserve the hierarchy.\n\n${normalized}`,
+        );
+      }
+      const skillsSection = formatSkillsSection(input.skills ?? []);
+      if (skillsSection) {
+        aiParts.push(skillsSection);
+      }
+      parts.push(aiParts.join("\n\n"));
     }
   }
 
@@ -165,36 +194,18 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
       `## Un-ignored files in the project\n\n${unignoredDescription}\n\n${fence}\n${listing}\n${fence}`,
     );
 
-    const projectInstructions = input.projectInstructions?.trim();
-    if (projectInstructions) {
-      const normalized = normalizeMarkdownHeadingLevel(
-        removeHtmlComments(projectInstructions),
-        3,
-      );
-      projectParts.push(
-        `## Project specific instructions from user\n\nThese are instructions specific to this project only, specified by the user. The content comes from REPTCLIP.md, with headings lowered to preserve the hierarchy.\n\n${normalized}`,
-      );
-    }
-
-    const skillsSection = formatSkillsSection(input.skills ?? []);
-    if (skillsSection) {
-      projectParts.push(skillsSection);
-    }
-
-    parts.push(`# Project information\n\n${projectParts.join("\n\n")}`);
+    parts.push(`# Project structure\n\n${projectParts.join("\n\n")}`);
   }
 
   if (input.includeFiles) {
     const fileSections = input.attachedFiles.map((file) =>
       fencedSection(file, input.fileContents[file] ?? "", false),
     );
-    parts.push(
-      `# Attached files${
-        fileSections.length > 0
-          ? `\n\n${fileSections.join("\n\n")}`
-          : "\n\nNo files attached."
-      }`,
-    );
+    const filesBody =
+      fileSections.length > 0
+        ? fileSections.join("\n\n")
+        : "No files attached.";
+    parts.push(`# Attached files\n\n${filesBody}`);
   }
 
   if (input.includePromptTail) {

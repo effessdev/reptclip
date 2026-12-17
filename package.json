@@ -98,7 +98,7 @@
         "reptclip.defaultProjectStructure": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Whether the **Project info** section is checked by default on a project that has no saved ReptClip state yet."
+          "markdownDescription": "Whether the **Project struct** section is checked by default on a project that has no saved ReptClip state yet."
         },
         "reptclip.defaultDiffFormat": {
           "type": "boolean",
@@ -119,13 +119,13 @@
           "type": "boolean",
           "default": true,
           "scope": "resource",
-          "markdownDescription": "Include project-specific instructions from `REPTCLIP.md` in the project root when **Project info** is enabled."
+          "markdownDescription": "Include project-specific instructions from `REPTCLIP.md` in the project root when **AI instructions** is enabled."
         },
         "reptclip.includeSkills": {
           "type": "boolean",
           "default": true,
           "scope": "resource",
-          "markdownDescription": "List the skills found in `.agent/skills/<name>/SKILL.md` (name, description and path) when **Project info** is enabled. The chatbot reads a skill's `SKILL.md` with a normal Read Block when the task matches it. Skills excluded by `.gitignore` or `.reptclipignore` are never listed."
+          "markdownDescription": "List the skills found in `.agent/skills/<name>/SKILL.md` (name, description and path) when **AI instructions** is enabled. The chatbot reads a skill's `SKILL.md` with a normal Read Block when the task matches it. Skills excluded by `.gitignore` or `.reptclipignore` are never listed."
         },
         "reptclip.includePromptSection": {
           "type": "boolean",
@@ -145,7 +145,7 @@
         "reptclip.showLineCounts": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show each file's raw line count in parentheses next to it in the **Project info** section, e.g. `main.py (120)`. Binary or unreadable files are listed without one."
+          "markdownDescription": "Show each file's raw line count in parentheses next to it in the **Project struct** section, e.g. `main.py (120)`. Binary or unreadable files are listed without one."
         },
         "reptclip.fileListTokenLimit": {
           "type": "number",

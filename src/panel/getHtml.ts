@@ -87,7 +87,7 @@ export function getHtml(
         </label>
         <label class="checkbox">
           <input type="checkbox" id="structure" />
-          <span>Project info</span>
+          <span>Project struct</span>
         </label>
         <label class="checkbox">
           <input type="checkbox" id="files" />
