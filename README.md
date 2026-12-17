@@ -158,10 +158,7 @@ These are instructions specific to this project only, specified by the user. The
 
 These are reusable skills the user keeps in `.agent/skills`. Each entry shows the skill's name, when it applies, and the path of its `SKILL.md`. Their contents are not loaded here. When the task matches a skill's description, read its `SKILL.md` with `cat` in a Read Block before you start, then follow it. Don't read skills that don't apply.
 
-[Shown only when `.agent/skills` contains skills]
-
-- **release-notes** — Use when writing a changelog entry.
-  Path: `.agent/skills/release-notes/SKILL.md`
+[A list of skills]
 
 # Project structure
 
