@@ -1373,7 +1373,7 @@ test("a move into a protection file names the source in the ignore dialog", asyn
   const original = fakeVscode.window.showWarningMessage;
   fakeVscode.window.showWarningMessage = async (message: string) => {
     posts.push({ type: "warning", message });
-    return "Apply anyway";
+    return "Verify and apply";
   };
   try {
     clipboardQueue.push("block-type: write\na.txt\nto\n.gitignore\n");
@@ -1385,7 +1385,7 @@ test("a move into a protection file names the source in the ignore dialog", asyn
   const warning = posts.find((post) => post.type === "warning");
   assert.match(
     warning?.message ?? "",
-    /modifies an ignore file \(\.gitignore\)[\s\S]*moves a\.txt -> \.gitignore/,
+    /modifies an ignore file \(\.gitignore\)[\s\S]*moves a\.txt -> \.gitignore[\s\S]*Verify the diff before applying/,
   );
   assert.equal(
     await fs.readFile(path.join(root, ".gitignore"), "utf8"),

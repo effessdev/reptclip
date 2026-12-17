@@ -89,11 +89,11 @@ export async function runWriteBlock(
                 ? ` It also moves ${moves.map((move) => `${move.from} -> ${move.to}`).join(", ")}.`
                 : "";
             const choice = await vscode.window.showWarningMessage(
-              `This diff modifies an ignore file (${paths.join(", ")}).${moveNote} Changing it can un-ignore sensitive files, such as .env, so they would start being read and written by ReptClip. Apply anyway?`,
+              `This diff modifies an ignore file (${paths.join(", ")}).${moveNote} Changing it can un-ignore sensitive files, such as .env, so they would start being read and written by ReptClip. Verify the diff before applying.`,
               { modal: true },
-              "Apply anyway",
+              "Verify and apply",
             );
-            return choice === "Apply anyway";
+            return choice === "Verify and apply";
           },
           confirmDestructive: async (operations) => {
             const config = vscode.workspace.getConfiguration(
