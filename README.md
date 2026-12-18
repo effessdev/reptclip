@@ -191,7 +191,7 @@ Do not make mistakes.
 
 You can type your prompt in the `# Prompt` section. It's left empty (and omitted entirely when `reptclip.includePromptSection` is off).
 
-To view the full contents of the "AI instructions" section, see [aiInstructions.ts](./src/core/context/aiInstructions.ts).
+To view the full contents of the "AI instructions" section, see [ai-instructions.md](./src/core/context/ai-instructions.md).
 
 <a id="custom-instructions"></a>
 
