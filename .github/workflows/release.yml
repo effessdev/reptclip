@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Actually publish to the marketplaces (unchecked = build and test only)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -87,6 +93,7 @@ jobs:
 
           const expectedPublisher = 'effessdev';
           const expectedName = 'reptclip-for-vscode';
+          const isTag = process.env.GITHUB_REF_TYPE === 'tag';
           const tag = process.env.GITHUB_REF_NAME;
           const tagVersion = tag.replace(/^v/, '');
 
@@ -102,7 +109,7 @@ jobs:
             throw new Error(`Invalid stable version: ${p.version}`);
           }
 
-          if (p.version !== tagVersion) {
+          if (isTag && p.version !== tagVersion) {
             throw new Error(
               `Version mismatch: package.json=${p.version}, tag=${tag}`
             );
@@ -146,6 +153,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [build, test]
+    if: github.event_name == 'push' || inputs.publish
 
     permissions:
       contents: read
@@ -179,6 +187,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [build, test]
+    if: github.event_name == 'push' || inputs.publish
 
     permissions:
       contents: read
