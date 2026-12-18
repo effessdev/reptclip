@@ -1,4 +1,3 @@
-
 name: Publish VS Code Extension
 
 on:
@@ -10,7 +9,6 @@ permissions:
   contents: read
 
 jobs:
-
   # ------------------------------------------
   # JOB 0: Tests — a release cannot ship red
   # ------------------------------------------
@@ -141,10 +139,10 @@ jobs:
           retention-days: 7
 
   # ------------------------------------------
-  # JOB 2: Publish to both marketplaces
+  # JOB 2a: Publish to Visual Studio Marketplace
   # ------------------------------------------
-  publish:
-    name: Publish Extensions
+  publish-vscode:
+    name: Publish to Visual Studio Marketplace
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [build, test]
@@ -172,6 +170,26 @@ jobs:
           npx --yes @vscode/vsce@4.1.1 publish \
             --packagePath "$VSIX" \
             --oidc
+
+  # ------------------------------------------
+  # JOB 2b: Publish to Open VSX
+  # ------------------------------------------
+  publish-openvsx:
+    name: Publish to Open VSX
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [build, test]
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Download VSIX artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: extension-vsix
+          path: dist
 
       - name: Publish to Open VSX
         run: |
