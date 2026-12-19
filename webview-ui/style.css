@@ -530,6 +530,7 @@ body.hide-exclude-field .pattern-column--attach {
 }
 
 button#runBtn,
+button#runModeBtn,
 button#executeBtn,
 button#undoBtn,
 button#redoBtn {
@@ -543,10 +544,49 @@ button#redoBtn {
   font-size: inherit;
   white-space: nowrap;
   flex: 0 0 auto;
+  box-sizing: border-box;
 }
 
-button#runBtn {
+/* Split button: the "Initial Context" button and its detail-mode toggle are
+   joined as one control. The wrapper carries the right-alignment and (in the
+   narrow layout below) the flex sizing that used to live on #runBtn alone. */
+.run-group {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  flex: 0 0 auto;
   margin-left: auto;
+}
+
+.run-group button#runModeBtn {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-right: 1px solid
+    color-mix(in srgb, var(--vscode-button-foreground) 35%, transparent);
+  padding: 6px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.run-group button#runBtn {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.run-mode-letter {
+  font-weight: 600;
+  line-height: 1;
+}
+
+.run-mode-caret {
+  display: block;
+  opacity: 0.85;
+  transition: transform 120ms ease;
+}
+
+button#runModeBtn.open .run-mode-caret {
+  transform: rotate(180deg);
 }
 
 button#undoBtn,
@@ -576,6 +616,7 @@ button#redoBtn svg {
 }
 
 button#runBtn:hover,
+button#runModeBtn:hover,
 button#executeBtn:hover,
 button#undoBtn:hover,
 button#redoBtn:hover {
@@ -609,11 +650,97 @@ button#redoBtn:hover {
 }
 
 button#runBtn:disabled,
+button#runModeBtn:disabled,
 button#executeBtn:disabled,
 button#undoBtn:disabled,
 button#redoBtn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* --- Context detail-mode dropdown (opens upward from the bottom bar) --- */
+
+.run-mode-menu {
+  /* Fixed so the panel's overflow: hidden cannot clip it; top/left/max-height
+     are set from main.js (positionRunModeMenu) to stay inside the viewport. */
+  position: fixed;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 24px));
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  background: var(
+    --vscode-menu-background,
+    var(--vscode-editorWidget-background, #252526)
+  );
+  color: var(--vscode-menu-foreground, var(--vscode-foreground, #cccccc));
+  border: 1px solid
+    var(--vscode-menu-border, var(--vscode-panel-border, #454545));
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  z-index: 30;
+}
+
+.run-mode-menu[hidden] {
+  display: none;
+}
+
+.run-mode-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.run-mode-item:hover,
+.run-mode-item:focus-visible {
+  background: var(
+    --vscode-menu-selectionBackground,
+    var(--vscode-list-hoverBackground, #2a2d2e)
+  );
+  color: var(
+    --vscode-menu-selectionForeground,
+    var(--vscode-foreground, #cccccc)
+  );
+  outline: none;
+}
+
+.run-mode-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.run-mode-check {
+  visibility: hidden;
+}
+
+.run-mode-item.selected .run-mode-check {
+  visibility: visible;
+}
+
+.run-mode-desc {
+  font-size: 0.85em;
+  line-height: 1.35;
+  opacity: 0.8;
+  white-space: normal;
 }
 
 /* Narrow-panel layout for the BOTTOM bar (Context, Execute, checkboxes,
@@ -627,6 +754,12 @@ button#redoBtn:disabled {
   .actions {
     flex-wrap: wrap;
     row-gap: 8px;
+  }
+
+  .actions .run-group {
+    order: 2;
+    flex: 1 1 0;
+    margin-left: 0;
   }
 
   .actions button#runBtn {

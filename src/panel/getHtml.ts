@@ -95,7 +95,29 @@ export function getHtml(
         </label>
       </section>
     </div>
-    <button id="runBtn" type="button"><span class="label-full">Initial Context</span><span class="label-short">Context</span></button>
+    <div id="runGroup" class="run-group">
+      <button id="runModeBtn" type="button" class="run-mode-toggle" title="Context detail level: Normal" aria-label="Context detail level: Normal. Click to change." aria-haspopup="menu" aria-expanded="false" aria-controls="runModeMenu">
+        <span id="runModeLetter" class="run-mode-letter">N</span>
+        <svg class="run-mode-caret" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="2 4 5 7 8 4"></polyline>
+        </svg>
+      </button>
+      <button id="runBtn" type="button"><span class="label-full">Initial Context</span><span class="label-short">Context</span></button>
+      <div id="runModeMenu" class="run-mode-menu" role="menu" hidden>
+        <button type="button" class="run-mode-item" role="menuitemradio" data-mode="efficient">
+          <span class="run-mode-title"><span class="run-mode-check" aria-hidden="true">✓</span><span class="run-mode-name">Efficient</span></span>
+          <span class="run-mode-desc">Smaller context. Minimal sections for the lowest token use.</span>
+        </button>
+        <button type="button" class="run-mode-item selected" role="menuitemradio" data-mode="normal">
+          <span class="run-mode-title"><span class="run-mode-check" aria-hidden="true">✓</span><span class="run-mode-name">Normal</span></span>
+          <span class="run-mode-desc">Balanced context. The default sections and detail.</span>
+        </button>
+        <button type="button" class="run-mode-item" role="menuitemradio" data-mode="lazy">
+          <span class="run-mode-title"><span class="run-mode-check" aria-hidden="true">✓</span><span class="run-mode-name">Lazy</span></span>
+          <span class="run-mode-desc">Larger context. Extra detail and full listings for deeper answers.</span>
+        </button>
+      </div>
+    </div>
     <button id="executeBtn" type="button" title='Run a "block-type: read" (cat/outline/grep/read-lines) or "block-type: write" (Search/Replace) block from the clipboard'><span class="label-full">Execute Block</span><span class="label-short">Execute</span></button>
   </div>
 

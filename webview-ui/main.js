@@ -15,7 +15,11 @@
     structure: document.getElementById("structure"),
     diffFormat: document.getElementById("diffFormat"),
     files: document.getElementById("files"),
+    runGroup: document.getElementById("runGroup"),
     runBtn: document.getElementById("runBtn"),
+    runModeBtn: document.getElementById("runModeBtn"),
+    runModeLetter: document.getElementById("runModeLetter"),
+    runModeMenu: document.getElementById("runModeMenu"),
     executeBtn: document.getElementById("executeBtn"),
     undoBtn: document.getElementById("undoBtn"),
     redoBtn: document.getElementById("redoBtn"),
@@ -238,6 +242,10 @@
       previewPending ? "Apply" : "Execute",
     );
     els.runBtn.disabled = !workspaceOpen || previewPending;
+    els.runModeBtn.disabled = !workspaceOpen || previewPending;
+    if (els.runModeBtn.disabled) {
+      closeRunModeMenu();
+    }
     els.executeBtn.disabled = !workspaceOpen;
     els.undoBtn.disabled = !workspaceOpen || !undoAvailable || previewPending;
     els.redoBtn.disabled = !workspaceOpen || !redoAvailable || previewPending;
@@ -257,6 +265,152 @@
       shortEl.textContent = short;
     }
   }
+
+  // --- Context detail mode split button ------------------------------------
+  // Purely visual for now: picking a mode only updates the toggle's letter
+  // and the menu's checkmark. Nothing is sent to the extension host yet.
+  const RUN_MODES = {
+    efficient: { letter: "E", label: "Efficient" },
+    normal: { letter: "N", label: "Normal" },
+    lazy: { letter: "L", label: "Lazy" },
+  };
+  let runMode = "normal";
+
+  function runModeTitle(mode) {
+    return `Context detail level: ${RUN_MODES[mode].label}`;
+  }
+
+  function openRunModeMenu() {
+    els.runModeMenu.hidden = false;
+    els.runModeBtn.classList.add("open");
+    els.runModeBtn.setAttribute?.("aria-expanded", "true");
+    positionRunModeMenu();
+  }
+
+  // The menu is position: fixed so the panel's overflow: hidden cannot clip
+  // it. Its coordinates are clamped to the viewport: it opens upward when
+  // there is room, flips downward otherwise, and caps its height to the space
+  // available so the items stay scrollable in a short panel.
+  function positionRunModeMenu() {
+    const menu = els.runModeMenu;
+    const btn = els.runModeBtn;
+    const rect = btn.getBoundingClientRect?.();
+    if (!rect) {
+      return;
+    }
+    const viewportW =
+      window.innerWidth || document.documentElement?.clientWidth || 1024;
+    const viewportH =
+      window.innerHeight || document.documentElement?.clientHeight || 768;
+    const gap = 6;
+    const margin = 8;
+
+    menu.style.maxHeight = "";
+    menu.style.top = "";
+    menu.style.left = "";
+
+    const menuRect = menu.getBoundingClientRect?.();
+    const menuW = menuRect?.width || 240;
+    const menuH = menuRect?.height || 0;
+
+    // Horizontal: align with the button's right edge, clamped to the viewport.
+    let left = rect.right - menuW;
+    if (left < margin) {
+      left = margin;
+    }
+    if (left + menuW > viewportW - margin) {
+      left = Math.max(margin, viewportW - margin - menuW);
+    }
+
+    const spaceAbove = rect.top - gap - margin;
+    const spaceBelow = viewportH - rect.bottom - gap - margin;
+
+    if (spaceAbove >= menuH || spaceAbove >= spaceBelow) {
+      menu.style.left = `${left}px`;
+      menu.style.top = `${Math.max(margin, rect.top - gap - menuH)}px`;
+      if (menuH > spaceAbove) {
+        menu.style.maxHeight = `${Math.max(80, spaceAbove)}px`;
+      }
+    } else {
+      menu.style.left = `${left}px`;
+      menu.style.top = `${rect.bottom + gap}px`;
+      if (menuH > spaceBelow) {
+        menu.style.maxHeight = `${Math.max(80, spaceBelow)}px`;
+      }
+    }
+  }
+
+  function closeRunModeMenu() {
+    if (els.runModeMenu.hidden) {
+      return;
+    }
+    els.runModeMenu.hidden = true;
+    els.runModeBtn.classList.remove("open");
+    els.runModeBtn.setAttribute?.("aria-expanded", "false");
+  }
+
+  function selectRunMode(mode) {
+    if (!RUN_MODES[mode]) {
+      return;
+    }
+    runMode = mode;
+    els.runModeLetter.textContent = RUN_MODES[mode].letter;
+    els.runModeBtn.title = runModeTitle(mode);
+    els.runModeBtn.setAttribute?.(
+      "aria-label",
+      `${runModeTitle(mode)}. Click to change.`,
+    );
+    const items = els.runModeMenu.querySelectorAll?.(".run-mode-item") ?? [];
+    items.forEach((item) => {
+      item.classList.toggle("selected", item.dataset.mode === mode);
+    });
+  }
+
+  els.runModeBtn.addEventListener("click", (event) => {
+    // Keep the document-level "outside click" listener from seeing this as
+    // a click outside the menu (it would close the menu right after opening).
+    event?.stopPropagation?.();
+    if (els.runModeBtn.disabled) {
+      return;
+    }
+    if (els.runModeMenu.hidden) {
+      openRunModeMenu();
+    } else {
+      closeRunModeMenu();
+    }
+  });
+
+  const runModeItems =
+    els.runModeMenu.querySelectorAll?.(".run-mode-item") ?? [];
+  runModeItems.forEach((item) => {
+    item.addEventListener("click", () => {
+      selectRunMode(item.dataset.mode);
+      closeRunModeMenu();
+    });
+  });
+
+  document.addEventListener("click", (event) => {
+    if (els.runModeMenu.hidden) {
+      return;
+    }
+    const group = els.runGroup;
+    if (group?.contains && event?.target && group.contains(event.target)) {
+      return;
+    }
+    closeRunModeMenu();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event?.key === "Escape") {
+      closeRunModeMenu();
+    }
+  });
+
+  window.addEventListener("resize", () => {
+    if (!els.runModeMenu.hidden) {
+      positionRunModeMenu();
+    }
+  });
 
   function execute() {
     if (previewPending) {
