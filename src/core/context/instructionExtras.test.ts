@@ -4,7 +4,7 @@
 import "../../testing/registerMd";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateAIInstructions, projectStructureNote } from "./aiInstructions";
+import { generateAIInstructions } from "./aiInstructions";
 import { buildMarkdown, type BuildMarkdownInput } from "./markdownBuilder";
 
 const skill = {
@@ -34,49 +34,21 @@ function input(
 const headingIndex = (text: string, name: string) =>
   text.search(new RegExp(`^#{2,3} ${name}$`, "m"));
 
-test("Using skills is added to the built-in instructions only when asked for", () => {
-  assert.ok(
-    headingIndex(
-      generateAIInstructions(undefined, "normal", { skills: true }),
-      "Using skills",
-    ) >= 0,
-  );
-  assert.equal(headingIndex(generateAIInstructions(), "Using skills"), -1);
+test("skills and structure guidance are always present in built-in instructions", () => {
+  const instructions = generateAIInstructions();
+  assert.ok(headingIndex(instructions, "Using skills") >= 0);
+  assert.match(instructions, /raw line count, including blank lines/);
+  assert.match(instructions, /binary or unreadable files have no line count/);
+  assert.match(instructions, /it may be collapsed to only files and folders directly in the project root/);
 });
 
-test("the structure note is a plain paragraph inside File access restrictions", () => {
-  const note = projectStructureNote(true, false);
-  const plain = generateAIInstructions();
-  const withNote = generateAIInstructions(undefined, "normal", {
-    projectStructure: note,
-  });
-  const headings = (text: string) => text.match(/^#{1,6} /gm)?.length ?? 0;
-  assert.equal(headings(withNote), headings(plain));
-
-  const start = headingIndex(withNote, "File access restrictions");
-  const at = withNote.indexOf(note);
-  const end = headingIndex(withNote, "Don't forget these rules");
-  assert.ok(start >= 0 && at > start && at < end);
-  assert.ok(!plain.includes("# Project structure"));
-});
-
-test("projectStructureNote mentions line counts and collapsing only when they apply", () => {
-  assert.match(projectStructureNote(true, false), /raw line count/);
-  assert.doesNotMatch(projectStructureNote(false, false), /line count/);
-  assert.doesNotMatch(projectStructureNote(true, false), /too many files/);
-  assert.match(
-    projectStructureNote(true, true),
-    /too many files to list individually, so only the files and folders directly in the project root are shown/,
-  );
-});
-
-test("with the built-in instructions the listing has no description of its own", () => {
+test("built-in instructions describe the structure listing without a dynamic note", () => {
   const markdown = buildMarkdown(input());
-  const note = projectStructureNote(true, false);
-  assert.ok(markdown.includes(note));
+  assert.match(markdown, /When line counts are included/);
+  assert.match(markdown, /it may be collapsed to only files and folders directly in the project root/);
   assert.ok(
-    markdown.indexOf(note) < markdown.indexOf("# Project structure"),
-    "the note belongs to the AI instructions",
+    markdown.indexOf("### Using skills") < markdown.indexOf("# Project structure"),
+    "the static guidance belongs to the AI instructions",
   );
   assert.ok(
     markdown.includes("## Un-ignored files in the project\n\n```\na.ts (3)"),
@@ -93,7 +65,6 @@ test("the listing keeps its own description when the built-in instructions are o
       markdown,
       /## Un-ignored files in the project\n\nA list of the relative paths of all files not excluded by/,
     );
-    assert.ok(!markdown.includes(projectStructureNote(true, false)));
   }
 });
 
@@ -111,8 +82,14 @@ test("a replaced AI instructions block keeps the explanation in the Skills secti
   assert.match(markdown, /^## Skills\n\nThese are reusable skills/m);
 });
 
-test("projects without skills add no Using skills subsection", () => {
+test("built-in instructions explain skills even when no skills are found", () => {
   const markdown = buildMarkdown(input({ skills: [] }));
-  assert.doesNotMatch(markdown, /Using skills/);
-  assert.doesNotMatch(markdown, /## Skills/);
+  assert.match(markdown, /^### Using skills$/m);
+  assert.match(markdown, /^## Skills\n\nNo skills found\.$/m);
+});
+
+test("built-in structure guidance is present when the project structure is turned off", () => {
+  const markdown = buildMarkdown(input({ includeStructure: false }));
+  assert.match(markdown, /`# Project structure` section, when included/);
+  assert.doesNotMatch(markdown, /^# Project structure$/m);
 });

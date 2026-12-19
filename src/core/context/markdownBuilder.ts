@@ -6,7 +6,6 @@ import { fenceFor, fencedSection } from "./fence";
 import {
   generateAdditionalAIInstructions,
   generateAIInstructions,
-  projectStructureNote,
 } from "./aiInstructions";
 import type { RunMode } from "./runMode";
 import { normalizeMarkdownHeadingLevel } from "../util/markdown";
@@ -176,12 +175,7 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
       parts.push(aiParts.join("\n\n"));
     } else {
       const aiMarkdown = removeHtmlComments(
-        generateAIInstructions(input.additionalAiInstructions, input.runMode, {
-          skills: (input.skills?.length ?? 0) > 0,
-          projectStructure: structure
-            ? projectStructureNote(!!input.lineCounts, structure.isCollapsed)
-            : undefined,
-        }),
+        generateAIInstructions(input.additionalAiInstructions, input.runMode),
       );
       const aiParts = [aiMarkdown];
       const projectInstructions = input.projectInstructions?.trim();

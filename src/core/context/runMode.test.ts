@@ -67,11 +67,11 @@ test("every mode keeps the Workflow heading and the sections around it", () => {
   }
 });
 
-test("no mode leaves a placeholder behind or mentions skills", () => {
+test("no mode leaves a placeholder behind and skills are always explained", () => {
   for (const mode of MODES) {
     const instructions = generateAIInstructions(undefined, mode);
     assert.doesNotMatch(instructions, /\{\{[A-Z_]+\}\}/, mode);
-    assert.doesNotMatch(instructions, /skill/i, mode);
+    assert.match(instructions, /^### Using skills$/m, mode);
   }
 });
 

@@ -68,8 +68,12 @@ test("generateAIInstructions appends non-empty user instructions", () => {
   assert.match(instructions, /Always use tabs\./);
 });
 
-test("the built-in instructions never mention skills, so projects without skills pay nothing", () => {
-  assert.doesNotMatch(generateAIInstructions(), /skill/i);
+test("the built-in instructions always explain skills and project structure", () => {
+  const instructions = generateAIInstructions();
+  assert.match(instructions, /^### Using skills$/m);
+  assert.match(instructions, /`# Project structure` section, when included/);
+  assert.match(instructions, /When line counts are included/);
+  assert.match(instructions, /listing may show every included file, or it may be collapsed/);
 });
 
 test("generateAIInstructions adds nothing for comment-only user instructions", () => {

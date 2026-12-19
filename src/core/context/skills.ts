@@ -146,13 +146,13 @@ export async function loadSkills(
     .sort((a, b) => a.path.localeCompare(b.path));
 }
 
-/** The "Skills" subsection of AI instructions, or "" when there are none. */
+/** The "Skills" subsection of AI instructions. */
 export function formatSkillsSection(
   skills: SkillInfo[],
   explain: boolean = true,
 ): string {
   if (skills.length === 0) {
-    return "";
+    return "## Skills\n\nNo skills found.";
   }
   const entries = skills.map((skill) => {
     const description = skill.description ? ` — ${skill.description}` : "";

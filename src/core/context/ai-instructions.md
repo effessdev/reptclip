@@ -128,13 +128,15 @@ Always output every Read Block and Write Block as a code block — using whateve
 6. Repeat the read steps until you have seen every part of every file you will edit, including the exact lines in each `SEARCH`. A file changed by an earlier Write Block counts as unseen until you read it again. If you are unsure about anything, ask for another Read Block instead of guessing.
 7. Generate one Write Block for the task. Then move on to the next task, starting again from step 3.
 
-{{USING_SKILLS}}
+## Using skills
+
+Skills are reusable instructions the user keeps in `.agent/skills`. The `## Skills` section lists each one with its name, when it applies, and the path of its `SKILL.md`, but not its contents. When the task matches a skill's description, read its `SKILL.md` with `cat` in a Read Block before you start, then follow it. Don't read skills that don't apply.
 
 ## File access restrictions
 
 All file operations are restricted to files not excluded by `.gitignore` or `.reptclipignore` (which extends `.gitignore` with ReptClip-specific exclusions). Never access or modify excluded files — ReptClip enforces this. Editing either ignore file requires user confirmation from ReptClip.
 
-{{PROJECT_STRUCTURE}}
+The `# Project structure` section, when included, lists relative paths of files not excluded by `.gitignore` or `.reptclipignore`. The `.reptclipignore` file follows the same syntax and rules as `.gitignore`, but its exclusions apply only to the ReptClip VS Code extension, on top of what `.gitignore` already excludes. Ignored files are completely hidden from you. When line counts are included, the number in parentheses after a file is its raw line count, including blank lines; binary or unreadable files have no line count. The listing may show every included file, or it may be collapsed to only files and folders directly in the project root when there are too many files to list individually. In a collapsed listing, folders end in `/` and the number in parentheses is the number of files inside rather than a line count.
 
 ## Don't forget these rules
 

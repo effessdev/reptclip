@@ -130,8 +130,8 @@ test("loadSkills reads through the guard and drops rejected skills", async () =>
   }
 });
 
-test("formatSkillsSection is empty without skills and lists each skill", () => {
-  assert.equal(formatSkillsSection([]), "");
+test("formatSkillsSection reports when no skills are found and lists each skill", () => {
+  assert.equal(formatSkillsSection([]), "## Skills\n\nNo skills found.");
 
   const section = formatSkillsSection([
     { name: "demo", description: "Does a thing.", path: DEMO_PATH },
@@ -160,8 +160,16 @@ test("buildMarkdown puts the Skills section inside AI instructions", () => {
   });
   assert.match(withSkills, /# AI instructions[\s\S]*\n## Skills\n/);
 
-  assert.doesNotMatch(buildMarkdown(base), /## Skills/);
-  assert.doesNotMatch(buildMarkdown({ ...base, skills: [] }), /## Skills/);
+  const withoutSkills = buildMarkdown(base);
+  assert.match(withoutSkills, /^## Skills\n\nNo skills found\.$/m);
+  assert.match(
+    buildMarkdown({ ...base, skills: [] }),
+    /^## Skills\n\nNo skills found\.$/m,
+  );
+  assert.doesNotMatch(
+    buildMarkdown({ ...base, includeDiffFormat: false }),
+    /^## Skills$/m,
+  );
 });
 
 test("the Skills section carries the instruction for reading a skill", () => {
