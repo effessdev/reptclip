@@ -639,6 +639,36 @@ button#redoBtn:disabled {
   z-index: 30;
 }
 
+/* Extremely thin, low-contrast scrollbar so the detail-mode menu's overflow
+   is easy to ignore: a 3px transparent track and a faint thumb that only
+   gains contrast while hovered. */
+.run-mode-menu {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(128, 128, 128, 0.25) transparent;
+}
+
+.run-mode-menu::-webkit-scrollbar {
+  width: 3px;
+  height: 3px;
+}
+
+.run-mode-menu::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.run-mode-menu::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 128, 0.25);
+  border-radius: 999px;
+}
+
+.run-mode-menu::-webkit-scrollbar-thumb:hover {
+  background: rgba(128, 128, 128, 0.5);
+}
+
+.run-mode-menu::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 .run-mode-menu[hidden] {
   display: none;
 }
