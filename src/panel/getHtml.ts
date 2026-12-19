@@ -104,17 +104,17 @@ export function getHtml(
       </button>
       <button id="runBtn" type="button">Initial Context</button>
       <div id="runModeMenu" class="run-mode-menu" role="menu" hidden>
-        <button type="button" class="run-mode-item" role="menuitemradio" data-mode="efficient">
-          <span class="run-mode-title"><span class="run-mode-check" aria-hidden="true">✓</span><span class="run-mode-name">Efficient</span></span>
-          <span class="run-mode-desc">Smaller context. Minimal sections for the lowest token use.</span>
+        <button type="button" class="run-mode-item" role="menuitemradio" data-mode="strict">
+          <span class="run-mode-title"><span class="run-mode-check" aria-hidden="true">✓</span><span class="run-mode-name">Strict</span></span>
+          <span class="run-mode-desc">Minimal Read Blocks. Higher accuracy, more copy-paste rounds.</span>
         </button>
         <button type="button" class="run-mode-item selected" role="menuitemradio" data-mode="normal">
           <span class="run-mode-title"><span class="run-mode-check" aria-hidden="true">✓</span><span class="run-mode-name">Normal</span></span>
-          <span class="run-mode-desc">Balanced context. The default sections and detail.</span>
+          <span class="run-mode-desc">Standard Read Blocks. Balances accuracy and copy-paste rounds.</span>
         </button>
         <button type="button" class="run-mode-item" role="menuitemradio" data-mode="lazy">
           <span class="run-mode-title"><span class="run-mode-check" aria-hidden="true">✓</span><span class="run-mode-name">Lazy</span></span>
-          <span class="run-mode-desc">Larger context. Extra detail and full listings for deeper answers.</span>
+          <span class="run-mode-desc">Broader Read Blocks. Fewer copy-paste rounds, may lose focus.</span>
         </button>
       </div>
     </div>

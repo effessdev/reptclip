@@ -252,7 +252,7 @@
   // Purely visual for now: picking a mode only updates the toggle's letter
   // and the menu's checkmark. Nothing is sent to the extension host yet.
   const RUN_MODES = {
-    efficient: { letter: "E", label: "Efficient" },
+    strict: { letter: "S", label: "Strict" },
     normal: { letter: "N", label: "Normal" },
     lazy: { letter: "L", label: "Lazy" },
   };
