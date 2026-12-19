@@ -66,6 +66,24 @@ test("buildMarkdown includes the enabled sections and omits the disabled ones", 
   assert.ok(!trimmed.includes("# Prompt"));
 });
 
+test("buildMarkdown shows a placeholder for disabled project structure when AI instructions are enabled", () => {
+  const markdown = buildMarkdown({
+    allFiles: ["src/a.ts"],
+    attachedFiles: [],
+    fileContents: {},
+    includeStructure: false,
+    includeDiffFormat: true,
+    includeFiles: false,
+    includePromptTail: false,
+    rootDirName: "project",
+  });
+
+  assert.ok(markdown.includes("# AI instructions"));
+  assert.ok(markdown.includes("# Project structure\n\nTurned off by the user."));
+  assert.ok(!markdown.includes("src/a.ts"));
+  assert.ok(!markdown.includes("## Project root directory name"));
+});
+
 test("buildMarkdown shows a message when no files are attached", () => {
   const markdown = buildMarkdown({
     allFiles: ["src/a.ts"],
@@ -544,8 +562,13 @@ test("buildMarkdown removes HTML comments from configured AI instructions", () =
       "<!-- hidden metadata -->\n# Rules\n\nKeep <!-- an inline note -->this text.",
   });
 
-  assert.equal(
+  assert.match(
     markdown,
-    "# AI instructions\n\n## AI instructions from ReptClip\n\n### Rules\n\nKeep this text.\n",
+    /^# AI instructions\n\n## AI instructions from ReptClip\n\n### Rules\n\nKeep this text\./,
   );
+  assert.ok(markdown.includes("## Skills\n\nNo skills found."));
+  assert.ok(
+    markdown.includes("# Project structure\n\nTurned off by the user."),
+  );
+  assert.doesNotMatch(markdown, /<!--|hidden metadata|inline note/);
 });

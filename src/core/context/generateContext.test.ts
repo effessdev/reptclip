@@ -217,6 +217,28 @@ async function makeFilesOnlyRoot(prefix: string): Promise<string> {
   return root;
 }
 
+test("generateContext keeps a disabled project structure notice when AI instructions are enabled", async () => {
+  const { generateContext } = await loadGenerateContext();
+  const root = await makeFilesOnlyRoot("reptclip-structure-disabled-");
+  const result = await generateContext(
+    root,
+    {
+      attach: "",
+      exclude: "",
+      files: false,
+      projectStructure: false,
+      diffFormat: true,
+    },
+    false,
+  );
+
+  assert.ok(result.markdown.includes("# AI instructions"));
+  assert.ok(result.markdown.includes("# Project structure\n\nTurned off by the user."));
+  assert.ok(!result.markdown.includes("src/a.ts"));
+
+  await fs.rm(root, { recursive: true, force: true });
+});
+
 test("generateFilesContext embeds only the matched files, with no scaffolding", async () => {
   const { generateFilesContext } = await loadGenerateContext();
   const root = await makeFilesOnlyRoot("reptclip-files-only-");

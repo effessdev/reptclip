@@ -196,30 +196,34 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
     }
   }
 
-  if (input.includeStructure) {
+  if (input.includeStructure || input.includeDiffFormat) {
     const projectParts: string[] = [];
 
-    if (input.rootDirName) {
-      projectParts.push(
-        `## Project root directory name\n\n${input.rootDirName}`,
-      );
-    }
+    if (input.includeStructure) {
+      if (input.rootDirName) {
+        projectParts.push(
+          `## Project root directory name\n\n${input.rootDirName}`,
+        );
+      }
 
-    const { lines, isCollapsed } = structure ?? layoutListing(input);
-    const listing = lines.join("\n");
-    const fence = fenceFor(listing);
-    const baseDescription = input.lineCounts
-      ? "A list of the relative paths of all files not excluded by `.gitignore` or `.reptclipignore` are shown in this section. The `.reptclipignore` file follows the same syntax and rules as `.gitignore`, but its exclusions apply only to ReptClip VS Code extension, applied on top of what `.gitignore` already excludes. The number in parentheses after a file is its raw line count (including blank lines). Binary or unreadable files are listed without a line count. Ignored files are completely hidden from you."
-      : "A list of the relative paths of all files not excluded by `.gitignore` or `.reptclipignore`.";
-    const unignoredDescription = isCollapsed
-      ? `${baseDescription} The project has too many files to list individually, so only the files and folders directly in the project root are shown. Folders end in \`/\`, with the number of files inside shown in parentheses instead of a line count.`
-      : baseDescription;
-    const description = explainedInInstructions
-      ? ""
-      : `${unignoredDescription}\n\n`;
-    projectParts.push(
-      `## Un-ignored files in the project\n\n${description}${fence}\n${listing}\n${fence}`,
-    );
+      const { lines, isCollapsed } = structure ?? layoutListing(input);
+      const listing = lines.join("\n");
+      const fence = fenceFor(listing);
+      const baseDescription = input.lineCounts
+        ? "A list of the relative paths of all files not excluded by `.gitignore` or `.reptclipignore` are shown in this section. The `.reptclipignore` file follows the same syntax and rules as `.gitignore`, but its exclusions apply only to ReptClip VS Code extension, applied on top of what `.gitignore` already excludes. The number in parentheses after a file is its raw line count (including blank lines). Binary or unreadable files are listed without a line count. Ignored files are completely hidden from you."
+        : "A list of the relative paths of all files not excluded by `.gitignore` or `.reptclipignore`.";
+      const unignoredDescription = isCollapsed
+        ? `${baseDescription} The project has too many files to list individually, so only the files and folders directly in the project root are shown. Folders end in \`/\`, with the number of files inside shown in parentheses instead of a line count.`
+        : baseDescription;
+      const description = explainedInInstructions
+        ? ""
+        : `${unignoredDescription}\n\n`;
+      projectParts.push(
+        `## Un-ignored files in the project\n\n${description}${fence}\n${listing}\n${fence}`,
+      );
+    } else {
+      projectParts.push("Turned off by the user.");
+    }
 
     parts.push(`# Project structure\n\n${projectParts.join("\n\n")}`);
   }

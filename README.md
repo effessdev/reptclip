@@ -80,7 +80,7 @@ The panel consists of four kinds of controls:
 | Checkbox            | What it does                                                                                                    |
 | ------------------- | --------------------------------------------------------------------------------------------------------------- |
 | **AI instructions** | Turn this on so the chatbot knows you are using ReptClip and responds accordingly.                              |
-| **Project struct**  | Includes the project root directory name and relative paths of the project files, with line counts.             |
+| **Project struct**  | Includes the project root directory name and relative paths of the project files, with line counts. When off while **AI instructions** is on, the section says it was turned off by the user. |
 | **Files**           | Shows the file inputs and includes the attached files in the context (see [Attaching files](#attaching-files)). |
 
 **Text boxes**
@@ -133,7 +133,7 @@ The generated context has the following sections, each of which can be toggled O
   2. A list of the relative file paths of all un-ignored files in the project.
 - **Attached files:** along with their relative paths.
 
-Unchecking the **AI instructions** checkbox removes the whole `# AI instructions` section from the initial context, including `REPTCLIP.md` and skills. Unchecking **Project struct** removes the whole `# Project structure` section. Unchecking **Files** hides the text areas to attach files and also ensures no files are attached. The explanation of the file listing normally lives in AI instructions; with AI instructions off, or replaced by `reptclip.aiInstructions`, it stays under `## Un-ignored files in the project`.
+Unchecking the **AI instructions** checkbox removes the whole `# AI instructions` section from the initial context, including `REPTCLIP.md` and skills. If **Project struct** is also off, its section is omitted; if **Project struct** is off while **AI instructions** is on, `# Project structure` remains and says `Turned off by the user.` instead of listing project files. Unchecking **Files** hides the text areas to attach files and also ensures no files are attached. The explanation of the file listing normally lives in AI instructions; with AI instructions off, or replaced by `reptclip.aiInstructions`, it stays under `## Un-ignored files in the project`.
 
 Example generated context when all sections are enabled and only `AGENTS.md` is attached:
 

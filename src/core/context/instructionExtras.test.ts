@@ -88,8 +88,9 @@ test("built-in instructions explain skills even when no skills are found", () =>
   assert.match(markdown, /^## Skills\n\nNo skills found\.$/m);
 });
 
-test("built-in structure guidance is present when the project structure is turned off", () => {
+test("built-in instructions identify the project structure as turned off when disabled", () => {
   const markdown = buildMarkdown(input({ includeStructure: false }));
-  assert.match(markdown, /`# Project structure` section, when included/);
-  assert.doesNotMatch(markdown, /^# Project structure$/m);
+  assert.match(markdown, /If it says `Turned off by the user\.`/);
+  assert.match(markdown, /^# Project structure$/m);
+  assert.match(markdown, /Turned off by the user\./);
 });
