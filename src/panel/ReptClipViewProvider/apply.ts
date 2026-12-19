@@ -106,12 +106,15 @@ export async function runWriteBlock(
       }
 
       const captured = captureBuffers();
+      const collectFailures = vscode.workspace
+        .getConfiguration("reptclip", vscode.Uri.file(rootDir))
+        .get<boolean>("collectFailedCommands", true);
       let result: Awaited<ReturnType<typeof applyDiffs>>;
       try {
         result = await applyDiffs(rootDir, body, {
           bufferOverrides: captured.buffers,
           assertBuffersCurrent: captured.assertCurrent,
-          collectFailures: true,
+          collectFailures,
           confirmSuspiciousReplace: async (files) => {
             const choice = await vscode.window.showWarningMessage(
               `The REPLACE block for ${files.join(", ")} contains a "=======" line. That usually means a SEARCH separator was swallowed and more code will change than intended. Apply anyway?`,

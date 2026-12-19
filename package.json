@@ -213,6 +213,12 @@
           "scope": "resource",
           "markdownDescription": "Ask for confirmation before write diffs delete or move/rename files. Set to `false` to apply ordinary destructive file operations without a confirmation warning. This setting controls only that dialog: the preview below is a separate gate and still runs. Moves into or out of `.gitignore` and `.reptclipignore` remain protected by their own confirmation."
         },
+        "reptclip.collectFailedCommands": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "markdownDescription": "When a write block has a command that cannot be applied (a SEARCH block that does not match, or a delete/move/clear on a file that does not exist or conflicts), apply every other command in the block and copy the failed ones back to the clipboard with their reason, instead of applying nothing. Set to `false` to require every command in a block to succeed, as before: one bad command then cancels the whole block."
+        },
         "reptclip.previewBeforeApply": {
           "type": "string",
           "enum": [
