@@ -12,6 +12,11 @@ export interface UiState {
   projectStructure: boolean;
   diffFormat: boolean;
   files: boolean;
+  /**
+   * Context detail mode chosen next to "Initial Context". Optional so that
+   * state saved before the mode existed still loads.
+   */
+  runMode?: RunMode;
 }
 
 export function defaultUiState(): UiState {
@@ -21,6 +26,7 @@ export function defaultUiState(): UiState {
     projectStructure: true,
     diffFormat: true,
     files: false,
+    runMode: "normal",
   };
 }
 
@@ -92,7 +98,7 @@ export type RunMode = "strict" | "normal" | "lazy";
 /** Messages sent from the webview to the extension host. */
 export type WebviewToHostMessage =
   | { type: "stateChanged"; state: UiState }
-  | { type: "run"; state: UiState; mode?: RunMode }
+  | { type: "run"; state: UiState }
   | { type: "runFiles"; state: UiState }
   | { type: "execute"; state: UiState }
   | { type: "applyPreview" }

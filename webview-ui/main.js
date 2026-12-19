@@ -157,6 +157,7 @@
       projectStructure: els.structure.checked,
       diffFormat: els.diffFormat.checked,
       files: els.files.checked,
+      runMode,
     };
   }
 
@@ -216,7 +217,7 @@
 
   function run() {
     setStatus("Working…");
-    vscode.postMessage({ type: "run", state: currentState(), mode: runMode });
+    vscode.postMessage({ type: "run", state: currentState() });
   }
 
   // Enter in "Files to include" / "Files to exclude": copies only the matched
@@ -249,9 +250,10 @@
   }
 
   // --- Context detail mode split button ------------------------------------
-  // The selected mode is sent with the "run" message: the extension host uses
-  // it to pick the Tips in AI instructions and the file list token limit.
-  // It is not persisted, so it resets to Normal when the panel reloads.
+  // The selected mode is part of the panel state: it is saved with the other
+  // controls (in `.reptclip/ui-state.json`) and restored from "init". It is
+  // sent along with every "run" message, where the extension host uses it to
+  // pick the Tips in AI instructions and the file list token limit.
   const RUN_MODES = {
     strict: { letter: "S", label: "Strict" },
     normal: { letter: "N", label: "Normal" },
@@ -368,6 +370,7 @@
   runModeItems.forEach((item) => {
     item.addEventListener("click", () => {
       selectRunMode(item.dataset.mode);
+      persist();
       closeRunModeMenu();
     });
   });
@@ -769,6 +772,7 @@
       els.structure.checked = !!s.projectStructure;
       els.diffFormat.checked = !!s.diffFormat;
       els.files.checked = s.files !== undefined ? !!s.files : true;
+      selectRunMode(s.runMode ?? "normal");
       showExcludeField = !!message.showExcludeField;
       updateFileControlsVisibility();
       els.warning.hidden = message.hasWorkspace;

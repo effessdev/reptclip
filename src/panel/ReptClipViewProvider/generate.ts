@@ -116,7 +116,9 @@ export async function handleRun(
       .getConfiguration("reptclip")
       .get<boolean>("includeSkills", true);
     const runMode =
-      message.type === "run" ? parseRunMode(message.mode) : DEFAULT_RUN_MODE;
+      message.type === "run"
+        ? parseRunMode(message.state.runMode)
+        : DEFAULT_RUN_MODE;
     const fileListTokenLimit = pickFileListTokenLimit(
       runMode,
       vscode.workspace

@@ -128,10 +128,25 @@
           "default": false,
           "markdownDescription": "Whether the **Files** section is checked by default on a project that has no saved ReptClip state yet."
         },
+        "reptclip.defaultRunMode": {
+          "type": "string",
+          "enum": [
+            "strict",
+            "normal",
+            "lazy"
+          ],
+          "enumDescriptions": [
+            "Minimal Read Blocks. Higher accuracy, more copy-paste rounds.",
+            "Standard Read Blocks. Balances accuracy and copy-paste rounds.",
+            "Broader Read Blocks. Fewer copy-paste rounds, may lose focus."
+          ],
+          "default": "normal",
+          "markdownDescription": "Context detail mode selected next to **Initial Context** on a project that has no saved ReptClip state yet. It changes the **Tips** in the built-in **AI instructions**, and **Lazy** also uses `#reptclip.lazyModeFileListTokenLimit#` for the file listing."
+        },
         "reptclip.storeProjectState": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Remember the panel's checkboxes, **Files to attach** and **Files to exclude**, the hash of the last applied diff, and the undo/redo checkpoint stacks, per project, in a `.reptclip` folder in the project root. Run **ReptClip: Initialize Project** from the Command Palette to create the folder and add a `.reptclip/` entry to the project's `.gitignore`. When turned off, nothing is saved or read: the state lasts only until VS Code reloads."
+          "markdownDescription": "Remember the panel's checkboxes, context detail mode, **Files to attach** and **Files to exclude**, the hash of the last applied diff, and the undo/redo checkpoint stacks, per project, in a `.reptclip` folder in the project root. Run **ReptClip: Initialize Project** from the Command Palette to create the folder and add a `.reptclip/` entry to the project's `.gitignore`. When turned off, nothing is saved or read: the state lasts only until VS Code reloads."
         },
         "reptclip.includeProjectInstructions": {
           "type": "boolean",

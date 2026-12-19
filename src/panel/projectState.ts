@@ -6,6 +6,7 @@ import * as path from "path";
 import * as vscode from "vscode";
 import type { FileSnapshot } from "../core/diffApplier";
 import { STATE_DIR_NAME } from "../core/gitignoreScanner/types";
+import { DEFAULT_RUN_MODE, parseRunMode } from "../core/context/runMode";
 import { UiState, defaultUiState } from "../core/types";
 import { projectKey } from "./projectKey";
 
@@ -165,6 +166,13 @@ function parseUiState(value: unknown): Partial<UiState> | undefined {
   if (typeof raw.files === "boolean") {
     parsed.files = raw.files;
   }
+  if (
+    raw.runMode === "strict" ||
+    raw.runMode === "normal" ||
+    raw.runMode === "lazy"
+  ) {
+    parsed.runMode = raw.runMode;
+  }
   return parsed;
 }
 
@@ -255,6 +263,7 @@ export async function loadProjectState(rootDir: string): Promise<UiState> {
     projectStructure: existing.projectStructure ?? defaults.projectStructure,
     diffFormat: existing.diffFormat ?? defaults.diffFormat,
     files: existing.files ?? defaults.files,
+    runMode: existing.runMode ?? defaults.runMode,
   };
 }
 
@@ -285,6 +294,9 @@ export function getConfiguredDefaultUiState(): UiState {
     ),
     diffFormat: config.get<boolean>("defaultDiffFormat", defaults.diffFormat),
     files: config.get<boolean>("defaultFiles", defaults.files),
+    runMode: parseRunMode(
+      config.get<string>("defaultRunMode", DEFAULT_RUN_MODE),
+    ),
   };
 }
 

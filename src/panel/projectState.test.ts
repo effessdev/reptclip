@@ -64,7 +64,29 @@ const sample = {
   projectStructure: false,
   diffFormat: false,
   files: true,
+  runMode: "lazy" as const,
 };
+
+test("the context detail mode is read from ui-state.json, and an unknown one is ignored", async () => {
+  const lazyRoot = await makeRoot("reptclip-ps-mode-lazy-");
+  await fs.mkdir(path.join(lazyRoot, ".reptclip"));
+  await fs.writeFile(
+    path.join(lazyRoot, ".reptclip", "ui-state.json"),
+    JSON.stringify({ attach: "a", runMode: "lazy" }),
+  );
+  assert.equal((await projectState.loadProjectState(lazyRoot)).runMode, "lazy");
+
+  const badRoot = await makeRoot("reptclip-ps-mode-bad-");
+  await fs.mkdir(path.join(badRoot, ".reptclip"));
+  await fs.writeFile(
+    path.join(badRoot, ".reptclip", "ui-state.json"),
+    JSON.stringify({ attach: "a", runMode: "fast" }),
+  );
+  assert.equal(
+    (await projectState.loadProjectState(badRoot)).runMode,
+    defaultUiState().runMode,
+  );
+});
 
 test("a corrupt ui-state.json falls back to the defaults", async () => {
   const root = await makeRoot("reptclip-ps-corrupt-");
