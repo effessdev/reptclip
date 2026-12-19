@@ -44,6 +44,20 @@ test("each mode gets its own tips and the default is normal", () => {
   assert.equal(generateAIInstructions(), normal);
 });
 
+test("each mode fills in its own numbers in the Tips steps", () => {
+  const expected: Record<RunMode, [string, string]> = {
+    strict: ["about 200 lines or more", "up to 50 lines fully"],
+    normal: ["about 500 lines or more", "up to 250 lines fully"],
+    lazy: ["about 1000 lines or more", "up to 1000 lines fully"],
+  };
+  for (const mode of MODES) {
+    const instructions = generateAIInstructions(undefined, mode);
+    for (const text of expected[mode]) {
+      assert.ok(instructions.includes(text), `${mode}: missing "${text}"`);
+    }
+  }
+});
+
 test("every mode keeps the Tips heading and the sections around it", () => {
   for (const mode of MODES) {
     const instructions = generateAIInstructions(undefined, mode);

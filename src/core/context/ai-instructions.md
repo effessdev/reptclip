@@ -120,7 +120,13 @@ Always output every Read Block and Write Block as a code block — using whateve
 
 ## Tips
 
-{{TIPS}}
+1. Estimate the size of the task's Write Block (all `SEARCH` and `REPLACE` lines together). This is a rough guess, so don't count precisely. If it would be about {{SPLIT_LINES}} lines or more, split the task into smaller tasks, for example implementing a feature, updating its tests, and adding documentation. Otherwise treat it as one task.
+2. Work on the first task only. Never read context for later tasks in advance: context degrades in the middle of a long chat, so text read many messages before its Write Block is easily misremembered and gives a `SEARCH` that doesn't match.
+3. If the Project structure listing doesn't show the folders you need (it can collapse to root entries), use `ls` first. Otherwise skip this step.
+4. Guess from the file paths which files the task needs. {{READ_STYLE}} The listing shows each file's line count (if it is missing, treat the file as {{MISSING_COUNT}}). Read files of up to {{CAT_LINES}} lines fully with `cat`, and put related reads in one Read Block.
+5. For longer files, run `outline` first (or `grep` when you are looking for a specific symbol or text). Then read the parts you need with `read-lines`, or the whole file with `cat` if it turns out to matter, in another Read Block.
+6. Repeat the read steps until you have seen every part of every file you will edit, including the exact lines in each `SEARCH`. A file changed by an earlier Write Block counts as unseen until you read it again. If you are unsure about anything, ask for another Read Block instead of guessing.
+7. Generate one Write Block for the task. Then move on to the next task, starting again from step 3.
 
 ## File access restrictions
 
