@@ -519,6 +519,29 @@ button#runModeBtn.open .run-mode-caret {
   transform: rotate(180deg);
 }
 
+/* Fixed widths in the base layout so the action bar does not shift when
+   the labels change ("Execute Block" <-> "Apply") or the detail-mode
+   letter changes. The sidebar breakpoint below lets the Context and
+   Execute buttons stretch instead. */
+button#runBtn {
+  width: 104px;
+}
+button#executeBtn {
+  width: 104px;
+}
+
+button#runBtn,
+button#executeBtn {
+  padding: 6px 0;
+  text-align: center;
+}
+
+button#runModeBtn {
+  width: 36px;
+  padding: 6px 0;
+  justify-content: center;
+}
+
 button#undoBtn,
 button#redoBtn {
   width: 28px;
@@ -681,7 +704,7 @@ button#redoBtn:disabled {
    checkboxes, undo/redo pair and the two buttons lay out top to bottom.
    ================================================ */
 
-@media (max-width: 620px) {
+@media (max-width: 604px) {
   body {
     padding: 8px 10px;
   }
@@ -772,6 +795,7 @@ button#redoBtn:disabled {
 
   .actions .run-group button#runBtn {
     flex: 1 1 auto;
+    width: auto;
     white-space: normal;
     padding: 6px 8px;
     text-align: center;
