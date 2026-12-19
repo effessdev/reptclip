@@ -12,6 +12,11 @@ import {
   outputWritePolicy,
   writeOutputFile,
 } from "../../core/context/outputWriter";
+import {
+  DEFAULT_RUN_MODE,
+  parseRunMode,
+  pickFileListTokenLimit,
+} from "../../core/context/runMode";
 import { saveProjectState } from "../projectState";
 import { confirmCopy } from "./secrets";
 import { createOutlineProvider } from "./outline";
@@ -110,9 +115,17 @@ export async function handleRun(
     const includeSkills = vscode.workspace
       .getConfiguration("reptclip")
       .get<boolean>("includeSkills", true);
-    const fileListTokenLimit = vscode.workspace
-      .getConfiguration("reptclip")
-      .get<number>("fileListTokenLimit", 1000);
+    const runMode =
+      message.type === "run" ? parseRunMode(message.mode) : DEFAULT_RUN_MODE;
+    const fileListTokenLimit = pickFileListTokenLimit(
+      runMode,
+      vscode.workspace
+        .getConfiguration("reptclip")
+        .get<number>("fileListTokenLimit", 1000),
+      vscode.workspace
+        .getConfiguration("reptclip")
+        .get<number>("lazyModeFileListTokenLimit", 5000),
+    );
     const result =
       message.type === "runFiles"
         ? await generateFilesContext(
@@ -134,6 +147,7 @@ export async function handleRun(
             additionalAiInstructions,
             includeSkills,
             fileListTokenLimit,
+            runMode,
           );
 
     // The secret gate covers every sink, not just the clipboard: a file write

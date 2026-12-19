@@ -141,3 +141,26 @@ test("additional AI instructions default to empty", () => {
   assert.equal(setting.default, "");
   assert.equal(setting.editPresentation, "multilineText");
 });
+
+test("the lazy mode file list token limit defaults to 5000", () => {
+  const manifest = JSON.parse(
+    readFileSync(path.resolve("package.json"), "utf8"),
+  ) as {
+    contributes?: {
+      configuration?: {
+        properties?: Record<
+          string,
+          { type?: unknown; default?: unknown; minimum?: unknown }
+        >;
+      };
+    };
+  };
+  const setting =
+    manifest.contributes?.configuration?.properties?.[
+      "reptclip.lazyModeFileListTokenLimit"
+    ];
+  assert.ok(setting, "reptclip.lazyModeFileListTokenLimit is missing");
+  assert.equal(setting.type, "number");
+  assert.equal(setting.default, 5000);
+  assert.equal(setting.minimum, 0);
+});

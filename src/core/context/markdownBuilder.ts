@@ -7,6 +7,7 @@ import {
   generateAdditionalAIInstructions,
   generateAIInstructions,
 } from "./aiInstructions";
+import type { RunMode } from "./runMode";
 import { normalizeMarkdownHeadingLevel } from "../util/markdown";
 import { formatSkillsSection } from "./skills";
 import type { SkillInfo } from "./skills";
@@ -48,6 +49,8 @@ export interface BuildMarkdownInput {
    * never collapse.
    */
   fileListTokenLimit?: number;
+  /** Selects the Tips in the built-in AI instructions. Defaults to normal. */
+  runMode?: RunMode;
 }
 
 // Instruction block placed before the project info when the
@@ -140,7 +143,7 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
       parts.push(aiParts.join("\n\n"));
     } else {
       const aiMarkdown = removeHtmlComments(
-        generateAIInstructions(input.additionalAiInstructions),
+        generateAIInstructions(input.additionalAiInstructions, input.runMode),
       );
       const aiParts = [aiMarkdown];
       const projectInstructions = input.projectInstructions?.trim();

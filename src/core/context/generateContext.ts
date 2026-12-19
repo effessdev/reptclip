@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
 // SPDX-License-Identifier: GPL-3.0-only
 
+import { DEFAULT_RUN_MODE, type RunMode } from "./runMode";
+
 import * as path from "path";
 import * as fs from "fs/promises";
 import {
@@ -57,6 +59,7 @@ export async function generateContext(
   additionalAiInstructions: string = "",
   includeSkills: boolean = true,
   fileListTokenLimit: number = 1000,
+  runMode: RunMode = DEFAULT_RUN_MODE,
 ): Promise<GenerateResult> {
   onProgress?.("Scanning project files…");
   const allFiles = await collectNonIgnoredFiles(rootDir, scanner);
@@ -99,22 +102,25 @@ export async function generateContext(
       includePromptTail: includePromptSection,
       aiInstructions,
       additionalAiInstructions,
-      projectInstructions: state.diffFormat && includeProjectInstructions
-        ? await loadProjectInstructions(
-            rootDir,
-            createEmbeddingGuard(rootDir, scanner),
-          )
-        : undefined,
-      skills: state.diffFormat && includeSkills
-        ? await loadSkills(
-            rootDir,
-            allFiles,
-            createEmbeddingGuard(rootDir, scanner),
-          )
-        : undefined,
+      projectInstructions:
+        state.diffFormat && includeProjectInstructions
+          ? await loadProjectInstructions(
+              rootDir,
+              createEmbeddingGuard(rootDir, scanner),
+            )
+          : undefined,
+      skills:
+        state.diffFormat && includeSkills
+          ? await loadSkills(
+              rootDir,
+              allFiles,
+              createEmbeddingGuard(rootDir, scanner),
+            )
+          : undefined,
       lineCounts,
       computeLineCounts,
       fileListTokenLimit,
+      runMode,
     },
     attachedFiles,
     allFiles,
@@ -329,6 +335,8 @@ interface SectionOptions {
   computeLineCounts?: boolean;
   /** Token limit at which the file listing collapses to root-level entries. */
   fileListTokenLimit?: number;
+  /** Selects the Tips in the built-in AI instructions. */
+  runMode?: RunMode;
 }
 
 // Reads every selected file and assembles the final Markdown. Shared by
@@ -400,6 +408,7 @@ async function buildContext(
     skills: options.skills,
     rootDirName: path.basename(rootDir),
     fileListTokenLimit: options.fileListTokenLimit,
+    runMode: options.runMode,
   });
 
   return {

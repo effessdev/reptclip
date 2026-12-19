@@ -86,10 +86,13 @@ export type HostToWebviewMessage =
   | { type: "moreContextProgress"; percent: number }
   | { type: "runProgress"; text: string };
 
+/** Context detail level chosen next to the "Initial Context" button. */
+export type RunMode = "strict" | "normal" | "lazy";
+
 /** Messages sent from the webview to the extension host. */
 export type WebviewToHostMessage =
   | { type: "stateChanged"; state: UiState }
-  | { type: "run"; state: UiState }
+  | { type: "run"; state: UiState; mode?: RunMode }
   | { type: "runFiles"; state: UiState }
   | { type: "execute"; state: UiState }
   | { type: "applyPreview" }

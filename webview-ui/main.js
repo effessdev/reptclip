@@ -216,7 +216,7 @@
 
   function run() {
     setStatus("Working…");
-    vscode.postMessage({ type: "run", state: currentState() });
+    vscode.postMessage({ type: "run", state: currentState(), mode: runMode });
   }
 
   // Enter in "Files to include" / "Files to exclude": copies only the matched
@@ -249,8 +249,9 @@
   }
 
   // --- Context detail mode split button ------------------------------------
-  // Purely visual for now: picking a mode only updates the toggle's letter
-  // and the menu's checkmark. Nothing is sent to the extension host yet.
+  // The selected mode is sent with the "run" message: the extension host uses
+  // it to pick the Tips in AI instructions and the file list token limit.
+  // It is not persisted, so it resets to Normal when the panel reloads.
   const RUN_MODES = {
     strict: { letter: "S", label: "Strict" },
     normal: { letter: "N", label: "Normal" },
