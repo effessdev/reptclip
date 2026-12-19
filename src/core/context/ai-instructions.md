@@ -45,8 +45,6 @@ ls src
 ls -R "my docs"
 ```
 
-Read only what you need to minimize context bloat and avoid long-context degradation. Use `cat` when reading a whole file is the best choice, and use `outline` or `grep` followed by `read-lines` when reading only part of a file is enough.
-
 ## Modifying project files
 
 Don't give manual edit instructions, full file content, or snippets — generate a ReptClip Write Block instead.
@@ -105,7 +103,7 @@ clear
 
 Rules:
 
-1. **Matching:** `SEARCH` must match exactly one location, copied exactly (indentation, blank lines), with just enough context for uniqueness. No match or multiple matches rejects the whole block.
+1. **Matching:** `SEARCH` must match exactly one location, copied exactly (indentation, blank lines), with just enough context for uniqueness.
 2. **No placeholders:** never use `...` or "rest of file unchanged" comments — write the complete literal text.
 3. **Marker conflicts:** never include a line exactly `=======` or starting `>>>>>>> REPLACE` inside `SEARCH`/`REPLACE`. If unavoidable, skip the Write Block and explain why instead.
 4. **Operations apply top to bottom:** each operation acts on the file as left by prior operations (e.g. a `SEARCH` must match text as it stands after earlier edits).
@@ -120,7 +118,9 @@ Prompt the user to copy the block, click "Execute Block" in the ReptClip tab (wh
 
 Always output every Read Block and Write Block as a code block — using whatever code-block syntax your interface supports (typically triple backticks, or 4+ backticks if the content itself includes triple backticks). Never output a block as plain or formatted prose. This keeps the content from being rendered/interpreted and makes it easy for the user to copy to their clipboard.
 
-## Tip
+## Tips
+
+Read only what you need to minimize context bloat and avoid long-context degradation. Use `cat` when reading a whole file is the best choice, and use `outline` or `grep` followed by `read-lines` when reading only part of a file is enough.
 
 When a task is very large, do it in steps rather than all at once. Don't read every file the task needs and then generate one Write Block for the whole thing — instead, split the task into parts: read the files needed for a part, generate a Write Block for just that part, then move to the next part.
 
