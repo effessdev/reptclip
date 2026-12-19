@@ -2,6 +2,52 @@
 
 Selected highlights; dates are the tagged commits' dates. Directly linked commits are by [EffessDev](https://github.com/effessdev); PR authors are named below.
 
+## [v6.0.0](https://github.com/effessdev/reptclip-vscode/compare/v5.1.1...1d143353b869d8546acb11d4543b62c31bd2147e) - 2026-12-19
+
+### Added
+
+- store run mode and add vs code settings
+- add strict, normal, and lazy modes
+- create status-and-output.md
+- collect content-level command failures instead of aborting the whole block
+
+### Fixed
+
+- fix licence identifier
+
+### Changed
+
+- simplify layout
+
+### Docs
+
+- document context detail modes in README
+
+### Test
+
+- update tests
+
+### Chore
+
+- update preview
+- update ai instructions
+- show turned off in project structure
+- show no skills found isntead of omitting full section
+- move skill-related and project structure related info to ai-instructions section
+- update tip heading to workflow
+- update ai instructions for mode
+- document partial apply feature
+- rename modes
+- make mode scrollbar thinner
+- update css
+- dropdown to select mode
+- update ai-instructions.md
+- add setting to turn on fail whole block on at least one wrong command
+- fix readme ai-instructions.md link
+- add workflow dispatch
+- split jobs
+- remove templates
+
 ## [v5.1.1](https://github.com/effessdev/reptclip-vscode/compare/v5.1.0...e943e0d3db6cd0072a6ffe5d6e8b5a5635dde6f3) - 2026-12-17
 
 ### Chore
