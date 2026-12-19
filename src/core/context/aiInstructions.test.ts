@@ -71,7 +71,7 @@ test("generateAIInstructions appends non-empty user instructions", () => {
 test("the built-in instructions always explain skills and project structure", () => {
   const instructions = generateAIInstructions();
   assert.match(instructions, /^### Using skills$/m);
-  assert.match(instructions, /`# Project structure` section, when included/);
+  assert.match(instructions, /The `# Project structure` section lists relative paths/);
   assert.match(instructions, /When line counts are included/);
   assert.match(instructions, /listing may show every included file, or it may be collapsed/);
 });
