@@ -12,7 +12,7 @@
  */
 import template from "./ai-instructions.md";
 import { normalizeMarkdownHeadingLevel } from "../util/markdown";
-import { DEFAULT_RUN_MODE, TIPS_VALUES, type RunMode } from "./runMode";
+import { DEFAULT_RUN_MODE, WORKFLOW_VALUES, type RunMode } from "./runMode";
 
 // Removes HTML comments and trims whitespace from both ends
 function stripHtmlComments(markdown: string): string {
@@ -38,11 +38,12 @@ export function generateAIInstructions(
   runMode: RunMode = DEFAULT_RUN_MODE,
 ): string {
   const body = stripHtmlComments(template)
-    // The "Tips" steps are shared by every mode; placeholders such as
+    // The "Workflow" steps are shared by every mode; placeholders such as
     // `{{CAT_LINES}}` are filled from the selected context detail mode.
     .replace(
       /\{\{([A-Z_]+)\}\}/g,
-      (placeholder, key: string) => TIPS_VALUES[runMode][key] ?? placeholder,
+      (placeholder, key: string) =>
+        WORKFLOW_VALUES[runMode][key] ?? placeholder,
     )
     .replace(/^<+ SEARCH$/gm, "<<<<<<< SEARCH")
     .replace(/^={3,}$/gm, "=======")

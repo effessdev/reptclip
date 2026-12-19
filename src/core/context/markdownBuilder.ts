@@ -49,7 +49,7 @@ export interface BuildMarkdownInput {
    * never collapse.
    */
   fileListTokenLimit?: number;
-  /** Selects the Tips in the built-in AI instructions. Defaults to normal. */
+  /** Selects the Workflow steps in the built-in AI instructions. Defaults to normal. */
   runMode?: RunMode;
 }
 

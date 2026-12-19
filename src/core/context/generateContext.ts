@@ -335,7 +335,7 @@ interface SectionOptions {
   computeLineCounts?: boolean;
   /** Token limit at which the file listing collapses to root-level entries. */
   fileListTokenLimit?: number;
-  /** Selects the Tips in the built-in AI instructions. */
+  /** Selects the Workflow steps in the built-in AI instructions. */
   runMode?: RunMode;
 }
 

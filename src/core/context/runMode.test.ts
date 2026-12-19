@@ -34,7 +34,7 @@ test("pickFileListTokenLimit uses the lazy limit only in lazy mode", () => {
   assert.equal(pickFileListTokenLimit("lazy", 1000, 5000), 5000);
 });
 
-test("each mode gets its own tips and the default is normal", () => {
+test("each mode gets its own workflow and the default is normal", () => {
   const [strict, normal, lazy] = MODES.map((mode) =>
     generateAIInstructions(undefined, mode),
   );
@@ -44,7 +44,7 @@ test("each mode gets its own tips and the default is normal", () => {
   assert.equal(generateAIInstructions(), normal);
 });
 
-test("each mode fills in its own numbers in the Tips steps", () => {
+test("each mode fills in its own numbers in the Workflow steps", () => {
   const expected: Record<RunMode, [string, string]> = {
     strict: ["about 200 lines or more", "up to 50 lines fully"],
     normal: ["about 500 lines or more", "up to 250 lines fully"],
@@ -58,10 +58,10 @@ test("each mode fills in its own numbers in the Tips steps", () => {
   }
 });
 
-test("every mode keeps the Tips heading and the sections around it", () => {
+test("every mode keeps the Workflow heading and the sections around it", () => {
   for (const mode of MODES) {
     const instructions = generateAIInstructions(undefined, mode);
-    assert.match(instructions, /^#{2,3} Tips$/m, mode);
+    assert.match(instructions, /^#{2,3} Workflow$/m, mode);
     assert.match(instructions, /^#{2,3} After creating either block$/m, mode);
     assert.match(instructions, /^#{2,3} File access restrictions$/m, mode);
   }
@@ -94,6 +94,6 @@ test("buildMarkdown passes the mode on to the built-in instructions", () => {
   assert.equal(markdownFor(), markdownFor("normal"));
 });
 
-test("an AI instructions override has no built-in tips, so the mode changes nothing", () => {
+test("an AI instructions override has no built-in workflow, so the mode changes nothing", () => {
   assert.equal(markdownFor("lazy", "# Mine"), markdownFor("strict", "# Mine"));
 });

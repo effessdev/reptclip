@@ -18,11 +18,11 @@ export function parseRunMode(value: unknown): RunMode {
 }
 
 /**
- * Values filled into the placeholders of the "Tips" steps in
+ * Values filled into the placeholders of the "Workflow" steps in
  * `ai-instructions.md`. The steps are the same in every mode; only these
  * numbers and phrases differ.
  */
-export const TIPS_VALUES: Record<RunMode, Record<string, string>> = {
+export const WORKFLOW_VALUES: Record<RunMode, Record<string, string>> = {
   strict: {
     SPLIT_LINES: "200",
     CAT_LINES: "50",

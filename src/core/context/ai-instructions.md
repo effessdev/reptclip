@@ -118,7 +118,7 @@ Prompt the user to copy the block, click "Execute Block" in the ReptClip tab (wh
 
 Always output every Read Block and Write Block as a code block — using whatever code-block syntax your interface supports (typically triple backticks, or 4+ backticks if the content itself includes triple backticks). Never output a block as plain or formatted prose. This keeps the content from being rendered/interpreted and makes it easy for the user to copy to their clipboard.
 
-## Tips
+## Workflow
 
 1. Estimate the size of the task's Write Block (all `SEARCH` and `REPLACE` lines together). This is a rough guess, so don't count precisely. If it would be about {{SPLIT_LINES}} lines or more, split the task into smaller tasks, for example implementing a feature, updating its tests, and adding documentation. Otherwise treat it as one task.
 2. Work on the first task only. Never read context for later tasks in advance: context degrades in the middle of a long chat, so text read many messages before its Write Block is easily misremembered and gives a `SEARCH` that doesn't match.
