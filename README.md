@@ -123,7 +123,7 @@ The status is an activity and result summary; it is not a notification replaceme
 The generated context has the following sections, each of which can be toggled ON or OFF from the panel:
 
 - **AI instructions:**
-  - **AI instructions from ReptClip:** defines how to generate Read and Write blocks and other ReptClip tool-specific info.
+  - **AI instructions from ReptClip:** defines how to generate Read and Write blocks and other ReptClip tool-specific info. It also explains the **Project struct** listing when that section is on, and how to use skills (under `### Using skills`) when the project has any.
   - **AI instructions from the user:** added via the `reptclip.additionalAiInstructions` setting.
   - Project-specific instructions from `REPTCLIP.md`, when present.
     `REPTCLIP.md` supports `@path/to/file.md` references relative to the project root. Each referenced file is subject to the same ignore, path, size, and text-safety checks; references in code are left as-is.
@@ -133,7 +133,7 @@ The generated context has the following sections, each of which can be toggled O
   2. A list of the relative file paths of all un-ignored files in the project.
 - **Attached files:** along with their relative paths.
 
-Unchecking the **AI instructions** checkbox removes the whole `# AI instructions` section from the initial context, including `REPTCLIP.md` and skills. Unchecking **Project struct** removes the whole `# Project structure` section. Unchecking **Files** hides the text areas to attach files and also ensures no files are attached.
+Unchecking the **AI instructions** checkbox removes the whole `# AI instructions` section from the initial context, including `REPTCLIP.md` and skills. Unchecking **Project struct** removes the whole `# Project structure` section. Unchecking **Files** hides the text areas to attach files and also ensures no files are attached. The explanation of the file listing normally lives in AI instructions; with AI instructions off, or replaced by `reptclip.aiInstructions`, it stays under `## Un-ignored files in the project`.
 
 Example generated context when all sections are enabled and only `AGENTS.md` is attached:
 
@@ -144,6 +144,7 @@ Example generated context when all sections are enabled and only `AGENTS.md` is 
 
 [Skipped here due to large length]
 [It will be included in the actual context]
+[It also explains the Project structure listing, and has a "Using skills" subsection when the project has skills]
 
 ## AI instructions from the user
 
@@ -158,7 +159,7 @@ These are instructions specific to this project only, specified by the user. The
 
 ## Skills
 
-These are reusable skills the user keeps in `.agent/skills`. Each entry shows the skill's name, when it applies, and the path of its `SKILL.md`. Their contents are not loaded here. When the task matches a skill's description, read its `SKILL.md` with `cat` in a Read Block before you start, then follow it. Don't read skills that don't apply.
+These are the skills available in this project. See "Using skills" above for how to use them.
 
 [A list of skills]
 
@@ -169,8 +170,6 @@ These are reusable skills the user keeps in `.agent/skills`. Each entry shows th
 reptclip
 
 ## Un-ignored files in the project
-
-A list of the relative paths of all files not excluded by `.gitignore` or `.reptclipignore` appears here. The number in parentheses after a file is its raw line count (including blank lines); binary or unreadable files are listed without one.
 
 ```
 .gitignore (12)
@@ -231,12 +230,12 @@ description: Use when writing a changelog entry or release notes.
 Steps and conventions the chatbot should follow...
 ```
 
-The initial context lists each skill under `## Skills` inside `# AI instructions`. The section explains that skills are reusable instructions stored in `.agent/skills`, shows the name, applicable description and `SKILL.md` path for each skill, and tells the chatbot to read a matching skill with `cat` before starting, follow it, and not read skills that do not apply. The body of `SKILL.md` is not included in the initial context.
+The initial context lists each skill under `## Skills` inside `# AI instructions`. The section shows the name, applicable description and `SKILL.md` path for each skill. How to use them is explained once, under `### Using skills` in the AI instructions from ReptClip, which tells the chatbot to read a matching skill with `cat` before starting, follow it, and not read skills that do not apply. That subsection appears only when the project has skills. If `reptclip.aiInstructions` replaces the built-in instructions, the explanation stays in the Skills section itself. The body of `SKILL.md` is not included in the initial context.
 
 - `name` and `description` are optional. A missing `name` falls back to the folder name, and a missing `description` to the first line of text in the file. Long descriptions are shortened to 400 characters.
 - Only `.agent/skills/<name>/SKILL.md` is recognized. Other files in a skill folder are not listed, but the chatbot can read them like any other un-ignored file.
 - Skills excluded by `.gitignore` or `.reptclipignore` are never listed, and the chatbot cannot read them.
-- Skills are listed only when **AI instructions** is enabled. The instruction for reading them is part of the Skills section itself, so projects without skills add nothing to the context.
+- Skills are listed only when **AI instructions** is enabled. The instruction for reading them is added only when the project has skills, so projects without skills add nothing to the context.
 
 This feature is enabled by default with `reptclip.includeSkills`.
 

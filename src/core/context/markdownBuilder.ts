@@ -6,6 +6,7 @@ import { fenceFor, fencedSection } from "./fence";
 import {
   generateAdditionalAIInstructions,
   generateAIInstructions,
+  projectStructureNote,
 } from "./aiInstructions";
 import type { RunMode } from "./runMode";
 import { normalizeMarkdownHeadingLevel } from "../util/markdown";
@@ -62,6 +63,33 @@ function removeHtmlComments(markdown: string): string {
 }
 
 /**
+ * The lines of the "Un-ignored files" listing, collapsed to root-level
+ * entries when the full listing exceeds `fileListTokenLimit`. Computed before
+ * the AI instructions, which explain the listing.
+ */
+function layoutListing(input: BuildMarkdownInput): {
+  lines: string[];
+  isCollapsed: boolean;
+} {
+  const counts = input.lineCounts;
+  const fullLines = counts
+    ? input.allFiles.map((file) => {
+        const count = counts[file];
+        return count === undefined ? file : `${file} (${count})`;
+      })
+    : input.allFiles;
+  const isCollapsed =
+    input.fileListTokenLimit !== undefined &&
+    estimateTokens(fullLines.join("\n")) > input.fileListTokenLimit;
+  return {
+    lines: isCollapsed
+      ? collapseToRootLevel(input.allFiles, counts)
+      : fullLines,
+    isCollapsed,
+  };
+}
+
+/**
  * Collapses the full "Un-ignored files" listing down to just the entries
  * directly in the project root, for when the full listing is too large to
  * show. A path with no "/" keeps its own line; every other path is rolled up
@@ -111,9 +139,14 @@ function collapseToRootLevel(
  */
 export function buildMarkdown(input: BuildMarkdownInput): string {
   const parts: string[] = [];
+  const override = input.aiInstructions?.trim();
+  const structure = input.includeStructure ? layoutListing(input) : undefined;
+  // The built-in AI instructions explain the file listing and how to use
+  // skills. When they are off, or replaced by `reptclip.aiInstructions`, the
+  // listing and the Skills section carry their own descriptions instead.
+  const explainedInInstructions = input.includeDiffFormat && !override;
 
   if (input.includeDiffFormat) {
-    const override = input.aiInstructions?.trim();
     const additionalSection = generateAdditionalAIInstructions(
       input.additionalAiInstructions,
     );
@@ -143,7 +176,12 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
       parts.push(aiParts.join("\n\n"));
     } else {
       const aiMarkdown = removeHtmlComments(
-        generateAIInstructions(input.additionalAiInstructions, input.runMode),
+        generateAIInstructions(input.additionalAiInstructions, input.runMode, {
+          skills: (input.skills?.length ?? 0) > 0,
+          projectStructure: structure
+            ? projectStructureNote(!!input.lineCounts, structure.isCollapsed)
+            : undefined,
+        }),
       );
       const aiParts = [aiMarkdown];
       const projectInstructions = input.projectInstructions?.trim();
@@ -156,7 +194,7 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
           `## Project specific instructions from user\n\nThese are instructions specific to this project only, specified by the user. The content comes from REPTCLIP.md, with headings lowered to preserve the hierarchy.\n\n${normalized}`,
         );
       }
-      const skillsSection = formatSkillsSection(input.skills ?? []);
+      const skillsSection = formatSkillsSection(input.skills ?? [], false);
       if (skillsSection) {
         aiParts.push(skillsSection);
       }
@@ -173,18 +211,7 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
       );
     }
 
-    const fullLines = input.lineCounts
-      ? input.allFiles.map((file) => {
-          const count = input.lineCounts![file];
-          return count === undefined ? file : `${file} (${count})`;
-        })
-      : input.allFiles;
-    const isCollapsed =
-      input.fileListTokenLimit !== undefined &&
-      estimateTokens(fullLines.join("\n")) > input.fileListTokenLimit;
-    const lines = isCollapsed
-      ? collapseToRootLevel(input.allFiles, input.lineCounts)
-      : fullLines;
+    const { lines, isCollapsed } = structure ?? layoutListing(input);
     const listing = lines.join("\n");
     const fence = fenceFor(listing);
     const baseDescription = input.lineCounts
@@ -193,8 +220,11 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
     const unignoredDescription = isCollapsed
       ? `${baseDescription} The project has too many files to list individually, so only the files and folders directly in the project root are shown. Folders end in \`/\`, with the number of files inside shown in parentheses instead of a line count.`
       : baseDescription;
+    const description = explainedInInstructions
+      ? ""
+      : `${unignoredDescription}\n\n`;
     projectParts.push(
-      `## Un-ignored files in the project\n\n${unignoredDescription}\n\n${fence}\n${listing}\n${fence}`,
+      `## Un-ignored files in the project\n\n${description}${fence}\n${listing}\n${fence}`,
     );
 
     parts.push(`# Project structure\n\n${projectParts.join("\n\n")}`);

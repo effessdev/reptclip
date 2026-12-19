@@ -147,7 +147,10 @@ export async function loadSkills(
 }
 
 /** The "Skills" subsection of AI instructions, or "" when there are none. */
-export function formatSkillsSection(skills: SkillInfo[]): string {
+export function formatSkillsSection(
+  skills: SkillInfo[],
+  explain: boolean = true,
+): string {
   if (skills.length === 0) {
     return "";
   }
@@ -155,5 +158,9 @@ export function formatSkillsSection(skills: SkillInfo[]): string {
     const description = skill.description ? ` — ${skill.description}` : "";
     return `- **${skill.name}**${description}\n  Path: \`${skill.path}\``;
   });
+  if (!explain) {
+    // The built-in instructions explain how to use skills ("Using skills").
+    return `## Skills\n\nThese are the skills available in this project. See "Using skills" above for how to use them.\n\n${entries.join("\n")}`;
+  }
   return `## Skills\n\nThese are reusable skills the user keeps in \`${SKILLS_DIR}\`. Each entry shows the skill's name, when it applies, and the path of its \`SKILL.md\`. Their contents are not loaded here. When the task matches a skill's description, read its \`SKILL.md\` with \`cat\` in a Read Block before you start, then follow it. Don't read skills that don't apply.\n\n${entries.join("\n")}`;
 }

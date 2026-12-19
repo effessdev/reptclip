@@ -128,9 +128,13 @@ Always output every Read Block and Write Block as a code block — using whateve
 6. Repeat the read steps until you have seen every part of every file you will edit, including the exact lines in each `SEARCH`. A file changed by an earlier Write Block counts as unseen until you read it again. If you are unsure about anything, ask for another Read Block instead of guessing.
 7. Generate one Write Block for the task. Then move on to the next task, starting again from step 3.
 
+{{USING_SKILLS}}
+
 ## File access restrictions
 
 All file operations are restricted to files not excluded by `.gitignore` or `.reptclipignore` (which extends `.gitignore` with ReptClip-specific exclusions). Never access or modify excluded files — ReptClip enforces this. Editing either ignore file requires user confirmation from ReptClip.
+
+{{PROJECT_STRUCTURE}}
 
 ## Don't forget these rules
 
