@@ -44,9 +44,9 @@ export class FileIndex {
    * settings edit takes effect on the next suggestion instead of waiting for a
    * file event.
    */
-  private scanner(): { overrideGitignore: boolean } {
+  private scanner(rootDir: string): { overrideGitignore: boolean } {
     const overrideGitignore = vscode.workspace
-      .getConfiguration("reptclip")
+      .getConfiguration("reptclip", vscode.Uri.file(rootDir))
       .get<boolean>("overrideGitignore", false);
     if (overrideGitignore !== this.overrideUsed) {
       this.overrideUsed = overrideGitignore;
@@ -63,7 +63,7 @@ export class FileIndex {
     requestId: number,
     prefix: string,
   ): Promise<void> {
-    const scanner = this.scanner();
+    const scanner = this.scanner(rootDir);
     this.candidates ??= collectCandidates(rootDir, scanner);
     const candidates = await this.candidates;
     post({
@@ -139,7 +139,7 @@ export class FileIndex {
     attach: string,
     exclude: string,
   ): Promise<void> {
-    const scanner = this.scanner();
+    const scanner = this.scanner(rootDir);
     this.files ??= collectNonIgnoredFiles(rootDir, scanner);
     const files = await this.files;
     post({

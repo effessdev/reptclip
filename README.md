@@ -46,6 +46,7 @@ Clicking Execute will execute whatever that block was meant to do, and writes th
   - [Context detail modes](#run-modes)
   - [Attaching files](#attaching-files)
   - [Executing blocks](#executing-blocks)
+  - [Connecting AI tools over MCP](#mcp)
   - [Output destinations and token estimate](#output)
   - [Undo and redo](#undo-redo)
   - [Project state: the .reptclip folder](#project-state)
@@ -77,11 +78,11 @@ The panel consists of four kinds of controls:
 
 **Checkboxes**
 
-| Checkbox            | What it does                                                                                                    |
-| ------------------- | --------------------------------------------------------------------------------------------------------------- |
-| **AI instructions** | Turn this on so the chatbot knows you are using ReptClip and responds accordingly.                              |
+| Checkbox            | What it does                                                                                                                                                                                  |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **AI instructions** | Turn this on so the chatbot knows you are using ReptClip and responds accordingly.                                                                                                            |
 | **Project struct**  | Includes the project root directory name and relative paths of the project files, with line counts. When off while **AI instructions** is on, the section says it was turned off by the user. |
-| **Files**           | Shows the file inputs and includes the attached files in the context (see [Attaching files](#attaching-files)). |
+| **Files**           | Shows the file inputs and includes the attached files in the context (see [Attaching files](#attaching-files)).                                                                               |
 
 **Text boxes**
 
@@ -448,6 +449,20 @@ A few things to know:
 
 ReptClip has no runtime dependencies of its own: it doesn't need Git, `grep`, or anything else installed, and it works even without a `.git` folder (though without one there's nothing to scope the project to or revert to). All ignore-rule parsing, searching, and applying Write Blocks happen in-process.
 
+<a id="mcp"></a>
+
+### Connecting AI tools over MCP
+
+If your AI tool supports [MCP](https://modelcontextprotocol.io), it can work on the project directly instead of through the clipboard.
+
+1. Click **MCP: off** in the panel to start the server.
+2. Click **Connect AI tool** and pick yours: Claude Desktop and Cursor are set up for you, the Claude and ChatGPT websites get a link to add, and any other tool gets a config to paste.
+3. Choose whether the AI may edit files. Each edit opens as a diff and waits for your **Apply**.
+
+The server is off by default, listens on your machine only, requires a secret token and is read-only until you enable `reptclip.mcp.allowWrites`. Changes open as a diff that you approve with **Apply** in the notification, and can be undone from the panel.
+
+See **[docs/mcp.md](./docs/mcp.md)** for step-by-step guides per tool, the tool list, safety details and troubleshooting.
+
 <a id="safety"></a>
 
 ## Safety
@@ -603,9 +618,16 @@ The `default…` settings configure the default panel state used for any project
 | `reptclip.searchBatchSize`              | `4194304` | Target combined file size in bytes for each `grep` search batch.                                                                                                                                                                                                                                                                                                                             |
 | `reptclip.searchTimeout`                | `15000`   | Overall wall-clock timeout in milliseconds for one `grep` search.                                                                                                                                                                                                                                                                                                                            |
 | `reptclip.overrideGitignore`            | `false`   | Let `.reptclipignore` negations (`!`) re-include git-ignored files. Reads only.                                                                                                                                                                                                                                                                                                              |
-| `reptclip.confirmDestructiveOperations` | `true`    | Ask before ordinary deletes, moves, and renames. Controls the dialog only; the diff preview still runs.                                                                                                                                                                                                                                                                                      |
+| `reptclip.confirmDestructiveOperations` | `false`   | Ask before ordinary deletes, moves, and renames. Controls the dialog only; the diff preview still runs.                                                                                                                                                                                                                                                                                      |
 | `reptclip.collectFailedCommands`        | `true`    | Apply the working commands of a Write Block and copy the failed ones back to the clipboard with their reason, instead of cancelling the whole block. Safety refusals still cancel everything. Set to `false` for all-or-nothing.                                                                                                                                                             |
 | `reptclip.previewBeforeApply`           | `always`  | Show a before/after diff before writing: `always` (default), `auto` (fuzzy, delete/move, >3 files), or `never`.                                                                                                                                                                                                                                                                              |
+| `reptclip.mcp.autoStart`                | `false`   | Start the MCP server when VS Code opens a folder.                                                                                                                                                                                                                                                                                                                                            |
+| `reptclip.mcp.port`                     | `39277`   | Local port of the MCP server.                                                                                                                                                                                                                                                                                                                                                                |
+| `reptclip.mcp.allowWrites`              | `false`   | Let MCP clients change files.                                                                                                                                                                                                                                                                                                                                                                |
+| `reptclip.mcp.requireApproval`          | `true`    | Show every MCP change as a diff you must approve.                                                                                                                                                                                                                                                                                                                                            |
+| `reptclip.mcp.allowedHosts`             | `[]`      | Extra `Host` values to accept, such as a tunnel's hostname.                                                                                                                                                                                                                                                                                                                                  |
+| `reptclip.mcp.allowedOrigins`           | `[]`      | Browser origins allowed to call the server.                                                                                                                                                                                                                                                                                                                                                  |
+| `reptclip.mcp.allowTokenInUrl`          | `false`   | Also accept the token inside the URL.                                                                                                                                                                                                                                                                                                                                                        |
 
 <a id="faq"></a>
 

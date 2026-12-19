@@ -518,6 +518,11 @@ export function approvePendingPreview(rootDir: string): boolean {
   return true;
 }
 
+/** Cancels the pending preview, e.g. when the caller that asked for it left. */
+export function cancelPendingPreview(rootDir: string): void {
+  settle(rootDir, false);
+}
+
 type PendingListener = (rootDir: string, pending: boolean) => void;
 const pendingListeners = new Set<PendingListener>();
 
