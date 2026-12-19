@@ -11,6 +11,19 @@ export interface DiffBlock {
   destination?: string;
 }
 
+/**
+ * A command that could not be applied and was skipped, with enough
+ * information to show the user and to let it be retried.
+ */
+export interface FailedCommand {
+  /** The file path as written in the diff. */
+  file: string;
+  /** Why the command could not be applied. */
+  message: string;
+  /** The original command, reconstructed verbatim, for pasting back for a retry. */
+  raw: string;
+}
+
 export interface ApplySummary {
   modified: number;
   created: number;
@@ -51,6 +64,12 @@ export interface Checkpoint {
 export interface ApplyResult extends ApplySummary {
   /** Lets the caller push this apply onto an undo stack. */
   checkpoint: Checkpoint;
+  /**
+   * Commands skipped because of a content-level error (bad SEARCH, a
+   * delete/move/clear on a missing or conflicting file), when
+   * `ApplyOptions.collectFailures` was set. Empty otherwise.
+   */
+  failed: FailedCommand[];
   /**
    * Workspace-relative paths the user edited in the preview before approving
    * it. Their edited text is what was written, not the diff's own REPLACE
@@ -109,6 +128,18 @@ export interface ApplyOptions {
   confirmDestructive?: (operations: DestructiveOperation[]) => Promise<boolean>;
 
   /**
+   * When true, a content-level error on one block (no match found, a
+   * delete/move/clear on a missing or conflicting file, an edit after a
+   * delete) is recorded instead of aborting the whole apply: the block is
+   * skipped and reported in `ApplyResult.failed`, and every other block still
+   * applies. Workspace-safety and confirmation failures (gitignore-excluded
+   * paths, paths outside the project, declined confirmations) still abort
+   * the whole apply regardless of this flag. Defaults to false, matching the
+   * previous all-or-nothing behavior.
+   */
+  collectFailures?: boolean;
+
+  /**
    * Decide whether to show the prepared changes as a diff. Called after every
    * plan is built and validated, before the destructive confirmation. The
    * host applies its own policy (for example by risk), so core stays free of
@@ -141,6 +172,8 @@ export interface PreviewRequest {
   fuzzy: number;
   /** Deletes and moves in the block. */
   destructive: DestructiveOperation[];
+  /** Commands skipped because of a content-level error. */
+  failed: FailedCommand[];
 }
 
 /** Options for `applySnapshot` (undo/redo). */

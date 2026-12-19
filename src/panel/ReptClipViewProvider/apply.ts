@@ -10,6 +10,7 @@ import {
   applyDiffs,
   fingerprintDiff,
   formatDestructiveOperation,
+  type FailedCommand,
 } from "../../core/diffApplier";
 import {
   decidePreview,
@@ -22,6 +23,41 @@ import {
 } from "../projectState";
 import { captureBuffers } from "./buffers";
 import type { CheckpointHistory } from "./history";
+
+/**
+ * Formats the commands skipped during this apply, each with its failure
+ * reason and its original text, so the whole thing can be pasted back into
+ * the chat and the chatbot can regenerate just those commands. For the
+ * clipboard only — the status line uses `summarizeFailedCommands` instead,
+ * since the user reviews the detail by pasting the clipboard back, not by
+ * reading the status line.
+ */
+function formatFailedCommands(failed: readonly FailedCommand[]): string {
+  if (failed.length === 0) {
+    return "";
+  }
+
+  const count = failed.length;
+  const header = `\n\n${count} command${count === 1 ? "" : "s"} failed and ${count === 1 ? "was" : "were"} skipped. Paste this back so they can be corrected:\n`;
+  const entries = failed
+    .map(
+      (entry, index) =>
+        `\n${index + 1}. ${entry.file} — ${entry.message}\n${entry.raw}`,
+    )
+    .join("\n");
+
+  return `${header}${entries}`;
+}
+
+/** A short, status-line-sized note on skipped commands; no per-command detail. */
+function summarizeFailedCommands(failed: readonly FailedCommand[]): string {
+  if (failed.length === 0) {
+    return "";
+  }
+
+  const count = failed.length;
+  return ` ${count} command${count === 1 ? "" : "s"} could not be applied — copy the clipboard and paste it back to fix ${count === 1 ? "it" : "them"}.`;
+}
 
 /**
  * Runs a "write" Execute block: Search/Replace diffs that were the body of
@@ -75,6 +111,7 @@ export async function runWriteBlock(
         result = await applyDiffs(rootDir, body, {
           bufferOverrides: captured.buffers,
           assertBuffersCurrent: captured.assertCurrent,
+          collectFailures: true,
           confirmSuspiciousReplace: async (files) => {
             const choice = await vscode.window.showWarningMessage(
               `The REPLACE block for ${files.join(", ")} contains a "=======" line. That usually means a SEARCH separator was swallowed and more code will change than intended. Apply anyway?`,
@@ -159,10 +196,15 @@ export async function runWriteBlock(
       outcome.kind === "applied" && outcome.result.editedInPreview?.length
         ? ` Edited in the preview before applying: ${outcome.result.editedInPreview.join(", ")}.`
         : "";
-    const base =
+    const failed = outcome.kind === "applied" ? outcome.result.failed : [];
+    const summaryCore =
       outcome.kind === "already-applied"
         ? "This diff was already applied."
         : `Applied: ${outcome.result.modified} modified, ${outcome.result.created} created, ${outcome.result.deleted} deleted${outcome.result.fuzzy ? `, ${outcome.result.fuzzy} fuzzy` : ""}.${editedNote}`;
+    // The clipboard carries the full per-command detail, so the chatbot can
+    // regenerate just the failed commands; the status line only needs a count.
+    const base = `${summaryCore}${formatFailedCommands(failed)}`;
+    const statusBase = `${summaryCore}${summarizeFailedCommands(failed)}`;
 
     try {
       await copyToClipboard(base);
@@ -173,12 +215,12 @@ export async function runWriteBlock(
       const message_ = err instanceof Error ? err.message : String(err);
       return {
         success: true,
-        statusText: `${base} The summary could not be copied: ${message_}`,
+        statusText: `${statusBase} The summary could not be copied: ${message_}`,
       };
     }
     return {
       success: true,
-      statusText: `${base} Copied to clipboard.`,
+      statusText: `${statusBase} Copied to clipboard.`,
       copiedText: base,
     };
   } catch (err) {
@@ -194,7 +236,8 @@ export async function runWriteBlock(
       const editedNote = applied.editedInPreview?.length
         ? ` Edited in the preview before applying: ${applied.editedInPreview.join(", ")}.`
         : "";
-      const summary = `Applied: ${applied.modified} modified, ${applied.created} created, ${applied.deleted} deleted${applied.fuzzy ? `, ${applied.fuzzy} fuzzy` : ""}.${editedNote}`;
+      const failedNote = summarizeFailedCommands(applied.failed);
+      const summary = `Applied: ${applied.modified} modified, ${applied.created} created, ${applied.deleted} deleted${applied.fuzzy ? `, ${applied.fuzzy} fuzzy` : ""}.${editedNote}${failedNote}`;
       return {
         success: true,
         statusText: `${summary} The result could not be recorded (undo may be unavailable): ${message_}`,

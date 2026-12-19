@@ -144,6 +144,33 @@ export function parseDiffBlocks(text: string): DiffBlock[] {
 }
 
 /**
+ * Reconstructs a single parsed block's original command text, so a block
+ * that failed during planning can be reported back verbatim for a retry.
+ */
+export function formatDiffBlock(block: DiffBlock): string {
+  if (block.kind === "delete") {
+    return `${block.file}\ndelete`;
+  }
+
+  if (block.kind === "clear") {
+    return `${block.file}\nclear`;
+  }
+
+  if (block.kind === "move") {
+    return `${block.file}\nto\n${block.destination ?? ""}`;
+  }
+
+  return [
+    block.file,
+    SEARCH_MARKER,
+    block.search,
+    SEPARATOR,
+    block.replace,
+    REPLACE_MARKER,
+  ].join("\n");
+}
+
+/**
  * Stable content hash derived from parsed blocks rather than raw clipboard
  * text. This makes line-ending and surrounding-fence differences irrelevant.
  */

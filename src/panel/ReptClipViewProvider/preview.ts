@@ -615,6 +615,7 @@ export async function showPreview(
 
   const count = changes.length;
   const label = `${count} changed file${count === 1 ? "" : "s"}`;
+  const failedCount = request.failed.length;
   const title = `ReptClip: ${label} (#${session})`;
   titles.set(session, title);
   const openPromise = openChanges(title, entries);
@@ -667,8 +668,15 @@ export async function showPreview(
       vscode.StatusBarAlignment.Left,
       100,
     );
-    item.text = `$(diff) ReptClip: review ${label}`;
-    item.tooltip = "Review the diff, then click to apply or cancel";
+    const failureSuffix =
+      failedCount > 0
+        ? ` — ${failedCount} command${failedCount === 1 ? "" : "s"} failed`
+        : "";
+    item.text = `$(diff) ReptClip: review ${label}${failureSuffix}`;
+    item.tooltip =
+      failedCount > 0
+        ? `Review the diff, then click to apply or cancel. ${failedCount} command${failedCount === 1 ? "" : "s"} failed and will be copied to the clipboard after applying.`
+        : "Review the diff, then click to apply or cancel";
     item.command = {
       title: "Apply or cancel the preview",
       command: "reptclip.applyPendingPreview",

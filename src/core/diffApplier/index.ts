@@ -38,6 +38,7 @@ export type {
   ApplySummary,
   Checkpoint,
   DestructiveOperation,
+  FailedCommand,
   FilePlan,
   FileSnapshot,
   PreviewOutcome,
@@ -68,6 +69,7 @@ function collectDestructiveOperations(
   targets: ResolvedPath[],
   destinations: (ResolvedPath | undefined)[],
   protectedBlocks: Set<number>,
+  failedBlocks: Set<number>,
   includeProtectionFiles: boolean = false,
 ): Array<{
   operation: DestructiveOperation;
@@ -82,6 +84,10 @@ function collectDestructiveOperations(
   const isProtection = (path: string): boolean =>
     !includeProtectionFiles && isProtectionFile(path);
   for (let index = 0; index < blocks.length; index += 1) {
+    if (failedBlocks.has(index)) {
+      // A delete/move that failed during planning never happened.
+      continue;
+    }
     if (protectedBlocks.has(index) && !includeProtectionFiles) {
       continue;
     }
@@ -185,13 +191,13 @@ export async function applyDiffs(
   //    destructive confirmation means specific problems (a case-only rename,
   //    an edit to a deleted file) are reported as themselves, not hidden
   //    behind a generic dialog.
-  const { plans, fuzzy } = await buildFilePlans(
-    rootDir,
-    blocks,
-    targets,
-    destinations,
-    options,
-  );
+  const {
+    plans,
+    fuzzy,
+    failed: failedWithIndex,
+  } = await buildFilePlans(rootDir, blocks, targets, destinations, options);
+  const failedBlocks = new Set(failedWithIndex.map((entry) => entry.index));
+  const failed = failedWithIndex.map(({ index, ...rest }) => rest);
 
   // 5. Delete and move remove the old path; ask before doing that. Without a
   //    host hook the apply refuses rather than deleting silently.
@@ -200,6 +206,7 @@ export async function applyDiffs(
     targets,
     destinations,
     protectedBlocks,
+    failedBlocks,
   );
 
   // The preview shows the operation, so it must see a protected delete or move
@@ -210,6 +217,7 @@ export async function applyDiffs(
     targets,
     destinations,
     protectedBlocks,
+    failedBlocks,
     true,
   );
 
@@ -218,10 +226,20 @@ export async function applyDiffs(
   // still asks for every delete or move. Trading one gate for another needs
   // the maintainer's agreement (issue #48), so both run.
   const changes = Array.from(plans.values()).filter(planChanges);
+
+  // Every command in the block failed, so nothing changed: report it the
+  // same way a single bad command always has (a thrown, whole-block
+  // failure), rather than as a prepared-but-empty preview, which would read
+  // as a cancellation.
+  if (options.collectFailures && changes.length === 0 && failed.length > 0) {
+    throw new Error(failed.map((entry) => entry.message).join("; "));
+  }
+
   const previewRequest: PreviewRequest = {
     changes,
     fuzzy,
     destructive: previewDestructive.map((entry) => entry.operation),
+    failed,
   };
   const wantsPreview =
     options.preview !== undefined &&
@@ -345,6 +363,7 @@ export async function applyDiffs(
     deleted,
     fuzzy,
     checkpoint: { files: snapshot },
+    failed,
     editedInPreview: editedInPreview.length > 0 ? editedInPreview : undefined,
   };
 }

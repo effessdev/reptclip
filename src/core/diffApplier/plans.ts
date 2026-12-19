@@ -5,9 +5,11 @@
 import * as path from "path";
 import { isSameFile, readCurrentContent } from "./files";
 import { findMatch } from "./matcher";
+import { formatDiffBlock } from "./parser";
 import type {
   ApplyOptions,
   DiffBlock,
+  FailedCommand,
   FilePlan,
   FileSnapshot,
   ResolvedPath,
@@ -187,61 +189,82 @@ export async function buildFilePlans(
   targets: ResolvedPath[],
   destinations: (ResolvedPath | undefined)[],
   options: ApplyOptions,
-): Promise<{ plans: Map<string, FilePlan>; fuzzy: number }> {
+): Promise<{
+  plans: Map<string, FilePlan>;
+  fuzzy: number;
+  /** Content-level failures, each tagged with its block index. Empty unless `options.collectFailures`. */
+  failed: Array<FailedCommand & { index: number }>;
+}> {
   const plans = new Map<string, FilePlan>();
   let fuzzy = 0;
+  const failed: Array<FailedCommand & { index: number }> = [];
 
   for (let blockIndex = 0; blockIndex < blocks.length; blockIndex += 1) {
     const block = blocks[blockIndex];
     const { absPath } = targets[blockIndex];
 
-    const plan = await getOrCreatePlan(
-      plans,
-      rootDir,
-      absPath,
-      options.bufferOverrides,
-    );
-
-    if (plan.deleted) {
-      // A file deleted (or moved away) earlier in the block may be created
-      // again by a later empty-SEARCH block; that replaces its content. Any
-      // other operation on a deleted file is still an error.
-      if (block.kind === undefined && block.search === "") {
-        plan.deleted = false;
-        plan.content = "";
-      } else {
-        throw new Error(`Diff edits ${block.file} after it was deleted.`);
-      }
-    }
-
-    if (block.kind === "delete") {
-      applyDeleteBlock(block, plan);
-      continue;
-    }
-
-    if (block.kind === "clear") {
-      applyClearBlock(block, plan);
-      continue;
-    }
-
-    if (block.kind === "move") {
-      await applyMoveBlock(
-        block,
-        plan,
-        destinations[blockIndex]!,
+    try {
+      const plan = await getOrCreatePlan(
         plans,
         rootDir,
+        absPath,
         options.bufferOverrides,
       );
-      continue;
-    }
 
-    if (applyReplaceBlock(block, plan)) {
-      fuzzy++;
+      if (plan.deleted) {
+        // A file deleted (or moved away) earlier in the block may be created
+        // again by a later empty-SEARCH block; that replaces its content. Any
+        // other operation on a deleted file is still an error.
+        if (block.kind === undefined && block.search === "") {
+          plan.deleted = false;
+          plan.content = "";
+        } else {
+          throw new Error(`Diff edits ${block.file} after it was deleted.`);
+        }
+      }
+
+      if (block.kind === "delete") {
+        applyDeleteBlock(block, plan);
+        continue;
+      }
+
+      if (block.kind === "clear") {
+        applyClearBlock(block, plan);
+        continue;
+      }
+
+      if (block.kind === "move") {
+        await applyMoveBlock(
+          block,
+          plan,
+          destinations[blockIndex]!,
+          plans,
+          rootDir,
+          options.bufferOverrides,
+        );
+        continue;
+      }
+
+      if (applyReplaceBlock(block, plan)) {
+        fuzzy++;
+      }
+    } catch (err) {
+      // Content-level errors are only collected when the caller opted in;
+      // otherwise this preserves the previous all-or-nothing behavior.
+      if (!options.collectFailures) {
+        throw err;
+      }
+
+      failed.push({
+        index: blockIndex,
+        file: block.file,
+        message: err instanceof Error ? err.message : String(err),
+        raw: formatDiffBlock(block),
+      });
     }
   }
 
-  return { plans, fuzzy };
+  return { plans, fuzzy, failed };
 }
 
 /**

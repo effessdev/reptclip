@@ -235,6 +235,7 @@ function request(
     ],
     fuzzy: 0,
     destructive: [],
+    failed: [],
   };
 }
 
