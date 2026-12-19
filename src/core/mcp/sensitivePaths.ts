@@ -15,17 +15,24 @@ const EXECUTABLE_DIRS = new Set([
   ".github",
 ]);
 
-export function isAutoRunPath(relPath: string): boolean {
+/**
+ * `platform` is a parameter so the Windows rules can be tested anywhere. On
+ * other systems `.vscode:notes` and `.vscode.` are ordinary names, so they are
+ * judged as written.
+ */
+export function isAutoRunPath(
+  relPath: string,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  const windows = platform === "win32";
   const segments = relPath
     .split(/[\\/]+/)
     .filter((s) => s !== "" && s !== ".")
-    // Windows ignores trailing dots and spaces and `::$DATA`-style suffixes.
-    .map((s) =>
-      s
-        .split(":")[0]
-        .replace(/[. ]+$/, "")
-        .toLowerCase(),
-    );
+    .map((s) => {
+      // Windows ignores trailing dots and spaces and `::$DATA`-style suffixes.
+      const name = windows ? s.split(":")[0].replace(/[. ]+$/, "") : s;
+      return name.toLowerCase();
+    });
   return segments.some(
     (s) =>
       EXECUTABLE_DIRS.has(s) ||

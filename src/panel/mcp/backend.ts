@@ -15,10 +15,14 @@ import * as path from "path";
 import { generateContext } from "../../core/context/generateContext";
 import { isAutoRunPath } from "../../core/mcp/sensitivePaths";
 import type { ToolBackend } from "../../core/mcp/tools";
-import { parseExecuteBlock } from "../../core/executeParser";
+import {
+  MISSING_HEADER_MESSAGE,
+  parseExecuteBlock,
+} from "../../core/executeParser";
 import { parseDiffBlocks } from "../../core/diffApplier";
 import { resolveFile } from "../../core/diffApplier/paths";
 import { runReadCommands } from "../../core/moreContext";
+import { rememberOutlineHash } from "../../core/moreContext/outlineHashes";
 import type { MoreContextCommand } from "../../core/moreContext/types";
 import { formatSecretWarning, scanSections } from "../../core/secrets/scan";
 import { defaultUiState } from "../../core/types";
@@ -34,6 +38,7 @@ import {
   cancelPendingPreview,
   hasPendingPreview,
   onPendingPreviewChange,
+  pendingPreviewSession,
 } from "../ReptClipViewProvider/preview";
 import { warnsOnSecrets } from "../ReptClipViewProvider/secrets";
 
@@ -164,18 +169,35 @@ function mcpPrompts(
         signal,
       );
     },
-    shouldPreview: requireApproval ? () => true : panel.shouldPreview,
+    shouldPreview: requireApproval
+      ? (request) => request.changes.length > 0
+      : panel.shouldPreview,
     preview: async (request) => {
-      // Close the preview if the client gives up while it is open (it may
-      // also give up while the diff tab is still loading).
-      const cancel = () => cancelPendingPreview(rootDir);
-      const watcher = onPendingPreviewChange((root, pending) => {
-        if (root === rootDir && pending && signal.aborted) {
-          queueMicrotask(cancel);
+      // Everything below is tied to the one preview this call opens, so a
+      // late click or a late abort can never decide somebody else's diff.
+      let session: number | undefined;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const cancel = () => {
+        if (session !== undefined) {
+          cancelPendingPreview(rootDir, session);
         }
-      });
-      signal.addEventListener("abort", cancel);
-      if (requireApproval) {
+      };
+      const watcher = onPendingPreviewChange((root, pending) => {
+        if (root !== rootDir || !pending || session !== undefined) {
+          return;
+        }
+        session = pendingPreviewSession(rootDir);
+        if (signal.aborted) {
+          // The client left while the diff tab was still loading.
+          queueMicrotask(cancel);
+          return;
+        }
+        if (!requireApproval) {
+          return;
+        }
+        const mine = session;
+        // Nobody answered: give up instead of blocking the folder forever.
+        timer = setTimeout(cancel, DECISION_TIMEOUT_MS);
         // Say who is asking: the diff tab alone looks like the user's own.
         // One click approves or rejects, so nobody has to find the panel.
         void vscode.window
@@ -187,17 +209,22 @@ function mcpPrompts(
             "Reject",
           )
           .then((choice) => {
+            if (mine === undefined) {
+              return;
+            }
             if (choice === "Apply") {
-              approvePendingPreview(rootDir);
+              approvePendingPreview(rootDir, mine);
             } else if (choice === "Reject") {
-              cancelPendingPreview(rootDir);
+              cancelPendingPreview(rootDir, mine);
             }
           });
-      }
+      });
+      signal.addEventListener("abort", cancel);
       try {
         const outcome = await panel.preview!(request);
         return signal.aborted ? "cancel" : outcome;
       } finally {
+        clearTimeout(timer);
         watcher.dispose();
         signal.removeEventListener("abort", cancel);
       }
@@ -205,29 +232,36 @@ function mcpPrompts(
   };
 }
 
+/** How long a diff may wait for the user before the request is dropped. */
+const DECISION_TIMEOUT_MS = 10 * 60 * 1000;
+
 /**
  * Files a block empties or deletes and then writes again. Models do this when a
  * small edit fails, which throws away the file's history in the diff, so the
  * user is told before approving.
  */
 function wholeFileRewrites(body: string): string[] {
+  // `a.txt`, `./a.txt` and `src/../a.txt` name the same file.
+  const key = (file: string) =>
+    path.posix.normalize(file.replace(/\\/g, "/")).replace(/^\.\//, "");
   const emptied = new Set<string>();
-  const rewritten = new Set<string>();
+  const rewritten = new Map<string, string>();
   for (const block of parseDiffBlocks(body)) {
+    const id = key(block.file);
     if (block.kind === "clear" || block.kind === "delete") {
-      emptied.add(block.file);
-    } else if (block.kind === undefined && emptied.has(block.file)) {
-      rewritten.add(block.file);
+      emptied.add(id);
+    } else if (block.kind === undefined && emptied.has(id)) {
+      rewritten.set(id, block.file);
     }
   }
-  return [...rewritten];
+  return [...rewritten.values()];
 }
 
 /**
  * Adds the next step to the errors a model most often gets wrong. The bare
  * message ("No match found") invites a rewrite of the whole file.
  */
-function withEditHint(err: unknown): Error {
+function withEditHint(err: unknown, requireApproval = true): Error {
   const error = err instanceof Error ? err : new Error(String(err));
   const text = error.message;
   let hint: string | undefined;
@@ -237,6 +271,17 @@ function withEditHint(err: unknown): Error {
   } else if (/already exists/.test(text)) {
     hint =
       "To change an existing file, use a SEARCH/REPLACE block with a short SEARCH from the current content. An empty SEARCH is only for new files.";
+  }
+  if (
+    requireApproval &&
+    /preview/i.test(text) &&
+    /previewBeforeApply/.test(text)
+  ) {
+    // The upstream advice is to turn the preview off, which MCP never does
+    // while approval is required.
+    return new Error(
+      "The diff view could not be opened in VS Code, so nothing was changed. Ask the user to bring the VS Code window to the front, then try again.",
+    );
   }
   return hint ? new Error(`${text}\n\nHint: ${hint}`) : error;
 }
@@ -267,14 +312,22 @@ function writeBody(changes: string): string {
   let parsed;
   try {
     parsed = parseExecuteBlock(changes);
-  } catch {
-    return changes;
+  } catch (err) {
+    // Only a missing header means "bare diff". Any other error (for example
+    // two blocks in one message) is real and must not be skipped.
+    if (err instanceof Error && err.message === MISSING_HEADER_MESSAGE) {
+      return changes;
+    }
+    throw err;
   }
   if (parsed.blockType !== "write") {
     throw new Error("apply_changes only accepts write operations.");
   }
   return parsed.body;
 }
+
+const MCP_INSTRUCTIONS =
+  "You are connected over MCP, not through the clipboard. Use the tools (search, outline_file, read_file, apply_changes) instead of Read and Write Blocks. Where the notes below say to read a file with a Read Block, use read_file.";
 
 export function createBackend(rootDir: string, panel: PanelLink): ToolBackend {
   const outlineHashes = new Map<string, string>();
@@ -292,9 +345,11 @@ export function createBackend(rootDir: string, panel: PanelLink): ToolBackend {
       const settings = config(rootDir);
       const result = await generateContext(
         rootDir,
-        { ...defaultUiState(), diffFormat: false },
+        // `diffFormat` is on only so REPTCLIP.md and skills are included; the
+        // text below replaces the clipboard instructions, which do not apply.
+        { ...defaultUiState(), diffFormat: true },
         settings.get<boolean>("showLineCounts", true),
-        "",
+        MCP_INSTRUCTIONS,
         { overrideGitignore: settings.get("overrideGitignore", false) },
         undefined,
         false,
@@ -308,6 +363,7 @@ export function createBackend(rootDir: string, panel: PanelLink): ToolBackend {
 
     async read(command: MoreContextCommand, signal) {
       const settings = config(rootDir);
+      const staging = new Map(outlineHashes);
       const result = await runReadCommands(rootDir, [command], {
         grepBatchBytes: settings.get<number>(
           "searchBatchSize",
@@ -315,10 +371,20 @@ export function createBackend(rootDir: string, panel: PanelLink): ToolBackend {
         ),
         grepTimeoutMs: settings.get<number>("searchTimeout", 15_000),
         overrideGitignore: settings.get<boolean>("overrideGitignore", false),
-        outlineHashes,
+        outlineHashes: staging,
         outlineProvider,
       });
-      return guardSecrets(rootDir, result.markdown, signal);
+      const text = await guardSecrets(rootDir, result.markdown, signal);
+      // Remember outlines only once the client really received them: a
+      // blocked or cancelled result must not count as "already seen".
+      if (!signal.aborted) {
+        for (const [key, value] of staging) {
+          if (outlineHashes.get(key) !== value) {
+            rememberOutlineHash(outlineHashes, key, value);
+          }
+        }
+      }
+      return text;
     },
 
     async applyChanges(changes, signal) {
@@ -339,6 +405,7 @@ export function createBackend(rootDir: string, panel: PanelLink): ToolBackend {
       }
 
       panel.writeStarted();
+      let landed: string | undefined;
       try {
         await panel.history.ensureHydrated(rootDir);
         rewrites.push(...wholeFileRewrites(body));
@@ -347,6 +414,9 @@ export function createBackend(rootDir: string, panel: PanelLink): ToolBackend {
           body,
           panel.history,
           mcpPrompts(rootDir, requireApproval, signal, rewrites),
+          (result) => {
+            landed = `Applied: ${result.modified} modified, ${result.created} created, ${result.deleted} deleted.`;
+          },
         );
         if (outcome.kind === "already-applied") {
           return "Nothing changed: this exact edit was already applied.";
@@ -361,7 +431,13 @@ export function createBackend(rootDir: string, panel: PanelLink): ToolBackend {
           : "";
         return `Applied: ${modified} modified, ${created} created, ${deleted} deleted${fuzzy ? `, ${fuzzy} fuzzy` : ""}.${edited}`;
       } catch (err) {
-        throw withEditHint(err);
+        if (landed !== undefined) {
+          // The files changed; only the bookkeeping (undo entry, fingerprint)
+          // failed. Reporting an error would make the client apply it twice.
+          const reason = err instanceof Error ? err.message : String(err);
+          return `${landed} The edit is in the files, but saving the undo history failed: ${reason}. Read the files again before editing further.`;
+        }
+        throw withEditHint(err, mcpSetting("requireApproval", true));
       } finally {
         panel.writeFinished(rootDir);
       }

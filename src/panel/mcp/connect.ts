@@ -21,7 +21,8 @@ import { copyToClipboard } from "../clipboard";
 export interface ConnectionInfo {
   url: string;
   token: string;
-  bridgePath: string;
+  /** Missing when the stdio bridge could not be installed. */
+  bridgePath?: string;
 }
 
 const settings = () => vscode.workspace.getConfiguration("reptclip.mcp");
@@ -76,6 +77,13 @@ async function connectDesktopApp(
     );
   }
 
+  const bridgePath = info.bridgePath;
+  if (usesBridge && !bridgePath) {
+    return offerCopy(
+      `ReptClip: the connection helper for ${label} could not be installed. Copy the HTTP config instead.`,
+    );
+  }
+
   const always = "Connect and start automatically";
   const once = "Just connect";
   const choice = await vscode.window.showInformationMessage(
@@ -94,7 +102,7 @@ async function connectDesktopApp(
   const entry = usesBridge
     ? {
         command: "node",
-        args: [info.bridgePath],
+        args: [bridgePath!],
         env: { REPTCLIP_MCP_URL: info.url, REPTCLIP_MCP_TOKEN: info.token },
       }
     : { url: info.url, headers: { Authorization: `Bearer ${info.token}` } };
@@ -214,6 +222,8 @@ async function askAboutEditing(): Promise<void> {
   });
   if (choice === allow) {
     await save("allowWrites", true);
+    // "I approve each change" must hold even if approval was switched off.
+    await save("requireApproval", true);
   }
 }
 

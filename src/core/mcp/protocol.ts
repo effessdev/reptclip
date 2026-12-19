@@ -141,7 +141,7 @@ export async function handleRequest(
     }
     if (method === "tools/call") {
       const name = params.name;
-      const args = params.arguments ?? {};
+      const args = params.arguments === undefined ? {} : params.arguments;
       if (typeof name !== "string" || !isObject(args)) {
         return errorResponse(
           id,

@@ -115,11 +115,16 @@ Results longer than 200,000 characters are cut, with a note saying so.
   are rejected, which blocks DNS rebinding.
 - **Same file rules as the panel.** Files excluded by `.gitignore` or
   `.reptclipignore`, `.git`, `.reptclip` and paths outside the project are
-  unreachable.
+  unreachable. The exception is `reptclip.overrideGitignore`: when it is on, a
+  `.reptclipignore` negation can make a Git-ignored file readable over MCP, as
+  in the panel. `.git`, `.reptclip` and paths outside the project stay blocked
+  either way.
 - **Secrets.** Text that looks like a credential is only sent after you allow it
   (`reptclip.warnOnSecrets`).
 - **Read-only until you say otherwise** (`reptclip.mcp.allowWrites`).
-  **Connect AI tool** asks whether to allow editing.
+  **Connect AI tool** asks whether to allow editing, and turns on
+  `reptclip.mcp.requireApproval` when you say yes. A diff that nobody answers
+  within 10 minutes is dropped.
 - **You approve changes.** With `reptclip.mcp.requireApproval` (default), each
   change opens as a diff. Click **Apply** or **Reject** in the notification (or **Apply** in the panel), or close
   the diff to reject. Deletes, moves and ignore-file edits ask once more.

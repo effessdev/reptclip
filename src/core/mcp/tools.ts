@@ -117,7 +117,7 @@ const READ_TOOLS: ToolDefinition[] = [
 const WRITE_TOOL: ToolDefinition = {
   name: "apply_changes",
   title: "Apply changes",
-  description: `Edits project files. All operations succeed or none are applied. The user approves a diff in VS Code first, so this call can take a minute: tell the user to look at VS Code and click Apply.
+  description: `Edits project files. The whole block is checked before anything is written, so a mistake in it changes nothing. When the user's approval is required (the default), they review a diff in VS Code first and this call can take a minute: tell them to look at VS Code and click Apply.
 
 Format of \`changes\` (repeat as needed):
 path/to/file

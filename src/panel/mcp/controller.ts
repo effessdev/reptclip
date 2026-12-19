@@ -36,6 +36,9 @@ const settings = () => vscode.workspace.getConfiguration("reptclip.mcp");
 export class McpController implements vscode.Disposable {
   private server: McpServer | undefined;
   private rootDir: string | undefined;
+  /** Folder whose server is still starting; it can be closed meanwhile. */
+  private starting: string | undefined;
+  private bridgeReady = false;
   private statusItem: vscode.StatusBarItem | undefined;
   /** Start/stop requests run one at a time so two clicks cannot race. */
   private queue: Promise<unknown> = Promise.resolve();
@@ -59,10 +62,11 @@ export class McpController implements vscode.Disposable {
       command("menu", () => this.menu()),
       // Never keep serving a folder the user has closed.
       vscode.workspace.onDidChangeWorkspaceFolders(() => {
+        const target = this.rootDir ?? this.starting;
         const open = vscode.workspace.workspaceFolders?.some(
-          (folder) => folder.uri.fsPath === this.rootDir,
+          (folder) => folder.uri.fsPath === target,
         );
-        if (this.isRunning() && !open) {
+        if (target !== undefined && !open) {
           void this.stop();
         }
       }),
@@ -131,6 +135,8 @@ export class McpController implements vscode.Disposable {
       }
       await this.server.close();
       this.server = undefined;
+      this.statusItem?.dispose();
+      this.statusItem = undefined;
       await this.listen(this.rootDir, true);
     });
   }
@@ -183,6 +189,7 @@ export class McpController implements vscode.Disposable {
   private async listen(rootDir: string, quiet: boolean): Promise<void> {
     const config = settings();
     const port = config.get<number>("port", DEFAULT_PORT);
+    this.starting = rootDir;
     try {
       const version = String(this.context.extension.packageJSON.version);
       this.server = await startMcpServer({
@@ -205,6 +212,19 @@ export class McpController implements vscode.Disposable {
       void vscode.window.showWarningMessage(
         `ReptClip: MCP server not started: ${reason}`,
       );
+      this.starting = undefined;
+      this.notify();
+      return;
+    }
+    this.starting = undefined;
+    // The folder may have been closed while the server was starting.
+    const stillOpen = vscode.workspace.workspaceFolders?.some(
+      (folder) => folder.uri.fsPath === rootDir,
+    );
+    if (!stillOpen) {
+      const server = this.server;
+      this.server = undefined;
+      await server?.close();
       this.notify();
       return;
     }
@@ -224,12 +244,14 @@ export class McpController implements vscode.Disposable {
   }
 
   private async installBridge(): Promise<void> {
+    this.bridgeReady = false;
     try {
       await fs.mkdir(path.dirname(this.bridgePath()), { recursive: true });
       await fs.copyFile(
         path.join(this.context.extensionUri.fsPath, "dist", "mcp-stdio.js"),
         this.bridgePath(),
       );
+      this.bridgeReady = true;
     } catch (err) {
       // HTTP clients still work without it.
       console.warn("ReptClip MCP: could not install the stdio bridge.", err);
@@ -287,7 +309,7 @@ export class McpController implements vscode.Disposable {
       {
         url: this.server.url,
         token: await this.token(),
-        bridgePath: this.bridgePath(),
+        bridgePath: this.bridgeReady ? this.bridgePath() : undefined,
       },
       () => this.copyConfig(),
     );
@@ -302,36 +324,21 @@ export class McpController implements vscode.Disposable {
     }
     const token = await this.token();
     const url = this.server.url;
-    const choices: Record<string, () => string> = {
-      "Stdio (desktop apps that start a program)": () =>
-        JSON.stringify(
-          {
-            mcpServers: {
-              reptclip: {
-                command: "node",
-                args: [this.bridgePath()],
-                env: { REPTCLIP_MCP_URL: url, REPTCLIP_MCP_TOKEN: token },
-              },
-            },
-          },
-          null,
-          2,
-        ),
-      "HTTP (editors and tools that accept a URL)": () =>
-        JSON.stringify(
-          {
-            mcpServers: {
-              reptclip: {
-                type: "http",
-                url,
-                headers: { Authorization: `Bearer ${token}` },
-              },
-            },
-          },
-          null,
-          2,
-        ),
-    };
+    const choices: Record<string, () => string> = {};
+    const entry = (value: object) => () =>
+      JSON.stringify({ mcpServers: { reptclip: value } }, null, 2);
+    if (this.bridgeReady) {
+      choices["Stdio (desktop apps that start a program)"] = entry({
+        command: "node",
+        args: [this.bridgePath()],
+        env: { REPTCLIP_MCP_URL: url, REPTCLIP_MCP_TOKEN: token },
+      });
+    }
+    choices["HTTP (editors and tools that accept a URL)"] = entry({
+      type: "http",
+      url,
+      headers: { Authorization: `Bearer ${token}` },
+    });
     if (settings().get<boolean>("allowTokenInUrl", false)) {
       choices["URL containing the token (web apps via a tunnel)"] = () =>
         `${url}/${token}`;

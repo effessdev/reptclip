@@ -11,6 +11,7 @@
  * written to the output stream.
  */
 
+import { randomUUID } from "crypto";
 import * as readline from "readline";
 import { encodeHeaderValue } from "./headers";
 import {
@@ -55,6 +56,8 @@ async function* sseMessages(
 /** Resolves when the input closes, after cancelling whatever is still running. */
 export function runStdioBridge(options: BridgeOptions): Promise<void> {
   const running = new Map<RequestId, AbortController>();
+  /** Names this bridge to the server, so it can cancel only its own calls. */
+  const client = randomUUID();
   /** Set by the legacy `initialize` reply and repeated on later requests. */
   let negotiated: string | undefined;
 
@@ -90,6 +93,7 @@ export function runStdioBridge(options: BridgeOptions): Promise<void> {
       "Content-Type": "application/json",
       Accept: "application/json, text/event-stream",
       Authorization: `Bearer ${options.token}`,
+      "X-ReptClip-Client": client,
     };
     const version = modernVersionOf(params);
     if (typeof version === "string") {
@@ -179,10 +183,35 @@ export function runStdioBridge(options: BridgeOptions): Promise<void> {
   });
   return new Promise((resolve) => {
     lines.on("close", () => {
+      // The app is gone. Dropping the connection is enough for modern calls,
+      // but a legacy call would stay queued behind an editor dialog, so tell
+      // the server which of this bridge's calls were abandoned.
+      const cancelled = [...running.keys()].map((requestId) =>
+        fetch(options.url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json, text/event-stream",
+            Authorization: `Bearer ${options.token}`,
+            "X-ReptClip-Client": client,
+          },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            method: "notifications/cancelled",
+            params: { requestId },
+          }),
+        })
+          .then((response) => response.body?.cancel())
+          .catch(() => undefined),
+      );
       for (const abort of running.values()) {
         abort.abort();
       }
-      resolve();
+      // Do not keep the process alive for a server that does not answer.
+      const patience = new Promise((done) => setTimeout(done, 1000).unref());
+      void Promise.race([Promise.all(cancelled), patience]).then(() =>
+        resolve(),
+      );
     });
   });
 }

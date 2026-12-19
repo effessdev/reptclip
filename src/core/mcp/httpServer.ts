@@ -182,7 +182,21 @@ export function startMcpServer(options: McpServerOptions): Promise<McpServer> {
     (options.allowedHosts ?? []).map((h) => h.toLowerCase()),
   );
   /** Running tool calls, so they can be cancelled. */
-  const active = new Set<{ id: RequestId; abort: AbortController }>();
+  /**
+   * Every client reuses one token, so request ids alone are not unique: two
+   * clients can both have a call "1" running. A client that sends this header
+   * (the stdio bridge does, one random value per process) can cancel only its own
+   * calls. Clients that send nothing share the empty scope.
+   */
+  const CLIENT_HEADER = "x-reptclip-client";
+  const clientOf = (req: http.IncomingMessage): string =>
+    String(req.headers[CLIENT_HEADER] ?? "");
+
+  const active = new Set<{
+    id: RequestId;
+    client: string;
+    abort: AbortController;
+  }>();
   let port = options.port;
 
   const hostAllowed = (value: string | undefined): boolean => {
@@ -239,7 +253,11 @@ export function startMcpServer(options: McpServerOptions): Promise<McpServer> {
       return;
     }
 
-    const call = { id: request.id, abort: new AbortController() };
+    const call = {
+      id: request.id,
+      client: clientOf(req),
+      abort: new AbortController(),
+    };
     active.add(call);
     const stream = (req.headers.accept ?? "").includes("text/event-stream");
     let timer: NodeJS.Timeout | undefined;
@@ -370,8 +388,11 @@ export function startMcpServer(options: McpServerOptions): Promise<McpServer> {
     if (typeof method !== "string" || id === undefined) {
       // A notification (or a stray response): accept it, answer nothing.
       if (method === "notifications/cancelled") {
-        const matches = [...active].filter((c) => c.id === params.requestId);
-        // Ids are only unique per client; never guess between two.
+        const client = clientOf(req);
+        const matches = [...active].filter(
+          (c) => c.id === params.requestId && c.client === client,
+        );
+        // Still ambiguous for clients that identify nothing; never guess.
         if (matches.length === 1) {
           matches[0].abort.abort();
         }
@@ -380,6 +401,18 @@ export function startMcpServer(options: McpServerOptions): Promise<McpServer> {
     }
     if (typeof id !== "string" && typeof id !== "number") {
       return reject(400, "`id` must be a string or a number.");
+    }
+
+    if (message.params !== undefined && !isObject(message.params)) {
+      return sendJson(
+        res,
+        400,
+        errorResponse(
+          id,
+          ErrorCode.invalidParams,
+          "`params` must be an object.",
+        ),
+      );
     }
 
     const request: RpcRequest = { id, method, params };

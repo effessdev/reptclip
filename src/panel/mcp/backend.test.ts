@@ -8,7 +8,7 @@
  */
 
 import "../../testing/registerMd";
-import test from "node:test";
+import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -164,8 +164,16 @@ const never = () => new AbortController().signal;
 const edit = (file: string, search: string, replace: string) =>
   `${file}\n<<<<<<< SEARCH\n${search}\n=======\n${replace}\n>>>>>>> REPLACE\n`;
 
+const tempRoots: string[] = [];
+after(async () => {
+  await Promise.all(
+    tempRoots.map((dir) => fs.rm(dir, { recursive: true, force: true })),
+  );
+});
+
 async function project(values: Record<string, unknown> = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-mcp-"));
+  tempRoots.push(root);
   await fs.writeFile(path.join(root, ".gitignore"), ".env\n");
   await fs.writeFile(path.join(root, ".env"), "KEY=hidden-value\n");
   await fs.writeFile(path.join(root, "a.txt"), "one\ntwo\n");
@@ -327,4 +335,29 @@ test("replacing a whole file is called out before approval", async () => {
   assert.doesNotMatch(infos.join("\n"), /WHOLE FILE/);
   preview.approvePendingPreview(root);
   await editing;
+});
+
+test("a rewrite through ./ is still called out", async () => {
+  const { root, backend } = await project({ "mcp.allowWrites": true });
+  const rewrite = `block-type: write\na.txt\nclear\n\n${edit("./a.txt", "", "fresh")}`;
+  const applying = backend.applyChanges(rewrite, never());
+  await until(() => preview.hasPendingPreview(root));
+  assert.match(infos.join("\n"), /REPLACE THE WHOLE FILE/);
+  preview.approvePendingPreview(root);
+  await applying;
+});
+
+test("a header with a broken body is reported, not treated as a bare diff", async () => {
+  const { backend, content } = await project({ "mcp.allowWrites": true });
+  const twoBlocks = `block-type: write\n${edit("a.txt", "one", "1")}\nblock-type: write\n${edit("a.txt", "two", "2")}`;
+  await assert.rejects(backend.applyChanges(twoBlocks, never()));
+  assert.equal(await content(), "one\ntwo\n");
+});
+
+test("project_overview carries the project's own instructions", async () => {
+  const { root, backend } = await project();
+  await fs.writeFile(path.join(root, "REPTCLIP.md"), "Always use tabs here.");
+  const text = await backend.projectOverview(never());
+  assert.match(text, /Always use tabs here/);
+  assert.match(text, /connected over MCP/);
 });

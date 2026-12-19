@@ -188,6 +188,10 @@ export async function commitWriteBlock(
         assertBuffersCurrent: async (paths) => {
           prompts.beforeCommit?.();
           await captured.assertCurrent(paths);
+          // The buffer check is the last await before the files are written,
+          // and a caller may have left while it ran. A write that has not
+          // started can still be stopped; one VS Code already has cannot.
+          prompts.beforeCommit?.();
         },
       });
     } catch (err) {
@@ -207,9 +211,11 @@ export async function commitWriteBlock(
     // A no-op block changed nothing: no recovery entry, no fingerprint, and
     // no redo invalidation for an apply that wrote nothing.
     if (result.modified + result.created + result.deleted > 0) {
-      await saveLastAppliedFingerprint(rootDir, fingerprint);
+      // The files are already written, so the recovery entry goes in first:
+      // if saving the fingerprint fails, Undo still works for this session.
       history.pushUndo(rootDir, result.checkpoint, fingerprint);
       history.clearRedo(rootDir);
+      await saveLastAppliedFingerprint(rootDir, fingerprint);
     }
     return { kind: "applied" as const, result };
   });

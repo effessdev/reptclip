@@ -72,11 +72,16 @@ test("files that run by themselves are recognized", () => {
     ".github/workflows/ci.yml",
     ".husky/pre-commit",
     "x.code-workspace",
-    ".vscode./tasks.json",
     "./.devcontainer.json",
   ]) {
     assert.equal(isAutoRunPath(file), true, file);
   }
+  // Windows ignores trailing dots, spaces and stream names; other systems do not.
+  for (const file of [".vscode./tasks.json", ".vscode::$DATA/tasks.json"]) {
+    assert.equal(isAutoRunPath(file, "win32"), true, file);
+    assert.equal(isAutoRunPath(file, "linux"), false, file);
+  }
+  assert.equal(isAutoRunPath(".vscode:notes/readme.md", "linux"), false);
   for (const file of ["src/vscode.ts", "docs/github.md", "a.json"]) {
     assert.equal(isAutoRunPath(file), false, file);
   }
