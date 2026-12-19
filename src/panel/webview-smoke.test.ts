@@ -250,22 +250,31 @@ test("a pending preview turns Execute into Apply and locks the other actions", (
   const webview = boot();
   webview.toWebview({ ...INIT, canUndo: true, canRedo: true });
   const el = (id: string) => webview.elements.get(id)!;
-  const label = (part: string) =>
-    el("executeBtn").querySelector(part)!.textContent;
   assert.equal(
-    label(".label-full"),
+    el("executeBtn").textContent,
     "Execute Block",
-    "the long label renders with two spans",
+    "the button carries the full label",
   );
   assert.equal(el("undoBtn").disabled, false);
   assert.equal(el("runBtn").disabled, false);
 
   webview.toWebview({ type: "previewState", pending: true });
-  assert.equal(label(".label-full"), "Apply", "the panel offers the decision");
-  assert.equal(label(".label-short"), "Apply");
-  assert.equal(el("executeBtn").disabled, false, "Apply itself stays clickable");
+  assert.equal(
+    el("executeBtn").textContent,
+    "Apply",
+    "the panel offers the decision",
+  );
+  assert.equal(
+    el("executeBtn").disabled,
+    false,
+    "Apply itself stays clickable",
+  );
   assert.equal(el("runBtn").disabled, true, "context generation is locked too");
-  assert.equal(el("undoBtn").disabled, true, "undo is locked while a preview waits");
+  assert.equal(
+    el("undoBtn").disabled,
+    true,
+    "undo is locked while a preview waits",
+  );
   assert.equal(el("redoBtn").disabled, true);
   assert.match(
     el("status").textContent,
@@ -277,8 +286,16 @@ test("a pending preview turns Execute into Apply and locks the other actions", (
   assert.deepEqual(plain(webview.sent.at(-1)), { type: "applyPreview" });
 
   webview.toWebview({ type: "previewState", pending: false });
-  assert.equal(label(".label-full"), "Execute Block", "the long label survives the switch");
-  assert.equal(el("undoBtn").disabled, false, "undo returns after the decision");
+  assert.equal(
+    el("executeBtn").textContent,
+    "Execute Block",
+    "the full label survives the switch",
+  );
+  assert.equal(
+    el("undoBtn").disabled,
+    false,
+    "undo returns after the decision",
+  );
   assert.equal(el("status").textContent, "", "the apply hint is cleared");
 });
 
@@ -288,7 +305,7 @@ test("a panel opened during a preview starts in Apply", () => {
   const el = (id: string) => webview.elements.get(id)!;
 
   assert.equal(
-    el("executeBtn").querySelector(".label-full")!.textContent,
+    el("executeBtn").textContent,
     "Apply",
     "the host state wins over the default label",
   );

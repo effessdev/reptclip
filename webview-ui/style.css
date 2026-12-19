@@ -262,17 +262,18 @@ body.hide-exclude-field .pattern-column--attach {
 }
 
 /* ================================================
-   7. TOP ROW: STATUS + PATTERN EDITORS (RESPONSIVE)
-   Base layout for the status + attach/exclude row, applied at every panel
-   width including the sidebar: stacked in a column with the pattern-pair
-   (attach/exclude) on top and the status below it.
+   7. TOP ROW: STATUS + PATTERN EDITORS
+   The base layout is the normal (non-sidebar) panel: the status sits in
+   a fixed-width column on the left, the attach/exclude pair fills the
+   rest of the row. The single sidebar breakpoint (section 9) stacks them.
    ================================================ */
 
 .top-row {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: stretch;
   flex: 1 1 auto;
-  gap: 10px;
+  gap: 14px;
   margin-bottom: 10px;
   /* The top row fills the available height and never scrolls itself;
      only the textareas and the status scroll internally. */
@@ -280,105 +281,38 @@ body.hide-exclude-field .pattern-column--attach {
   overflow: hidden;
 }
 
+/* Fixed width column for the status message alongside the pattern pair. */
 .top-row .status {
-  order: 2;
+  order: 1;
   margin-bottom: 0;
-  flex: 1 1 0;
+  flex: 0 0 200px;
   min-height: 0;
 }
 
 .top-row #pattern-pair {
-  order: 1;
+  order: 2;
   margin-bottom: 0;
-  flex: 2 1 0;
+  flex: 1 1 auto;
+  min-width: 0;
   min-height: 0;
 }
 
-/* Wide panels only: switch to a row, status on the left and
-   pattern-pair moved to the right. */
-@media (min-width: 481px) {
-  .top-row {
-    flex-direction: row;
-    align-items: stretch;
-    gap: 14px;
-  }
-
-  /* Fixed width column for the status message alongside the pattern pair. */
-  .top-row .status {
-    order: 1;
-    flex: 0 0 200px;
-  }
-
-  .top-row #pattern-pair {
-    order: 2;
-    flex: 1 1 auto;
-    min-width: 0;
-    min-height: 0;
-  }
-
-  /* When "Files" is unchecked, main.js hides #pattern-pair (see the
-     [hidden] rule below), leaving the status message as the row's only
-     visible item. Without this, the 200px fixed width above would still
-     apply and leave the freed space empty instead of letting it fill it. */
-  .top-row:has(#pattern-pair[hidden]) .status {
-    flex: 1 1 auto;
-  }
+/* When "Files" is unchecked, main.js hides #pattern-pair (see the
+   [hidden] rule below), leaving the status message as the row's only
+   visible item. Without this, the 200px fixed width above would still
+   apply and leave the freed space empty instead of letting it fill it. */
+.top-row:has(#pattern-pair[hidden]) .status {
+  flex: 1 1 auto;
 }
 
 /* main.js toggles visibility of #pattern-pair (and its two sections) via
    the `hidden` attribute when the "Files" checkbox is unchecked. Without
-   this rule, the flex/display rules above (.top-row #pattern-pair, at
-   both narrow and wide widths) win on specificity over the browser's
-   built-in `[hidden] { display: none }` rule, so the element kept its
-   flex slot and reserved space instead of actually disappearing. This
-   selector's specificity beats both of those rules at every width. */
+   this rule, the flex rule above (.top-row #pattern-pair) wins on
+   specificity over the browser's built-in `[hidden] { display: none }`
+   rule, so the element kept its flex slot and reserved space instead of
+   actually disappearing. */
 .top-row #pattern-pair[hidden] {
   display: none;
-}
-
-/* Narrow-panel layout for the TOP bar (status + attach/exclude). This is
-   the complement of the `min-width: 481px` query above: below 481px the
-   attach/exclude fields stack vertically and the status is capped. */
-@media (max-width: 480px) {
-  body {
-    padding: 8px 10px;
-  }
-
-  /* Sidebar layout: the attach/exclude fields stack vertically. The status
-     is content-sized (flex: 0 1 auto) and capped at 50% of the top row,
-     which is exactly the height of one of the two equal textarea columns,
-     so a short status leaves the leftover height to the textareas and a
-     long one scrolls internally instead of eating their space. */
-  .top-row .status {
-    flex: 0 1 auto;
-    max-height: 50%;
-  }
-
-  /* When "Files" is unchecked, #pattern-pair is hidden, so there are no
-     textareas to protect: drop the 50% cap and let the status fill the
-     whole height. */
-  .top-row:has(#pattern-pair[hidden]) .status {
-    flex: 1 1 0;
-    max-height: none;
-  }
-
-  .top-row #pattern-pair {
-    flex-direction: column;
-    flex: 1 1 0;
-    gap: 10px;
-    min-height: 0;
-  }
-
-  .top-row #pattern-pair .pattern-column {
-    flex: 1 1 0;
-    max-width: none;
-    min-height: 0;
-  }
-
-  /* The resize handle only makes sense for the side-by-side columns. */
-  .top-row #pattern-pair .pattern-divider {
-    display: none;
-  }
 }
 
 /* --- Status message text (base look, independent of its position above) */
@@ -523,10 +457,6 @@ body.hide-exclude-field .pattern-column--attach {
   align-items: center;
   gap: 10px;
   flex: 0 0 auto;
-}
-
-.label-short {
-  display: none;
 }
 
 button#runBtn,
@@ -743,82 +673,121 @@ button#redoBtn:disabled {
   white-space: normal;
 }
 
-/* Narrow-panel layout for the BOTTOM bar (Context, Execute, checkboxes,
-   undo/redo). This breakpoint is intentionally independent of the top-bar
-   one above: the actions row is a single nowrap flex row that only fits in
-   a wide bottom panel, so below this width it reflows into stacked rows
-   instead of overflowing or clipping. `order` lets this happen without
-   touching the DOM. Adjust the 600px value here to change when the bottom
-   bar reflows without affecting the top bar. */
-@media (max-width: 600px) {
-  .actions {
-    flex-wrap: wrap;
-    row-gap: 8px;
+/* ================================================
+   9. SIDEBAR BREAKPOINT (THE ONLY MEDIA QUERY)
+   This is the one and only breakpoint in the panel. Above it the layout
+   is the normal one described in sections 7 and 8. Below it — the VS Code
+   sidebar — the top row stacks vertically and the bottom bar's
+   checkboxes, undo/redo pair and the two buttons lay out top to bottom.
+   ================================================ */
+
+@media (max-width: 620px) {
+  body {
+    padding: 8px 10px;
   }
 
-  .actions .run-group {
+  /* --- Top row: status below the attach/exclude pair ------------------- */
+
+  .top-row {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* The status is content-sized (flex: 0 1 auto) and capped at 50% of
+     the top row, which is exactly the height of one of the two equal
+     textarea columns, so a short status leaves the leftover height to the
+     textareas and a long one scrolls internally instead of eating their
+     space. */
+  .top-row .status {
     order: 2;
-    flex: 1 1 0;
-    margin-left: 0;
+    flex: 0 1 auto;
+    max-height: 50%;
   }
 
-  .actions button#runBtn {
-    order: 2;
+  /* When "Files" is unchecked, #pattern-pair is hidden, so there are no
+     textareas to protect: drop the 50% cap and let the status fill the
+     whole height. */
+  .top-row:has(#pattern-pair[hidden]) .status {
     flex: 1 1 0;
-    white-space: normal;
-    padding: 6px 8px;
-    text-align: center;
-    margin-left: 0;
+    max-height: none;
   }
 
-  .actions button#executeBtn {
-    order: 3;
-    flex: 1 1 0;
-    white-space: normal;
-    padding: 6px 8px;
-    text-align: center;
-  }
-
-  .actions .actions-tools {
+  .top-row #pattern-pair {
     order: 1;
-    flex: 1 1 100%;
-    margin-left: 0;
+    flex-direction: column;
+    flex: 1 1 0;
+    gap: 10px;
+    min-height: 0;
   }
 
-  .actions .section.checkboxes {
-    margin-bottom: 0;
+  .top-row #pattern-pair .pattern-column {
+    flex: 1 1 0;
+    max-width: none;
+    min-height: 0;
   }
 
-  button#runBtn .label-full,
-  button#executeBtn .label-full {
+  /* The resize handle only makes sense for the side-by-side columns. */
+  .top-row #pattern-pair .pattern-divider {
     display: none;
   }
 
-  button#runBtn .label-short,
-  button#executeBtn .label-short {
-    display: inline;
-  }
-}
+  /* --- Bottom bar: checkboxes, undo/redo and buttons top to bottom -----
+     A column, never a wrapping row: every item keeps its own row and the
+     DOM order is the visual order (tools, then Context, then Execute). */
 
-/* Independent breakpoint for the tools group (checkboxes + undo/redo).
-   Before this width they sit side by side horizontally on the right of the
-   actions row; below it they stack vertically on their own full-width row.
-   This is intentionally separate from the 600px actions-row breakpoint so
-   the two can be tuned independently. Adjust the 700px value here. */
-@media (max-width: 350px) {
-  .actions .actions-tools {
+  .actions {
     flex-direction: column;
     align-items: stretch;
+    gap: 8px;
   }
 
+  .actions .actions-tools {
+    flex: 0 0 auto;
+    width: 100%;
+    margin-left: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  /* One checkbox per line. */
+  .actions .section.checkboxes {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  /* Undo and redo stay side by side; they just left-align on their row. */
   .actions .undo-redo-group {
     margin-left: 0;
-    justify-content: flex-start;
+  }
+
+  /* The dropdown toggle stays attached to the Context button as one
+     full-width split control on its own row. */
+  .actions .run-group {
+    flex: 0 0 auto;
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .actions .run-group button#runBtn {
+    flex: 1 1 auto;
+    white-space: normal;
+    padding: 6px 8px;
+    text-align: center;
+  }
+
+  .actions button#executeBtn {
+    flex: 0 0 auto;
+    width: 100%;
+    white-space: normal;
+    padding: 6px 8px;
+    text-align: center;
   }
 }
 
 /* ================================================
-   9. AUTOCOMPLETE SUGGESTIONS DROPDOWN
+   10. AUTOCOMPLETE SUGGESTIONS DROPDOWN
    Fixed-positioned in viewport coordinates; main.js places it next to the
    line being typed and sizes it to the webview (see positionSuggestions).
    ================================================ */

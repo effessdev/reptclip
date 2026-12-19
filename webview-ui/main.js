@@ -237,10 +237,7 @@
   let redoAvailable = false;
 
   function refreshActions() {
-    setExecuteLabel(
-      previewPending ? "Apply" : "Execute Block",
-      previewPending ? "Apply" : "Execute",
-    );
+    els.executeBtn.textContent = previewPending ? "Apply" : "Execute Block";
     els.runBtn.disabled = !workspaceOpen || previewPending;
     els.runModeBtn.disabled = !workspaceOpen || previewPending;
     if (els.runModeBtn.disabled) {
@@ -249,21 +246,6 @@
     els.executeBtn.disabled = !workspaceOpen;
     els.undoBtn.disabled = !workspaceOpen || !undoAvailable || previewPending;
     els.redoBtn.disabled = !workspaceOpen || !redoAvailable || previewPending;
-  }
-
-  // The button is two spans (long and short label); writing textContent would
-  // delete them and the narrow-panel label would be gone for the session.
-  function setExecuteLabel(full, short) {
-    const fullEl = els.executeBtn.querySelector?.(".label-full");
-    if (fullEl === null || fullEl === undefined) {
-      els.executeBtn.textContent = full;
-      return;
-    }
-    fullEl.textContent = full;
-    const shortEl = els.executeBtn.querySelector?.(".label-short");
-    if (shortEl) {
-      shortEl.textContent = short;
-    }
   }
 
   // --- Context detail mode split button ------------------------------------
@@ -730,9 +712,6 @@
 
   if (divider) {
     divider.addEventListener("pointerdown", (event) => {
-      if (window.matchMedia("(max-width: 700px)").matches) {
-        return;
-      }
       isResizing = true;
       event.preventDefault();
       divider.setPointerCapture?.(event.pointerId);

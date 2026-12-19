@@ -102,7 +102,7 @@ export function getHtml(
           <polyline points="2 4 5 7 8 4"></polyline>
         </svg>
       </button>
-      <button id="runBtn" type="button"><span class="label-full">Initial Context</span><span class="label-short">Context</span></button>
+      <button id="runBtn" type="button">Initial Context</button>
       <div id="runModeMenu" class="run-mode-menu" role="menu" hidden>
         <button type="button" class="run-mode-item" role="menuitemradio" data-mode="efficient">
           <span class="run-mode-title"><span class="run-mode-check" aria-hidden="true">✓</span><span class="run-mode-name">Efficient</span></span>
@@ -118,7 +118,7 @@ export function getHtml(
         </button>
       </div>
     </div>
-    <button id="executeBtn" type="button" title='Run a "block-type: read" (cat/outline/grep/read-lines) or "block-type: write" (Search/Replace) block from the clipboard'><span class="label-full">Execute Block</span><span class="label-short">Execute</span></button>
+    <button id="executeBtn" type="button" title='Run a "block-type: read" (cat/outline/grep/read-lines) or "block-type: write" (Search/Replace) block from the clipboard'>Execute Block</button>
   </div>
 
   <div id="suggest" class="suggest" role="listbox" hidden></div>
