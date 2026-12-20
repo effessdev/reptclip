@@ -784,7 +784,7 @@ button#mcpBtn[aria-pressed="true"] {
   font-weight: 600;
 }
 
-/* 10. Sidebar breakpoint (media query) */
+/* 10. Narrow panel breakpoint (media query) */
 
 @media (max-width: 690px) {
   body {
@@ -880,4 +880,9 @@ button#mcpBtn[aria-pressed="true"] {
     padding: 6px 8px;
     text-align: center;
   }
+}
+
+/* 11. Sidebar breakpoint (media query) */
+
+@media (max-width: 480px) {
 }

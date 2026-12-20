@@ -195,29 +195,10 @@ function mcpPrompts(
         if (!requireApproval) {
           return;
         }
-        const mine = session;
+        // The panel's own "Execute Block" / "Apply" button already covers
+        // this decision, so no separate notification is shown here.
         // Nobody answered: give up instead of blocking the folder forever.
         timer = setTimeout(cancel, DECISION_TIMEOUT_MS);
-        // Say who is asking: the diff tab alone looks like the user's own.
-        // One click approves or rejects, so nobody has to find the panel.
-        void vscode.window
-          .showInformationMessage(
-            rewrites.length > 0
-              ? `An AI tool wants to REPLACE THE WHOLE FILE: ${rewrites.join(", ")}. Check the diff carefully, then choose.`
-              : "An AI tool wants to change files. Review the diff that opened, then choose.",
-            "Apply",
-            "Reject",
-          )
-          .then((choice) => {
-            if (mine === undefined) {
-              return;
-            }
-            if (choice === "Apply") {
-              approvePendingPreview(rootDir, mine);
-            } else if (choice === "Reject") {
-              cancelPendingPreview(rootDir, mine);
-            }
-          });
       });
       signal.addEventListener("abort", cancel);
       try {
