@@ -242,7 +242,7 @@ export class McpController implements vscode.Disposable {
     }
   }
 
-  private async resetToken(): Promise<void> {
+  async resetToken(): Promise<void> {
     const reset = "Reset access token";
     const choice = await vscode.window.showWarningMessage(
       "Reset the MCP access token?",

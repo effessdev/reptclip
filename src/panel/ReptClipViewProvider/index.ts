@@ -29,6 +29,7 @@ export interface McpToggle {
   isRunning(): boolean;
   toggle(): Promise<void>;
   connect(): Promise<void>;
+  resetToken(): Promise<void>;
   onChange(listener: (running: boolean) => void): vscode.Disposable;
 }
 
@@ -269,6 +270,11 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
 
           case "connectMcp": {
             await this.mcp?.connect();
+            return;
+          }
+
+          case "resetMcpToken": {
+            await this.mcp?.resetToken();
             return;
           }
 

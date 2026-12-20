@@ -24,6 +24,7 @@
     mcpMenuBtn: document.getElementById("mcpMenuBtn"),
     mcpMenu: document.getElementById("mcpMenu"),
     mcpConnectBtn: document.getElementById("mcpConnectBtn"),
+    mcpResetTokenBtn: document.getElementById("mcpResetTokenBtn"),
     executeBtn: document.getElementById("executeBtn"),
     undoBtn: document.getElementById("undoBtn"),
     redoBtn: document.getElementById("redoBtn"),
@@ -469,6 +470,11 @@
   els.mcpConnectBtn.addEventListener("click", () => {
     closeMcpMenu();
     vscode.postMessage({ type: "connectMcp" });
+  });
+
+  els.mcpResetTokenBtn.addEventListener("click", () => {
+    closeMcpMenu();
+    vscode.postMessage({ type: "resetMcpToken" });
   });
 
   document.addEventListener("click", (event) => {
