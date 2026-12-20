@@ -4,7 +4,7 @@
 import * as vscode from "vscode";
 
 export async function copyToClipboard(text: string): Promise<void> {
-  const normalized = text.replace(/\n+$/, "") + "\n\n\n";
+  const normalized = text.replace(/\n+$/, "") + "\n\n";
   await vscode.env.clipboard.writeText(normalized);
 }
 

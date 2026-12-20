@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import * as assert from "node:assert/strict";
 import Module from "node:module";
-import { copyToClipboard } from "./clipboard";
 
 let lastWrittenText: string | undefined;
 
@@ -32,7 +31,22 @@ const originalLoad = (
   return originalLoad.call(this, request, parent, isMain);
 };
 
-test("copyToClipboard normalizes trailing newlines to exactly three", async () => {
+test.after(() => {
+  (
+    Module as unknown as {
+      _load: (request: string, parent: unknown, isMain: boolean) => unknown;
+    }
+  )._load = originalLoad;
+});
+
+// Required only after the mock above is installed: a static `import` here
+// would be hoisted to a `require("./clipboard")` ahead of the patch, so
+// clipboard.ts's own `import "vscode"` would hit the real, missing module
+// and crash the whole test file before any test runs.
+const { copyToClipboard } =
+  require("./clipboard") as typeof import("./clipboard");
+
+test("copyToClipboard normalizes trailing newlines to exactly two", async () => {
   for (const input of [
     "abc",
     "abc\n",
@@ -42,12 +56,12 @@ test("copyToClipboard normalizes trailing newlines to exactly three", async () =
   ]) {
     lastWrittenText = undefined;
     await copyToClipboard(input);
-    assert.equal(lastWrittenText, "abc\n\n\n");
+    assert.equal(lastWrittenText, "abc\n\n");
   }
 });
 
 test("copyToClipboard preserves internal newlines and only trims trailing LF", async () => {
   lastWrittenText = undefined;
   await copyToClipboard("a\n\nb\r\n\n");
-  assert.equal(lastWrittenText, "a\n\nb\r\n\n\n\n");
+  assert.equal(lastWrittenText, "a\n\nb\r\n\n");
 });

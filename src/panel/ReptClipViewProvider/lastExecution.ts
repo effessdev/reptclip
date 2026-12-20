@@ -36,9 +36,14 @@ export function peekExecution(rootDir: string): LastExecution | undefined {
  * Windows puts text on the clipboard with CRLF line endings, so what is read
  * back is not byte-identical to what was written even when the text is the
  * same. Read output is multi-line, which makes this the normal case there.
+ *
+ * The remembered `output` is the raw text handed to `copyToClipboard`, before
+ * it normalizes trailing newlines onto the clipboard; what is actually read
+ * back from the clipboard carries that normalization. Trailing newlines are
+ * stripped here too so that difference never breaks the retry match.
  */
 function normalizeClipboardText(text: string): string {
-  return text.replace(/\r\n/g, "\n");
+  return text.replace(/\r\n/g, "\n").replace(/\n+$/, "");
 }
 
 /** Remembers the block and the output of the click that just finished. */

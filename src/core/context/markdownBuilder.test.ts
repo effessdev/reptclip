@@ -97,7 +97,7 @@ test("buildMarkdown shows a message when no files are attached", () => {
     includePromptTail: false,
   });
 
-  assert.equal(markdown, "# Attached files\n\nNo files attached.\n");
+  assert.equal(markdown, "# Attached files\n\nNo files attached.");
 });
 
 test("buildMarkdown appends per-file line counts and the explanation when lineCounts is provided", () => {
