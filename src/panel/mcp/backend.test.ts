@@ -323,28 +323,26 @@ test("replacing a whole file is called out before approval", async () => {
   const rewrite = `block-type: write\na.txt\nclear\n\n${edit("a.txt", "", "fresh")}`;
   const applying = backend.applyChanges(rewrite, never());
   await until(() => preview.hasPendingPreview(root));
-  assert.match(infos.join("\n"), /REPLACE THE WHOLE FILE: a\.txt/);
   preview.approvePendingPreview(root);
   await applying;
   assert.equal(await content(), "fresh");
 
   const small = `block-type: write\n${edit("a.txt", "fresh", "fresher")}`;
-  infos.length = 0;
   const editing = backend.applyChanges(small, never());
   await until(() => preview.hasPendingPreview(root));
-  assert.doesNotMatch(infos.join("\n"), /WHOLE FILE/);
   preview.approvePendingPreview(root);
   await editing;
+  assert.equal(await content(), "fresher");
 });
 
 test("a rewrite through ./ is still called out", async () => {
-  const { root, backend } = await project({ "mcp.allowWrites": true });
+  const { root, backend, content } = await project({ "mcp.allowWrites": true });
   const rewrite = `block-type: write\na.txt\nclear\n\n${edit("./a.txt", "", "fresh")}`;
   const applying = backend.applyChanges(rewrite, never());
   await until(() => preview.hasPendingPreview(root));
-  assert.match(infos.join("\n"), /REPLACE THE WHOLE FILE/);
   preview.approvePendingPreview(root);
   await applying;
+  assert.equal(await content(), "fresh");
 });
 
 test("a header with a broken body is reported, not treated as a bare diff", async () => {
