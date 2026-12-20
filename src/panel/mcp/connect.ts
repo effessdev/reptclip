@@ -152,7 +152,7 @@ async function connectWebApp(info: ConnectionInfo): Promise<void> {
     .then(undefined, () => undefined);
   const address = await vscode.window.showInputBox({
     title: "Connect to a chatbot website",
-    prompt: `In the Ports tab below, click "Forward a Port". Enter "${port}" as the Port number and press Enter. Right click the port and set "Port visibility" to "Public". Right click the port and click "Copy Local Address". Paste it here and press "Enter" (press "Escape" to cancel).`,
+    prompt: `In the Ports tab below, click "Forward a Port". Enter "${port}" as the Port number and press Enter. Right click the port and set "Port visibility" to "Public". Right click the port, click "Copy Local Address", and paste it here.`,
     placeHolder: `https://….devtunnels.ms (or any https tunnel to ${origin})`,
     ignoreFocusOut: true,
     validateInput: (value) =>
