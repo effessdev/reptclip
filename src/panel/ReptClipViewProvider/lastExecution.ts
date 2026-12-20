@@ -43,7 +43,10 @@ export function peekExecution(rootDir: string): LastExecution | undefined {
  * stripped here too so that difference never breaks the retry match.
  */
 function normalizeClipboardText(text: string): string {
-  return text.replace(/\r\n/g, "\n").replace(/\n+$/, "");
+  return text
+    .replace(/\r\n/g, "\n")
+    .replace(/^# ReptClip output\n\n/, "")
+    .replace(/\n+$/, "");
 }
 
 /** Remembers the block and the output of the click that just finished. */

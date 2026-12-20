@@ -46,7 +46,7 @@ test.after(() => {
 const { copyToClipboard } =
   require("./clipboard") as typeof import("./clipboard");
 
-test("copyToClipboard normalizes trailing newlines to exactly two", async () => {
+test("copyToClipboard adds the output header and normalizes trailing newlines", async () => {
   for (const input of [
     "abc",
     "abc\n",
@@ -56,12 +56,18 @@ test("copyToClipboard normalizes trailing newlines to exactly two", async () => 
   ]) {
     lastWrittenText = undefined;
     await copyToClipboard(input);
-    assert.equal(lastWrittenText, "abc\n\n");
+    assert.equal(lastWrittenText, "# ReptClip output\n\nabc\n\n");
   }
 });
 
 test("copyToClipboard preserves internal newlines and only trims trailing LF", async () => {
   lastWrittenText = undefined;
   await copyToClipboard("a\n\nb\r\n\n");
-  assert.equal(lastWrittenText, "a\n\nb\r\n\n");
+  assert.equal(lastWrittenText, "# ReptClip output\n\na\n\nb\r\n\n");
+});
+
+test("copyToClipboard adds the header to empty output", async () => {
+  lastWrittenText = undefined;
+  await copyToClipboard("");
+  assert.equal(lastWrittenText, "# ReptClip output\n\n\n\n");
 });

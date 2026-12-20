@@ -19,6 +19,12 @@ import Module from "node:module";
 
 const clipboardQueue: string[] = [];
 const clipboardWrites: string[] = [];
+const clipboardOutputHeader = "# ReptClip output\n\n";
+function copiedContent(text: string): string {
+  return text.startsWith(clipboardOutputHeader)
+    ? text.slice(clipboardOutputHeader.length)
+    : text;
+}
 let clipboardReadError: string | undefined;
 let clipboardWriteError: string | undefined;
 const events: string[] = [];
@@ -440,9 +446,9 @@ test("an Apply queued behind another reads the file after the first write", asyn
   );
   // The status shows the full reason too; it is also copied to the clipboard.
   const failureText = clipboardWrites.find((text) =>
-    text.startsWith("Not applied."),
+    copiedContent(text).startsWith("Not applied."),
   );
-  assert.match(failureText ?? "", /no match/i);
+  assert.match(copiedContent(failureText ?? ""), /no match/i);
 });
 
 test("an Undo after an Execute sees that Execute's checkpoint", async () => {
@@ -1138,7 +1144,7 @@ test("a write block that fails to apply copies the error to the clipboard", asyn
   );
   assert.equal(clipboardWrites.length, 1, clipboardWrites.join(" | "));
   assert.match(
-    clipboardWrites[0],
+    copiedContent(clipboardWrites[0]),
     /^Not applied\. No files were changed\. [\s\S]*no match/i,
   );
 });
@@ -1153,7 +1159,7 @@ test("an empty write block copies the error to the clipboard", async () => {
 
   const result = posts.find((post) => post.type === "executeResult");
   assert.equal(result?.isError, true, JSON.stringify(result));
-  assert.deepEqual(clipboardWrites, [
+  assert.deepEqual(clipboardWrites.map(copiedContent), [
     "Not applied. No files were changed. The block has no changes. Add file operations below the header (Search/Replace, create, move, delete).\n\n",
   ]);
 });
@@ -1174,7 +1180,7 @@ test("an empty read block copies the error to the clipboard", async () => {
   );
   // Read failures copy the bare message, without the "Not applied." prefix
   // that write failures use.
-  assert.deepEqual(clipboardWrites, [
+  assert.deepEqual(clipboardWrites.map(copiedContent), [
     "The block has no commands. Add cat/outline/grep/read-lines lines below the header.\n\n",
   ]);
 });
@@ -1193,7 +1199,7 @@ test("a clipboard without a block-type header copies the error to the clipboard"
     result.status,
     'Error copied to clipboard. Clipboard must start with "block-type: read" or "block-type: write".',
   );
-  assert.deepEqual(clipboardWrites, [
+  assert.deepEqual(clipboardWrites.map(copiedContent), [
     'Clipboard must start with "block-type: read" or "block-type: write".\n\n',
   ]);
 });
@@ -1217,7 +1223,7 @@ test("two blocks pasted together are refused before anything runs", async () => 
     "Error copied to clipboard. Clipboard contains more than one block. Paste one block-type block at a time.",
   );
   assert.equal(await fs.readFile(file, "utf8"), "one\n");
-  assert.deepEqual(clipboardWrites, [
+  assert.deepEqual(clipboardWrites.map(copiedContent), [
     "Clipboard contains more than one block. Paste one block-type block at a time.\n\n",
   ]);
 });
@@ -1270,7 +1276,7 @@ test("a write block that deletes applies after the confirmation", async () => {
     false,
   );
   assert.match(
-    clipboardWrites[0],
+    copiedContent(clipboardWrites[0]),
     /^Applied: 0 modified, 0 created, 1 deleted\./,
   );
 });
@@ -2174,7 +2180,10 @@ test("a second Execute click retries the block after an error", async () => {
   const failed = posts.filter((post) => post.type === "executeResult").at(-1);
   assert.equal(failed?.isError, true, JSON.stringify(failed));
   const errorText = clipboardWrites.at(-1) ?? "";
-  assert.match(errorText, /^Not applied\. No files were changed\./);
+  assert.match(
+    copiedContent(errorText),
+    /^Not applied\. No files were changed\./,
+  );
 
   // The user fixes the file and clicks Execute again without touching the
   // clipboard: the remembered block runs instead of the error being parsed.
@@ -2691,7 +2700,7 @@ test("an auto preview applies after Apply", async () => {
 
   const result = posts.find((post) => post.type === "executeResult");
   assert.equal(result?.isError, false, JSON.stringify(result));
-  assert.match(clipboardWrites[0], /^Applied: 1 modified/);
+  assert.match(copiedContent(clipboardWrites[0]), /^Applied: 1 modified/);
   assert.equal(
     await fs.readFile(file, "utf8"),
     "if (value) {\n    stop(value);\n}\n",
