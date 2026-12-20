@@ -829,13 +829,17 @@ button#mcpBtn[aria-pressed="true"] {
     display: none;
   }
 
+  /* Sits beside the undo/redo group and expands to fill the row. */
   button#mcpBtn {
-    width: 100%;
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
     box-sizing: border-box;
   }
 
   .actions {
-    flex-direction: column;
+    flex-direction: row;
+    flex-wrap: wrap;
     align-items: stretch;
     gap: 8px;
   }
@@ -844,24 +848,31 @@ button#mcpBtn[aria-pressed="true"] {
     flex: 0 0 auto;
     width: 100%;
     margin-left: 0;
-    flex-direction: column;
-    align-items: stretch;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
   }
 
+  /* Wraps onto its own row below the undo/redo + MCP row. */
   .actions .section.checkboxes {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    width: 100%;
   }
 
   .actions .undo-redo-group {
     margin-left: 0;
   }
 
+  /* Initial Context (run-group) and Execute Block wrap onto their own
+     row below actions-tools, splitting its width evenly. */
   .actions .run-group {
-    flex: 0 0 auto;
-    width: 100%;
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
     margin-left: 0;
   }
 
@@ -874,8 +885,9 @@ button#mcpBtn[aria-pressed="true"] {
   }
 
   .actions button#executeBtn {
-    flex: 0 0 auto;
-    width: 100%;
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
     white-space: normal;
     padding: 6px 8px;
     text-align: center;
@@ -884,5 +896,23 @@ button#mcpBtn[aria-pressed="true"] {
 
 /* 11. Sidebar breakpoint (media query) */
 
-@media (max-width: 480px) {
+@media (max-width: 320px) {
+  /* Initial Context (run-group) and Execute Block stack top to bottom
+     instead of splitting the row. */
+  .actions .run-group {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  .actions button#executeBtn {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  /* Checkboxes stack top to bottom instead of running left to right. */
+  .actions .section.checkboxes {
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+  }
 }
