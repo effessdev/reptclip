@@ -20,6 +20,9 @@
     runModeBtn: document.getElementById("runModeBtn"),
     runModeLetter: document.getElementById("runModeLetter"),
     runModeMenu: document.getElementById("runModeMenu"),
+    mcpGroup: document.getElementById("mcpGroup"),
+    mcpMenuBtn: document.getElementById("mcpMenuBtn"),
+    mcpMenu: document.getElementById("mcpMenu"),
     executeBtn: document.getElementById("executeBtn"),
     undoBtn: document.getElementById("undoBtn"),
     redoBtn: document.getElementById("redoBtn"),
@@ -396,6 +399,87 @@
   window.addEventListener("resize", () => {
     if (!els.runModeMenu.hidden) {
       positionRunModeMenu();
+    }
+  });
+
+  // --- MCP actions menu ---------------------------------------------------
+  function openMcpMenu() {
+    els.mcpMenu.hidden = false;
+    els.mcpMenuBtn.classList.add("open");
+    els.mcpMenuBtn.setAttribute?.("aria-expanded", "true");
+    els.mcpMenu.style.maxHeight = "";
+
+    const rect = els.mcpMenuBtn.getBoundingClientRect?.();
+    if (!rect) {
+      return;
+    }
+    const viewportW =
+      window.innerWidth || document.documentElement?.clientWidth || 1024;
+    const viewportH =
+      window.innerHeight || document.documentElement?.clientHeight || 768;
+    const gap = 6;
+    const margin = 8;
+    const menuRect = els.mcpMenu.getBoundingClientRect?.();
+    const menuW = menuRect?.width || 180;
+    const menuH = menuRect?.height || 0;
+    const left = Math.max(
+      margin,
+      Math.min(rect.right - menuW, viewportW - margin - menuW),
+    );
+    const spaceAbove = rect.top - gap - margin;
+    const spaceBelow = viewportH - rect.bottom - gap - margin;
+
+    els.mcpMenu.style.left = `${left}px`;
+    if (spaceAbove >= menuH || spaceAbove >= spaceBelow) {
+      els.mcpMenu.style.top = `${Math.max(margin, rect.top - gap - menuH)}px`;
+      if (menuH > spaceAbove) {
+        els.mcpMenu.style.maxHeight = `${Math.max(80, spaceAbove)}px`;
+      }
+    } else {
+      els.mcpMenu.style.top = `${rect.bottom + gap}px`;
+      if (menuH > spaceBelow) {
+        els.mcpMenu.style.maxHeight = `${Math.max(80, spaceBelow)}px`;
+      }
+    }
+  }
+
+  function closeMcpMenu() {
+    if (els.mcpMenu.hidden) {
+      return;
+    }
+    els.mcpMenu.hidden = true;
+    els.mcpMenuBtn.classList.remove("open");
+    els.mcpMenuBtn.setAttribute?.("aria-expanded", "false");
+  }
+
+  els.mcpMenuBtn.addEventListener("click", (event) => {
+    event?.stopPropagation?.();
+    if (els.mcpMenu.hidden) {
+      openMcpMenu();
+    } else {
+      closeMcpMenu();
+    }
+  });
+
+  els.mcpMenu.querySelectorAll?.(".run-mode-item").forEach((item) => {
+    item.addEventListener("click", closeMcpMenu);
+  });
+
+  document.addEventListener("click", (event) => {
+    if (!els.mcpMenu.hidden && !els.mcpGroup.contains?.(event?.target)) {
+      closeMcpMenu();
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event?.key === "Escape") {
+      closeMcpMenu();
+    }
+  });
+
+  window.addEventListener("resize", () => {
+    if (!els.mcpMenu.hidden) {
+      openMcpMenu();
     }
   });
 

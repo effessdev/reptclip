@@ -22,6 +22,7 @@ function makeElement(id: string) {
   const classes = new Set<string>();
   const handlers = new Map<string, Handler[]>();
   const children = new Map<string, any>();
+  const attributes = new Map<string, string>();
   const style: Record<string, string> = {};
   return {
     id,
@@ -53,6 +54,12 @@ function makeElement(id: string) {
       handlers.set(type, list);
     },
     removeEventListener() {},
+    setAttribute(name: string, value: string) {
+      attributes.set(name, value);
+    },
+    getAttribute(name: string) {
+      return attributes.get(name) ?? null;
+    },
     dispatch(type: string, event: any = {}) {
       for (const fn of handlers.get(type) ?? []) {
         fn(event);
@@ -244,6 +251,20 @@ test("the webview boots, asks for its bridge and renders the first state", () =>
   );
   assert.ok(highlight, JSON.stringify(webview.sent));
   assert.equal(highlight.attach, "*.ts");
+});
+
+test("the MCP actions chevron opens and closes its button menu", () => {
+  const webview = boot();
+  const el = (id: string) => webview.elements.get(id)!;
+  el("mcpMenu").hidden = true;
+
+  assert.equal(el("mcpMenu").hidden, true);
+  el("mcpMenuBtn").dispatch("click", { stopPropagation() {} });
+  assert.equal(el("mcpMenu").hidden, false);
+  assert.equal(el("mcpMenuBtn").getAttribute("aria-expanded"), "true");
+  el("mcpMenuBtn").dispatch("click", { stopPropagation() {} });
+  assert.equal(el("mcpMenu").hidden, true);
+  assert.equal(el("mcpMenuBtn").getAttribute("aria-expanded"), "false");
 });
 
 test("a pending preview turns Execute into Apply and locks the other actions", () => {
