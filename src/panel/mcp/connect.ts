@@ -239,7 +239,7 @@ export async function connectTool(
       connectWebApp(CHATGPT_WEB, info),
     "Claude Desktop app": () =>
       connectDesktopApp("claude-desktop", "Claude Desktop", info, copyConfig),
-    "Cursor app": () => connectDesktopApp("cursor", "Cursor", info, copyConfig),
+    // "Cursor app": () => connectDesktopApp("cursor", "Cursor", info, copyConfig),
     "Another tool (copy config)": copyConfig,
   };
   const picked = await vscode.window.showQuickPick(Object.keys(tools), {
