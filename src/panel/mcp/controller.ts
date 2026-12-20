@@ -3,7 +3,7 @@
 
 /**
  * Lifecycle of the MCP server inside VS Code: start/stop commands, the secret
- * token, the status bar item, and the client configuration the user copies.
+ * token, and the client configuration the user copies.
  *
  * The server is off until the user starts it (or sets
  * `reptclip.mcp.autoStart`), and it serves exactly one workspace folder.
@@ -39,7 +39,6 @@ export class McpController implements vscode.Disposable {
   /** Folder whose server is still starting; it can be closed meanwhile. */
   private starting: string | undefined;
   private bridgeReady = false;
-  private statusItem: vscode.StatusBarItem | undefined;
   /** Start/stop requests run one at a time so two clicks cannot race. */
   private queue: Promise<unknown> = Promise.resolve();
   private readonly listeners = new Set<(running: boolean) => void>();
@@ -59,7 +58,6 @@ export class McpController implements vscode.Disposable {
       command("connect", () => this.connect()),
       command("copyConfig", () => this.copyConfig()),
       command("resetToken", () => this.resetToken()),
-      command("menu", () => this.menu()),
       // Never keep serving a folder the user has closed.
       vscode.workspace.onDidChangeWorkspaceFolders(() => {
         const target = this.rootDir ?? this.starting;
@@ -114,8 +112,6 @@ export class McpController implements vscode.Disposable {
     return this.enqueue(async () => {
       const server = this.server;
       this.server = undefined;
-      this.statusItem?.dispose();
-      this.statusItem = undefined;
       await server?.close();
       this.notify();
     });
@@ -135,8 +131,6 @@ export class McpController implements vscode.Disposable {
       }
       await this.server.close();
       this.server = undefined;
-      this.statusItem?.dispose();
-      this.statusItem = undefined;
       await this.listen(this.rootDir);
     });
   }
@@ -230,7 +224,6 @@ export class McpController implements vscode.Disposable {
     }
     this.rootDir = rootDir;
     await this.installBridge();
-    this.showStatus(rootDir);
     this.notify();
   }
 
@@ -249,37 +242,21 @@ export class McpController implements vscode.Disposable {
     }
   }
 
-  private showStatus(rootDir: string): void {
-    this.statusItem?.dispose();
-    const item = vscode.window.createStatusBarItem(
-      vscode.StatusBarAlignment.Left,
-      99,
-    );
-    item.text = `$(plug) MCP :${this.server?.port}`;
-    item.tooltip = `ReptClip MCP server for ${rootDir}. Click for options.`;
-    item.command = "reptclip.mcp.menu";
-    item.show();
-    this.statusItem = item;
-  }
-
-  private async menu(): Promise<void> {
-    const actions = this.isRunning()
-      ? {
-          "Connect AI tool": () => this.connect(),
-          "Copy client config": () => this.copyConfig(),
-          "Stop server": () => this.stop(),
-          "Reset access token": () => this.resetToken(),
-        }
-      : { "Start server": () => this.start() };
-    const picked = await vscode.window.showQuickPick(Object.keys(actions), {
-      placeHolder: "ReptClip MCP server",
-    });
-    if (picked) {
-      await actions[picked as keyof typeof actions]!();
-    }
-  }
-
   private async resetToken(): Promise<void> {
+    const reset = "Reset access token";
+    const choice = await vscode.window.showWarningMessage(
+      "Reset the MCP access token?",
+      {
+        modal: true,
+        detail:
+          "This resets ReptClip's token only; it does not change settings in your AI tools. Existing MCP URLs and configs will stop working. After resetting, manually update the ReptClip URL or config in each AI tool and chatbot connector you have set up.",
+      },
+      reset,
+    );
+    if (choice !== reset) {
+      return;
+    }
+
     await this.context.secrets.delete(TOKEN_KEY);
     await this.restart();
     void vscode.window.showInformationMessage(

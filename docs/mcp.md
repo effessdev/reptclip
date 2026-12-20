@@ -29,8 +29,8 @@ setup is available as **ReptClip: Connect AI Tool (MCP)**.
 
 To set a tool up by hand, run **ReptClip: Copy MCP Client Config**.
 
-The status bar shows `MCP :39277` while the server runs; click it to copy the
-config, stop the server or replace the token.
+Use the MCP controls in the ReptClip panel to connect a tool, copy its config,
+stop the server or replace the token.
 
 | Client kind                                     | Choose                    | Needs                            |
 | ----------------------------------------------- | ------------------------- | -------------------------------- |
@@ -43,8 +43,7 @@ Config file layouts differ between clients. The copied JSON uses the common
 
 ## Connection guides
 
-Start with **MCP: off** in the panel, then use **Connect AI tool**
-(status bar: `MCP :39277`).
+Start with **MCP: off** in the panel, then use **Connect AI tool**.
 
 ### Claude Desktop app
 
@@ -66,6 +65,9 @@ Nothing to install, but the project becomes reachable from the internet.
    Visibility → Public**. Paste the forwarded address when asked.
 3. The MCP URL is copied. In your chatbot, add a custom MCP connector/server,
    paste the URL, and choose **no authentication**.
+   If you already added the same URL, you do not need to add it again. Update
+   the connector only if the public tunnel URL changes or you reset the MCP
+   access token. It works while the MCP server and port forwarding are active.
 4. When finished, stop forwarding and run **Reset MCP Access Token**.
 
 The same URL setup works with other chatbot websites that support MCP over
@@ -109,7 +111,8 @@ Results longer than 200,000 characters are cut, with a note saying so.
 
 - **Local only.** The server listens on `127.0.0.1`.
 - **Token.** Every request needs a random 256-bit token, kept in VS Code's
-  secret storage. **Reset access token** replaces it.
+  secret storage. **Reset access token** replaces it but does not update client
+  settings; update the URL or config in each AI tool afterward.
 - **Web pages are refused.** Requests with an unknown `Host` or `Origin` header
   are rejected, which blocks DNS rebinding.
 - **Same file rules as the panel.** Files excluded by `.gitignore` or
@@ -204,7 +207,7 @@ AI tool ──stdio─▶ mcp-stdio.ts ┘        │
                         the same read and write pipelines as Execute Block
 ```
 
-`panel/mcp/controller.ts` owns the commands, token and status bar,
+`panel/mcp/controller.ts` owns the commands and token,
 `panel/mcp/connect.ts` the guided setup, and `core/mcp/clientConfig.ts` the
 safe editing of other apps' config files. Everything
 under `core/` is free of `vscode` imports.

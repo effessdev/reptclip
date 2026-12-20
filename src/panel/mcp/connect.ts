@@ -180,7 +180,7 @@ async function connectWebApp(info: ConnectionInfo): Promise<void> {
     {
       modal: true,
       detail:
-        "In your chatbot, add a custom MCP connector/server, paste the URL, and choose no authentication. Keep the URL private because it contains your access token.",
+        "In your chatbot, add a custom MCP connector/server, paste the URL, and choose no authentication.\n\nIf you already added this same URL, you do not need to add it again. Update it only if the public tunnel URL changes or you reset your MCP access token.\n\nThe connector works while the MCP server and port forwarding are active. Keep the URL private because it contains your access token.",
     },
   );
 }
