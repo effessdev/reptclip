@@ -121,27 +121,6 @@ async function connectDesktopApp(
   );
 }
 
-interface WebApp {
-  label: string;
-  /** Page where the user adds the server. */
-  page: string;
-  steps: string;
-}
-
-const CLAUDE_WEB: WebApp = {
-  label: "claude.ai",
-  page: "https://claude.ai/customize/connectors",
-  steps:
-    "Add custom connector → paste as the URL → authentication: No sign-in → Add",
-};
-
-const CHATGPT_WEB: WebApp = {
-  label: "ChatGPT",
-  page: "https://chatgpt.com/plugins",
-  steps:
-    "Add custom MCP server → paste as Server URL → Authentication: No authentication → create",
-};
-
 /** Tunnel hostnames change between runs, so old ones are dropped. */
 const TUNNEL_DOMAINS = [".devtunnels.ms", ".trycloudflare.com"];
 
@@ -150,10 +129,10 @@ const TUNNEL_DOMAINS = [".devtunnels.ms", ".trycloudflare.com"];
  * port forwarding provides the public address, so nothing has to be installed.
  * Making the port public stays a manual step on purpose.
  */
-async function connectWebApp(app: WebApp, info: ConnectionInfo): Promise<void> {
+async function connectWebApp(info: ConnectionInfo): Promise<void> {
   const proceed = "Continue";
   const choice = await vscode.window.showWarningMessage(
-    `Connect ${app.label}?`,
+    "Connect to a chatbot website?",
     {
       modal: true,
       detail:
@@ -172,8 +151,8 @@ async function connectWebApp(app: WebApp, info: ConnectionInfo): Promise<void> {
     .executeCommand("~remote.forwardedPorts.focus")
     .then(undefined, () => undefined);
   const address = await vscode.window.showInputBox({
-    title: `Connect ${app.label}`,
-    prompt: `In the Ports tab below: Forward a Port → ${port} → right-click it → Port Visibility → Public. Then paste the Forwarded Address here`,
+    title: "Connect to a chatbot website",
+    prompt: `In the Ports tab below, click "Forward a Port". Enter "${port}" as the Port number and press Enter. Right click the port and set "Port visibility" to "Public". Right click the port and click "Copy Local Address". Paste it here and press "Enter" (press "Escape" to cancel).`,
     placeHolder: `https://….devtunnels.ms (or any https tunnel to ${origin})`,
     ignoreFocusOut: true,
     validateInput: (value) =>
@@ -196,14 +175,9 @@ async function connectWebApp(app: WebApp, info: ConnectionInfo): Promise<void> {
   await save("allowTokenInUrl", true);
   await copyToClipboard(`https://${host}/mcp/${info.token}`);
 
-  const open = `Open ${app.label}`;
-  const next = await vscode.window.showInformationMessage(
-    `Link copied. In ${app.label}: ${app.steps}.`,
-    open,
+  void vscode.window.showInformationMessage(
+    "MCP URL copied. In your chatbot, add a custom MCP connector/server, paste the URL, and choose no authentication.",
   );
-  if (next === open) {
-    await vscode.env.openExternal(vscode.Uri.parse(app.page));
-  }
 }
 
 /**
@@ -233,10 +207,8 @@ export async function connectTool(
   copyConfig: () => Promise<void>,
 ): Promise<void> {
   const tools: Record<string, () => Promise<void>> = {
-    "Claude website (nothing to install)": () =>
-      connectWebApp(CLAUDE_WEB, info),
-    "ChatGPT website (nothing to install)": () =>
-      connectWebApp(CHATGPT_WEB, info),
+    "Connect to a chatbot website (like Claude.ai or chatgpt.com)": () =>
+      connectWebApp(info),
     "Claude Desktop app": () =>
       connectDesktopApp("claude-desktop", "Claude Desktop", info, copyConfig),
     // "Cursor app": () => connectDesktopApp("cursor", "Cursor", info, copyConfig),

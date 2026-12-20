@@ -456,7 +456,7 @@ ReptClip has no runtime dependencies of its own: it doesn't need Git, `grep`, or
 If your AI tool supports [MCP](https://modelcontextprotocol.io), it can work on the project directly instead of through the clipboard.
 
 1. Click **MCP: off** in the panel to start the server.
-2. Click **Connect AI tool** and pick yours: Claude Desktop and Cursor are set up for you, the Claude and ChatGPT websites get a link to add, and any other tool gets a config to paste.
+2. Click **Connect AI tool** and pick yours: Claude Desktop is set up for you, chatbot websites get a URL to add, and any other tool gets a config to paste.
 3. Choose whether the AI may edit files. Each edit opens as a diff and waits for your **Apply**.
 
 The server is off by default, listens on your machine only, requires a secret token and is read-only until you enable `reptclip.mcp.allowWrites`. Changes open as a diff that you approve with **Apply** in the notification, and can be undone from the panel.

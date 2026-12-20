@@ -15,13 +15,11 @@ blocks through the clipboard. It is **off by default**.
 2. Click **MCP: off** in the panel to start the server.
 3. Click **Connect AI tool** in the message that appears, and pick your tool.
 
-| Tool            | What happens                                                                    |
-| --------------- | ------------------------------------------------------------------------------- |
-| Claude website  | Nothing to install: you make the port public in VS Code and get a link to add   |
-| ChatGPT website | The same, with ChatGPT's steps                                                  |
-| Claude Desktop  | Its config file is updated for you (needs Node.js 18+). Quit and reopen the app |
-| Cursor          | `~/.cursor/mcp.json` is updated for you                                         |
-| Another tool    | The config is copied; paste it into that tool's MCP settings                    |
+| Tool                                                          | What happens                                                                    |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Chatbot website (like Claude.ai or chatgpt.com)               | Make the port public in VS Code and get a URL to add                            |
+| Claude Desktop                                                | Its config file is updated for you (needs Node.js 18+). Quit and reopen the app |
+| Another tool                                                   | The config is copied; paste it into that tool's MCP settings                    |
 
 See [Web apps](#web-apps) before connecting a website.
 
@@ -58,27 +56,28 @@ Start with **MCP: off** in the panel, then use **Connect AI tool**
 If VS Code says the app was not found, the app has not been opened yet, or this
 window is remote (WSL, SSH). Use **Another tool (copy config)** instead.
 
-### Claude website or ChatGPT website
+### Chatbot website (like Claude.ai or chatgpt.com)
 
 Nothing to install, but the project becomes reachable from the internet.
 
-1. **Connect AI tool** → the website.
+1. **Connect AI tool** → **Connect to a chatbot website (like Claude.ai or
+   chatgpt.com)**.
 2. In the **Ports** tab: **Forward a Port** → `39277` → right-click it → **Port
    Visibility → Public**. Paste the forwarded address when asked.
-3. The link is copied. Press **Open …** and add a custom connector or MCP
-   server with that link as its URL and **no authentication**.
+3. The MCP URL is copied. In your chatbot, add a custom MCP connector/server,
+   paste the URL, and choose **no authentication**.
 4. When finished, stop forwarding and run **Reset MCP Access Token**.
 
-Some plans do not offer custom connectors; see [Web apps](#web-apps).
+The same URL setup works with other chatbot websites that support MCP over
+Streamable HTTP and accept a URL without separate authentication. Some plans
+do not offer custom connectors; see [Web apps](#web-apps).
 
-### Cursor
+### Cursor or any other tool
 
-**Connect AI tool** → **Cursor app**, then restart Cursor.
-
-### Any other tool
-
-**ReptClip: Copy MCP Client Config**, choose **Stdio** or **HTTP**, and paste it
-into the tool's MCP settings.
+Choose **Another tool (copy config)** in **Connect AI tool**, or run
+**ReptClip: Copy MCP Client Config**. For Cursor, choose **HTTP** and paste the
+copied config into Cursor's MCP settings. Other tools can use **Stdio** or
+**HTTP**, depending on what they support.
 
 ### Editing
 
