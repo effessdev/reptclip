@@ -17,6 +17,11 @@ import {
 } from "./lastExecution";
 import type { CheckpointHistory, Post } from "./history";
 
+export interface ExecuteOptions {
+  clipboardText?: string;
+  onBlockStarted?(text: string): void;
+}
+
 /**
  * Handles the single "Execute" button. The clipboard is exactly one block:
  * a `block-type: read` or `block-type: write` header decides which existing
@@ -30,11 +35,15 @@ export async function handleExecute(
 
   history: CheckpointHistory,
   onWriteState?: (writing: boolean) => void,
+  options: ExecuteOptions = {},
 ): Promise<void> {
   // Read the clipboard in this same tick, before queueing anything: a click
   // must act on what was on the clipboard when it was made, not on what a
   // later confirmation dialog left behind.
-  const clipboardTextPromise = readClipboard();
+  const clipboardTextPromise =
+    options.clipboardText === undefined
+      ? readClipboard()
+      : Promise.resolve(options.clipboardText);
   clipboardTextPromise.catch(() => undefined);
 
   if (!rootDir) {
@@ -95,6 +104,7 @@ export async function handleExecute(
     });
     return;
   }
+  options.onBlockStarted?.(blockText);
 
   if (parsed.blockType === "read") {
     let outcome: Awaited<ReturnType<typeof runReadBlock>>;
@@ -124,8 +134,11 @@ export async function handleExecute(
   // Only a write can conflict with undo/redo; a read block must not claim one.
   try {
     onWriteState?.(true);
-    outcome = await runWriteBlock(rootDir, parsed.body, history, (text) =>
-      rememberExecution(rootDir, blockText, text),
+    outcome = await runWriteBlock(
+      rootDir,
+      parsed.body,
+      history,
+      (text) => rememberExecution(rootDir, blockText, text),
     );
   } catch (err) {
     clearExecution(rootDir, seenAtClick);

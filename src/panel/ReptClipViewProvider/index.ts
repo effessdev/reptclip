@@ -10,8 +10,9 @@ import {
   getConfiguredDefaultUiState,
   hasSavedProjectState,
 } from "../projectState";
-import type { WebviewToHostMessage } from "../../core/types";
+import type { UiState, WebviewToHostMessage } from "../../core/types";
 import { handleExecute } from "./execute";
+import type { ExecuteOptions } from "./execute";
 import { FileIndex } from "./fileIndex";
 import { handleRun } from "./generate";
 import { CheckpointHistory, type Post } from "./history";
@@ -83,6 +84,17 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
   /** Refreshes the open panel's Undo/Redo and Apply buttons. */
   private refreshPanel: ((rootDir: string) => void) | undefined;
 
+  /** Receives status updates from background clipboard executions when open. */
+  private currentPost: Post | undefined;
+
+  /** Latest panel controls, keyed by the project whose view supplied them. */
+  private currentUiState: { rootDir: string; state: UiState } | undefined;
+
+  /** Prevents clipboard monitoring from replaying a block the panel just ran. */
+  private lastExecutedClipboardBlock:
+    | { rootDir: string; text: string }
+    | undefined;
+
   constructor(private readonly extensionUri: vscode.Uri) {}
 
   /** What MCP writes share with the panel: one history and one busy state. */
@@ -101,6 +113,93 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
     this.mcp = mcp;
   }
 
+  async executeClipboardBlock(
+    text: string,
+  ): Promise<"started" | "deferred"> {
+    const rootDir = this.getRootDir();
+    if (!rootDir || this.writes.busy() || hasPendingPreview(rootDir)) {
+      return "deferred";
+    }
+    if (
+      this.lastExecutedClipboardBlock?.rootDir === rootDir &&
+      this.lastExecutedClipboardBlock.text === text
+    ) {
+      return "started";
+    }
+
+    const state =
+      this.currentUiState?.rootDir === rootDir
+        ? this.currentUiState.state
+        : await loadProjectState(rootDir);
+    if (this.writes.busy() || hasPendingPreview(rootDir)) {
+      return "deferred";
+    }
+
+    const started = await this.executeBlock(
+      { type: "execute", state },
+      rootDir,
+      this.currentPost ?? (() => undefined),
+      { clipboardText: text },
+      true,
+    );
+    return started ? "started" : "deferred";
+  }
+
+  private async executeBlock(
+    message: Extract<WebviewToHostMessage, { type: "execute" }>,
+    rootDir: string | undefined,
+    post: Post,
+    options?: ExecuteOptions,
+    deferWhenBusy = false,
+  ): Promise<boolean> {
+    if (rootDir && hasPendingPreview(rootDir)) {
+      post({
+        type: "executeResult",
+        status: PREVIEW_OPEN,
+        isError: true,
+      });
+      return false;
+    }
+    if (rootDir) {
+      await this.history.ensureHydrated(rootDir);
+    }
+    if (
+      deferWhenBusy &&
+      rootDir &&
+      (this.writes.busy() || hasPendingPreview(rootDir))
+    ) {
+      return false;
+    }
+    await handleExecute(
+      message,
+      rootDir,
+      post,
+      this.history,
+      (active) => {
+        if (active) {
+          this.writes.enter();
+        } else {
+          this.writes.leave();
+        }
+      },
+      {
+        ...options,
+        onBlockStarted: (text) => {
+          if (rootDir) {
+            this.lastExecutedClipboardBlock = { rootDir, text };
+          }
+        },
+      },
+    );
+    if (rootDir) {
+      post({
+        type: "previewState",
+        pending: hasPendingPreview(rootDir),
+      });
+    }
+    return true;
+  }
+
   resolveWebviewView(webviewView: vscode.WebviewView): void {
     // NOTE: the view's context is kept alive across panel-tab switches via
     // `retainContextWhenHidden`, set at registration in extension.ts.
@@ -113,6 +212,7 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
     webviewView.webview.html = getHtml(webviewView.webview, this.extensionUri);
 
     const post: Post = (message) => webviewView.webview.postMessage(message);
+    this.currentPost = post;
 
     const rootDir = this.getRootDir();
 
@@ -130,6 +230,9 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
     );
     webviewView.onDidDispose(() => {
       mcpListener?.dispose();
+      if (this.currentPost === post) {
+        this.currentPost = undefined;
+      }
       this.refreshPanel = undefined;
     });
 
@@ -168,6 +271,7 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
       const state = rootDir
         ? await loadProjectState(rootDir)
         : getConfiguredDefaultUiState();
+      this.currentUiState = rootDir ? { rootDir, state } : undefined;
       post({
         type: "init",
         state,
@@ -217,9 +321,11 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
             !(await hasSavedProjectState(rootDir))
           ) {
             await this.history.ensureHydrated(rootDir);
+            const state = getConfiguredDefaultUiState();
+            this.currentUiState = { rootDir, state };
             post({
               type: "init",
-              state: getConfiguredDefaultUiState(),
+              state,
               hasWorkspace: true,
               canUndo: this.history.canUndo(rootDir),
               canRedo: this.history.canRedo(rootDir),
@@ -250,6 +356,7 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
 
           case "stateChanged": {
             if (rootDir) {
+              this.currentUiState = { rootDir, state: message.state };
               try {
                 await saveProjectState(rootDir, message.state);
               } catch (err) {
@@ -343,38 +450,7 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
           case "execute": {
             // A second Execute is deliberate: the apply queue serialises it and
             // the write re-enters the preview gate (see applyQueue).
-            if (rootDir && hasPendingPreview(rootDir)) {
-              post({
-                type: "executeResult",
-                status: PREVIEW_OPEN,
-                isError: true,
-              });
-              return;
-            }
-            if (rootDir) {
-              await this.history.ensureHydrated(rootDir);
-            }
-            await handleExecute(
-              message,
-              rootDir,
-              post,
-              this.history,
-              (active) => {
-                if (active) {
-                  writes.enter();
-                } else {
-                  writes.leave();
-                }
-              },
-            );
-            // The write is finished by now; make sure the panel's Apply/Execute
-            // state reflects the host, not the moment the decision settled.
-            if (rootDir) {
-              post({
-                type: "previewState",
-                pending: hasPendingPreview(rootDir),
-              });
-            }
+            await this.executeBlock(message, rootDir, post);
             return;
           }
 

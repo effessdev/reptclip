@@ -7,10 +7,22 @@ import { initializeReptclip } from "./panel/initialize";
 import { createSkill } from "./panel/createSkill";
 import { createReptclip } from "./panel/createReptclip";
 import { ReptclipViewProvider } from "./panel/ReptClipViewProvider";
+import { ClipboardWatcher } from "./panel/clipboardWatcher";
 import { disposePreview } from "./panel/ReptClipViewProvider/preview";
 
 export function activate(context: vscode.ExtensionContext): void {
   const provider = new ReptclipViewProvider(context.extensionUri);
+
+  context.subscriptions.push(
+    new ClipboardWatcher({
+      readClipboard: () => Promise.resolve(vscode.env.clipboard.readText()),
+      isEnabled: () =>
+        vscode.workspace
+          .getConfiguration("reptclip")
+          .get<boolean>("watchClipboard", true),
+      executeBlock: (text) => provider.executeClipboardBlock(text),
+    }),
+  );
 
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider(

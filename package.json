@@ -217,6 +217,11 @@
           "default": true,
           "markdownDescription": "Copy the generated context to the clipboard when **Context** or **Execute** runs."
         },
+        "reptclip.watchClipboard": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Automatically run newly copied `block-type: read` and `block-type: write` blocks. Write blocks follow **Preview Before Apply**. Turn this off to disable clipboard monitoring."
+        },
         "reptclip.outputFile": {
           "type": "string",
           "default": "",
