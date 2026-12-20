@@ -4,7 +4,9 @@
 import * as fs from "node:fs";
 import Module from "node:module";
 
-/** Lets tests that run under tsx import `.md` files as text, like esbuild's text loader. */
-(Module as any)._extensions[".md"] = (mod: any, filename: string) => {
-  mod.exports = fs.readFileSync(filename, "utf8");
-};
+/** Lets tests that run under tsx import `.md` and `.html` files as text, like esbuild's text loader. */
+for (const ext of [".md", ".html"]) {
+  (Module as any)._extensions[ext] = (mod: any, filename: string) => {
+    mod.exports = fs.readFileSync(filename, "utf8");
+  };
+}
