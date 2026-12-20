@@ -243,6 +243,5 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
     parts.push("# Prompt");
   }
 
-  const body = parts.join("\n\n").trimEnd();
-  return input.includePromptTail ? body + "\n\n" : body + "\n";
+  return parts.join("\n\n").trimEnd();
 }

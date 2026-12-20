@@ -79,7 +79,9 @@ test("buildMarkdown shows a placeholder for disabled project structure when AI i
   });
 
   assert.ok(markdown.includes("# AI instructions"));
-  assert.ok(markdown.includes("# Project structure\n\nTurned off by the user."));
+  assert.ok(
+    markdown.includes("# Project structure\n\nTurned off by the user."),
+  );
   assert.ok(!markdown.includes("src/a.ts"));
   assert.ok(!markdown.includes("## Project root directory name"));
 });
@@ -476,7 +478,9 @@ test("buildMarkdown adds project-specific instructions and skills inside AI inst
   });
 
   const aiAt = markdown.indexOf("# AI instructions");
-  const projectAt = markdown.indexOf("## Project specific instructions from user");
+  const projectAt = markdown.indexOf(
+    "## Project specific instructions from user",
+  );
   assert.ok(aiAt >= 0);
   assert.ok(projectAt > aiAt);
   assert.ok(markdown.includes("## Project rules"));
@@ -571,4 +575,29 @@ test("buildMarkdown removes HTML comments from configured AI instructions", () =
     markdown.includes("# Project structure\n\nTurned off by the user."),
   );
   assert.doesNotMatch(markdown, /<!--|hidden metadata|inline note/);
+});
+
+test("buildMarkdown omits trailing newlines with or without Prompt", () => {
+  const withPrompt = buildMarkdown({
+    allFiles: [],
+    attachedFiles: [],
+    fileContents: {},
+    includeStructure: false,
+    includeDiffFormat: false,
+    includeFiles: false,
+    includePromptTail: true,
+  });
+  const withoutPrompt = buildMarkdown({
+    allFiles: [],
+    attachedFiles: [],
+    fileContents: {},
+    includeStructure: false,
+    includeDiffFormat: false,
+    includeFiles: false,
+    includePromptTail: false,
+  });
+
+  assert.ok(withPrompt.endsWith("# Prompt"));
+  assert.ok(!withPrompt.endsWith("\n"));
+  assert.ok(!withoutPrompt.endsWith("\n"));
 });
