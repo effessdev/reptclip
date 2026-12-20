@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const source = readFileSync(resolve(__dirname, "getHtml.ts"), "utf8");
+const source = readFileSync(resolve(__dirname, "panel.html"), "utf8");
 
 test("provider reports status in the webview instead of VS Code notifications", () => {
   const provider = readFileSync(

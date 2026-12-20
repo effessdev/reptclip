@@ -19,7 +19,7 @@ async function main() {
     outdir: "dist",
     external: ["vscode"],
     logLevel: "info",
-    loader: { ".md": "text" },
+    loader: { ".md": "text", ".html": "text" },
   });
 
   if (watch) {
