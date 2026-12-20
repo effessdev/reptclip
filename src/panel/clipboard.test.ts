@@ -56,18 +56,18 @@ test("copyToClipboard adds the output header and normalizes trailing newlines", 
   ]) {
     lastWrittenText = undefined;
     await copyToClipboard(input);
-    assert.equal(lastWrittenText, "# ReptClip output\n\nabc\n\n");
+    assert.equal(lastWrittenText, "# ReptClip output\n\nabc\n\n#Prompt\n\n");
   }
 });
 
 test("copyToClipboard preserves internal newlines and only trims trailing LF", async () => {
   lastWrittenText = undefined;
   await copyToClipboard("a\n\nb\r\n\n");
-  assert.equal(lastWrittenText, "# ReptClip output\n\na\n\nb\r\n\n");
+  assert.equal(lastWrittenText, "# ReptClip output\n\na\n\nb\r\n\n#Prompt\n\n");
 });
 
 test("copyToClipboard adds the header to empty output", async () => {
   lastWrittenText = undefined;
   await copyToClipboard("");
-  assert.equal(lastWrittenText, "# ReptClip output\n\n\n\n");
+  assert.equal(lastWrittenText, "# ReptClip output\n\n\n\n#Prompt\n\n");
 });
