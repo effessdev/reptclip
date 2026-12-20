@@ -2,6 +2,42 @@
 
 Selected highlights; dates are the tagged commits' dates. Directly linked commits are by [EffessDev](https://github.com/effessdev); PR authors are named below.
 
+## [v6.1.0](https://github.com/effessdev/reptclip-vscode/compare/v6.0.0...acc4d9858adc8ac0ba24c129b4145471349fa350) - 2026-12-20
+
+### Added
+
+- add confirmation on reset access token
+- add warning
+- create MCP menu
+- optional MCP server so AI tools can work on the project directly by @hanzlabaig-dev in [#60](https://github.com/effessdev/reptclip/pull/60)
+
+### Fixed
+
+- fix breakpoint value
+
+### Changed
+
+- MCP button
+- update MCP dropdown
+
+### Docs
+
+- comment out Cursor app
+
+### Chore
+
+- change to modal
+- move connect action to dropdown
+- update connect prompt
+- update prompt
+- fix tests
+- update UI for sidebar and narrow panel
+- remove notification
+- re-organize CSS
+- update mcp button style
+- fix test
+- put html in .html file instead of getHtml.ts
+
 ## [v6.0.0](https://github.com/effessdev/reptclip-vscode/compare/v5.1.1...1d143353b869d8546acb11d4543b62c31bd2147e) - 2026-12-19
 
 ### Added
