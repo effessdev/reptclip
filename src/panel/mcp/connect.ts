@@ -175,8 +175,13 @@ async function connectWebApp(info: ConnectionInfo): Promise<void> {
   await save("allowTokenInUrl", true);
   await copyToClipboard(`https://${host}/mcp/${info.token}`);
 
-  void vscode.window.showInformationMessage(
-    "MCP URL copied. In your chatbot, add a custom MCP connector/server, paste the URL, and choose no authentication.",
+  await vscode.window.showInformationMessage(
+    "MCP URL copied",
+    {
+      modal: true,
+      detail:
+        "In your chatbot, add a custom MCP connector/server, paste the URL, and choose no authentication. Keep the URL private because it contains your access token.",
+    },
   );
 }
 
