@@ -90,7 +90,8 @@ export type HostToWebviewMessage =
       exclude: boolean[];
     }
   | { type: "moreContextProgress"; percent: number }
-  | { type: "runProgress"; text: string };
+  | { type: "runProgress"; text: string }
+  | { type: "mcpState"; running: boolean };
 
 /** Context detail level chosen next to the "Initial Context" button. */
 export type RunMode = "strict" | "normal" | "lazy";
@@ -106,4 +107,5 @@ export type WebviewToHostMessage =
   | { type: "redo" }
   | { type: "suggest"; requestId: number; prefix: string }
   | { type: "highlight"; requestId: number; attach: string; exclude: string }
+  | { type: "toggleMcp" }
   | { type: "ready" };

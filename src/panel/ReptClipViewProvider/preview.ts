@@ -509,13 +509,41 @@ export function hasPendingPreview(rootDir: string): boolean {
   return pendings.has(rootDir);
 }
 
-/** Applies the pending preview here, exactly as the Apply button does. */
-export function approvePendingPreview(rootDir: string): boolean {
-  if (!pendings.has(rootDir)) {
+/** The session of this folder's pending preview, if one is waiting. */
+export function pendingPreviewSession(rootDir: string): number | undefined {
+  return pendings.get(rootDir)?.session;
+}
+
+/**
+ * Applies the pending preview here, exactly as the Apply button does. A caller
+ * that holds an older notification passes the `session` it was shown for, so a
+ * stale click cannot decide a later preview.
+ */
+export function approvePendingPreview(
+  rootDir: string,
+  session?: number,
+): boolean {
+  const pending = pendings.get(rootDir);
+  if (
+    pending === undefined ||
+    (session !== undefined && pending.session !== session)
+  ) {
     return false;
   }
   settle(rootDir, true);
   return true;
+}
+
+/**
+ * Cancels the pending preview, e.g. when the caller that asked for it left.
+ * With `session`, only that preview is cancelled.
+ */
+export function cancelPendingPreview(rootDir: string, session?: number): void {
+  const pending = pendings.get(rootDir);
+  if (session !== undefined && pending?.session !== session) {
+    return;
+  }
+  settle(rootDir, false);
 }
 
 type PendingListener = (rootDir: string, pending: boolean) => void;
