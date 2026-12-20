@@ -23,6 +23,7 @@
     mcpGroup: document.getElementById("mcpGroup"),
     mcpMenuBtn: document.getElementById("mcpMenuBtn"),
     mcpMenu: document.getElementById("mcpMenu"),
+    mcpConnectBtn: document.getElementById("mcpConnectBtn"),
     executeBtn: document.getElementById("executeBtn"),
     undoBtn: document.getElementById("undoBtn"),
     redoBtn: document.getElementById("redoBtn"),
@@ -463,6 +464,11 @@
 
   els.mcpMenu.querySelectorAll?.(".run-mode-item").forEach((item) => {
     item.addEventListener("click", closeMcpMenu);
+  });
+
+  els.mcpConnectBtn.addEventListener("click", () => {
+    closeMcpMenu();
+    vscode.postMessage({ type: "connectMcp" });
   });
 
   document.addEventListener("click", (event) => {

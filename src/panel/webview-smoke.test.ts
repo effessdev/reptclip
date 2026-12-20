@@ -265,6 +265,11 @@ test("the MCP actions chevron opens and closes its button menu", () => {
   el("mcpMenuBtn").dispatch("click", { stopPropagation() {} });
   assert.equal(el("mcpMenu").hidden, true);
   assert.equal(el("mcpMenuBtn").getAttribute("aria-expanded"), "false");
+
+  webview.sent.length = 0;
+  el("mcpConnectBtn").dispatch("click");
+  assert.equal(el("mcpMenu").hidden, true);
+  assert.deepEqual(plain(webview.sent.at(-1)), { type: "connectMcp" });
 });
 
 test("a pending preview turns Execute into Apply and locks the other actions", () => {

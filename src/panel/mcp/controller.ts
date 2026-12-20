@@ -105,7 +105,7 @@ export class McpController implements vscode.Disposable {
       }
       const rootDir = await this.pickFolder(quiet);
       if (rootDir) {
-        await this.listen(rootDir, quiet);
+        await this.listen(rootDir);
       }
     });
   }
@@ -137,7 +137,7 @@ export class McpController implements vscode.Disposable {
       this.server = undefined;
       this.statusItem?.dispose();
       this.statusItem = undefined;
-      await this.listen(this.rootDir, true);
+      await this.listen(this.rootDir);
     });
   }
 
@@ -186,7 +186,7 @@ export class McpController implements vscode.Disposable {
     return path.join(this.context.globalStorageUri.fsPath, "mcp-stdio.js");
   }
 
-  private async listen(rootDir: string, quiet: boolean): Promise<void> {
+  private async listen(rootDir: string): Promise<void> {
     const config = settings();
     const port = config.get<number>("port", DEFAULT_PORT);
     this.starting = rootDir;
@@ -232,15 +232,6 @@ export class McpController implements vscode.Disposable {
     await this.installBridge();
     this.showStatus(rootDir);
     this.notify();
-    if (!quiet) {
-      const connect = "Connect AI tool";
-      void vscode.window
-        .showInformationMessage(
-          `ReptClip MCP server is running for "${path.basename(rootDir)}" at ${this.server.url}`,
-          connect,
-        )
-        .then((choice) => (choice === connect ? this.connect() : undefined));
-    }
   }
 
   private async installBridge(): Promise<void> {
@@ -297,7 +288,7 @@ export class McpController implements vscode.Disposable {
   }
 
   /** Starts the server if needed, then runs the guided setup. */
-  private async connect(): Promise<void> {
+  async connect(): Promise<void> {
     await this.start(true);
     if (!this.server) {
       void vscode.window.showWarningMessage(

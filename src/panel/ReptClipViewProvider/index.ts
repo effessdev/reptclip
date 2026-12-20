@@ -28,6 +28,7 @@ import type { PanelLink } from "../mcp/backend";
 export interface McpToggle {
   isRunning(): boolean;
   toggle(): Promise<void>;
+  connect(): Promise<void>;
   onChange(listener: (running: boolean) => void): vscode.Disposable;
 }
 
@@ -263,6 +264,11 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
 
           case "toggleMcp": {
             await this.mcp?.toggle();
+            return;
+          }
+
+          case "connectMcp": {
+            await this.mcp?.connect();
             return;
           }
 

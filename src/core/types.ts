@@ -108,4 +108,5 @@ export type WebviewToHostMessage =
   | { type: "suggest"; requestId: number; prefix: string }
   | { type: "highlight"; requestId: number; attach: string; exclude: string }
   | { type: "toggleMcp" }
+  | { type: "connectMcp" }
   | { type: "ready" };
