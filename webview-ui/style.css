@@ -668,7 +668,8 @@ button#mcpBtn {
   background: transparent;
   color: var(--vscode-descriptionForeground);
   border: 1px solid var(--vscode-widget-border, #45494e);
-  border-radius: 2px;
+  border-right: 0;
+  border-radius: 2px 0 0 2px;
   width: 70px;
   height: 28px;
   cursor: pointer;
@@ -681,7 +682,7 @@ button#mcpBtn {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 0;
   flex: 0 0 auto;
   min-width: 0;
 }
@@ -697,7 +698,9 @@ button#mcpBtn {
   background: transparent;
   color: var(--vscode-descriptionForeground);
   border: 1px solid var(--vscode-widget-border, #45494e);
-  border-radius: 2px;
+  border-left: 1px solid
+    color-mix(in srgb, var(--vscode-descriptionForeground) 20%, transparent);
+  border-radius: 0 2px 2px 0;
   cursor: pointer;
   font-family: inherit;
 }
