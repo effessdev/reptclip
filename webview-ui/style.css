@@ -412,7 +412,7 @@ body.hide-exclude-field .pattern-column--attach {
 
 button#runBtn,
 button#runModeBtn,
-button#executeBtn,
+button#watchBtn,
 button#undoBtn,
 button#redoBtn {
   background: var(--vscode-button-background);
@@ -467,17 +467,16 @@ button#runModeBtn.open .run-mode-caret {
   transform: rotate(180deg);
 }
 
-/* Fixed so the bar doesn't shift when labels change ("Execute Block" <->
-   "Apply") or the detail-mode letter changes. */
+/* Fixed so the bar doesn't shift when labels or the detail-mode letter change. */
 button#runBtn {
   width: 104px;
 }
-button#executeBtn {
+button#watchBtn {
   width: 104px;
 }
 
 button#runBtn,
-button#executeBtn {
+button#watchBtn {
   padding: 6px 0;
   text-align: center;
 }
@@ -516,13 +515,13 @@ button#redoBtn svg {
 
 button#runBtn:hover,
 button#runModeBtn:hover,
-button#executeBtn:hover,
+button#watchBtn:hover,
 button#undoBtn:hover,
 button#redoBtn:hover {
   background: var(--vscode-button-hoverBackground);
 }
 
-button#executeBtn,
+button#watchBtn,
 button#undoBtn,
 button#redoBtn {
   /* Blends foreground into the secondary color since it's often too
@@ -535,7 +534,7 @@ button#redoBtn {
   color: var(--vscode-button-secondaryForeground, #ffffff);
 }
 
-button#executeBtn:hover,
+button#watchBtn:hover,
 button#undoBtn:hover,
 button#redoBtn:hover {
   background: color-mix(
@@ -547,7 +546,7 @@ button#redoBtn:hover {
 
 button#runBtn:disabled,
 button#runModeBtn:disabled,
-button#executeBtn:disabled,
+button#watchBtn:disabled,
 button#undoBtn:disabled,
 button#redoBtn:disabled {
   opacity: 0.5;
@@ -677,6 +676,10 @@ button#mcpBtn {
   white-space: nowrap;
 }
 
+button#watchBtn {
+  border: 1px solid var(--vscode-widget-border, #45494e);
+}
+
 .mcp-group {
   position: relative;
   display: flex;
@@ -732,7 +735,8 @@ button#mcpBtn {
   line-height: 1.15;
 }
 
-button#mcpBtn[aria-pressed="true"] {
+button#mcpBtn[aria-pressed="true"],
+button#watchBtn[aria-pressed="true"] {
   color: var(--vscode-foreground);
   border-color: var(--vscode-focusBorder, #007fd4);
 }
@@ -926,7 +930,7 @@ button#mcpBtn[aria-pressed="true"] {
     margin-left: 0;
   }
 
-  /* Initial Context (run-group) and Execute Block wrap onto their own
+  /* Initial Context (run-group) and clipboard controls wrap onto their own
      row below actions-tools, splitting its width evenly. */
   .actions .run-group {
     flex: 1 1 0;
@@ -943,7 +947,7 @@ button#mcpBtn[aria-pressed="true"] {
     text-align: center;
   }
 
-  .actions button#executeBtn {
+  .actions button#watchBtn {
     flex: 1 1 0;
     width: auto;
     min-width: 0;
@@ -956,14 +960,14 @@ button#mcpBtn[aria-pressed="true"] {
 /* 11. Sidebar breakpoint (media query) */
 
 @media (max-width: 320px) {
-  /* Initial Context (run-group) and Execute Block stack top to bottom
+  /* Initial Context (run-group) and clipboard controls stack top to bottom
      instead of splitting the row. */
   .actions .run-group {
     flex: 0 0 auto;
     width: 100%;
   }
 
-  .actions button#executeBtn {
+  .actions button#watchBtn {
     flex: 0 0 auto;
     width: 100%;
   }

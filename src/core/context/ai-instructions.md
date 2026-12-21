@@ -112,7 +112,7 @@ Rules:
 
 ## After creating either block
 
-Prompt the user to copy the block, click "Execute Block" in the ReptClip tab (which copies the output to their clipboard), and paste the output back. Help them if they're new to the extension.
+Prompt the user to click "Start" in the ReptClip tab once, then copy the block; ReptClip watches the clipboard and runs it automatically. Ask them to paste the output back to continue. Help them if they're new to the extension.
 
 ## Output blocks as code
 

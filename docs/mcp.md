@@ -90,7 +90,7 @@ turning editing on and keep an eye on VS Code.
 
 You can also type into the proposed side of the diff before you click Apply. The
 AI tool is told that you changed it, so it reads the file again before editing
-further. Unlike Execute Block, a failed edit is not skipped
+further. Unlike clipboard-watched Write Blocks, a failed edit is not skipped
 (`reptclip.collectFailedCommands` does not apply here): the whole change is
 refused and the AI is told why, so it can try again.
 
@@ -204,7 +204,7 @@ AI tool ──stdio─▶ mcp-stdio.ts ┘        │
                                         │
                                 panel/mcp/backend.ts   dialogs, approval, Undo
                                         │
-                        the same read and write pipelines as Execute Block
+                        the same read and write pipelines used by clipboard watching
 ```
 
 `panel/mcp/controller.ts` owns the commands and token,

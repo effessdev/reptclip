@@ -53,7 +53,7 @@ export function captureBuffers(
         }
         if (target?.isClosed === true) {
           throw new Error(
-            "A file with unsaved changes was closed while the diff was being prepared, so nothing was applied. Copy the block again, then run Execute again.",
+            "A file with unsaved changes was closed while the diff was being prepared, so nothing was applied. Update and copy the block again.",
           );
         }
       }
@@ -77,7 +77,7 @@ export function captureBuffers(
       for (const document of affected) {
         if (versions.get(document.uri.toString()) !== document.version) {
           throw new Error(
-            "A file changed while the diff was being prepared, so nothing was applied. Copy the block again, then run Execute again.",
+            "A file changed while the diff was being prepared, so nothing was applied. Update and copy the block again.",
           );
         }
       }

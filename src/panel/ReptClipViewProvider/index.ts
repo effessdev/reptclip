@@ -34,13 +34,19 @@ export interface McpToggle {
   onChange(listener: (running: boolean) => void): vscode.Disposable;
 }
 
+export interface ClipboardWatcherToggle {
+  isRunning(): boolean;
+  toggle(): void;
+  onChange(listener: (running: boolean) => void): () => void;
+}
+
 /** Shown when a panel action is refused because a preview waits for a decision. */
 const PREVIEW_OPEN = "A preview is open: click Apply or Cancel first.";
 
 /**
- * Counts write blocks in flight. A counter, not a flag: two Execute clicks are
- * allowed and queue on the apply lock, so the first completion must not clear
- * the busy state for the second.
+ * Counts write blocks in flight. A counter, not a flag: overlapping requests
+ * queue on the apply lock, so the first completion must not clear the busy
+ * state for the second.
  */
 export function createWriteCounter(): {
   enter(): void;
@@ -81,7 +87,10 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
   /** Set after construction; absent in hosts without the MCP server. */
   private mcp: McpToggle | undefined;
 
-  /** Refreshes the open panel's Undo/Redo and Apply buttons. */
+  /** Clipboard monitoring is opt-in and outlives the panel view. */
+  private clipboardWatcher: ClipboardWatcherToggle | undefined;
+
+  /** Refreshes the open panel's Undo/Redo and context-action buttons. */
   private refreshPanel: ((rootDir: string) => void) | undefined;
 
   /** Receives status updates from background clipboard executions when open. */
@@ -90,7 +99,7 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
   /** Latest panel controls, keyed by the project whose view supplied them. */
   private currentUiState: { rootDir: string; state: UiState } | undefined;
 
-  /** Prevents clipboard monitoring from replaying a block the panel just ran. */
+  /** Prevents clipboard monitoring from replaying a block already accepted. */
   private lastExecutedClipboardBlock:
     | { rootDir: string; text: string }
     | undefined;
@@ -111,6 +120,10 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
 
   attachMcp(mcp: McpToggle): void {
     this.mcp = mcp;
+  }
+
+  attachClipboardWatcher(watcher: ClipboardWatcherToggle): void {
+    this.clipboardWatcher = watcher;
   }
 
   async executeClipboardBlock(
@@ -228,8 +241,12 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
     const mcpListener = this.mcp?.onChange((running) =>
       post({ type: "mcpState", running }),
     );
+    const clipboardListener = this.clipboardWatcher?.onChange((running) =>
+      post({ type: "clipboardState", running }),
+    );
     webviewView.onDidDispose(() => {
       mcpListener?.dispose();
+      clipboardListener?.();
       if (this.currentPost === post) {
         this.currentPost = undefined;
       }
@@ -351,6 +368,12 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
             if (this.mcp) {
               post({ type: "mcpState", running: this.mcp.isRunning() });
             }
+            if (this.clipboardWatcher) {
+              post({
+                type: "clipboardState",
+                running: this.clipboardWatcher.isRunning(),
+              });
+            }
             return;
           }
 
@@ -372,6 +395,11 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
 
           case "toggleMcp": {
             await this.mcp?.toggle();
+            return;
+          }
+
+          case "toggleClipboardWatcher": {
+            this.clipboardWatcher?.toggle();
             return;
           }
 

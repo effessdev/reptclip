@@ -23,7 +23,7 @@ export interface ExecuteOptions {
 }
 
 /**
- * Handles the single "Execute" button. The clipboard is exactly one block:
+ * Handles one clipboard block:
  * a `block-type: read` or `block-type: write` header decides which existing
  * pipeline the rest of the clipboard runs through (cat/outline/grep/read-lines, or
  * Search/Replace diffs) — never both at once.

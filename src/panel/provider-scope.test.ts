@@ -336,17 +336,17 @@ const block = (file: string, search: string, replace: string) =>
 
 const state = { pattern: "*.ts", gitignore: true, diffFormat: true };
 
-/** Clipboard content for the Execute button: a write block with its header. */
+/** Clipboard content for a write-block request, including its header. */
 const writeBlock = (file: string, search: string, replace: string) =>
   `block-type: write\n${block(file, search, replace)}`;
 
-/** One click on the Execute button. */
+/** One execute message from the webview. */
 const execute = () => handler!({ type: "execute", state });
 
 const { hasPendingPreview } =
   require("./ReptClipViewProvider/preview") as typeof import("./ReptClipViewProvider/preview");
 
-/** Waits until the preview is registered, i.e. the diff and the Apply button. */
+/** Waits until the preview is registered, i.e. the diff and its Apply action. */
 async function waitForPreview(root: string): Promise<void> {
   for (let i = 0; i < 100 && !hasPendingPreview(root); i += 1) {
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -709,7 +709,7 @@ test("clipboard-watched read blocks execute through the normal read pipeline", a
   assert.match(clipboardWrites.at(-1) ?? "", /watch-read/);
 });
 
-test("clipboard monitoring does not repeat a block already run manually", async () => {
+test("clipboard monitoring does not repeat a block already run by the panel", async () => {
   const root = await makeRoot("reptclip-watch-manual-");
   const file = path.join(root, "a.txt");
   await fs.writeFile(file, "one\n", "utf8");

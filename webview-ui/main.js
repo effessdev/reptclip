@@ -25,7 +25,7 @@
     mcpMenu: document.getElementById("mcpMenu"),
     mcpConnectBtn: document.getElementById("mcpConnectBtn"),
     mcpResetTokenBtn: document.getElementById("mcpResetTokenBtn"),
-    executeBtn: document.getElementById("executeBtn"),
+    watchBtn: document.getElementById("watchBtn"),
     undoBtn: document.getElementById("undoBtn"),
     redoBtn: document.getElementById("redoBtn"),
     mcpBtn: document.getElementById("mcpBtn"),
@@ -236,21 +236,27 @@
   // The host reads the clipboard (the webview sandbox has no clipboard
   // access), reads its block-type header, and runs it through the matching
   // pipeline (cat/outline/grep/read-lines, or Search/Replace diffs).
-  // The panel is the decision surface for a preview: Execute becomes Apply,
-  // and the other actions are disabled until the decision is made.
+  // The run button becomes Apply while a write preview is pending. Its fixed
+  // width keeps the action bar layout stable across the label change.
   let previewPending = false;
   let workspaceOpen = false;
+  let clipboardRunning = false;
   let undoAvailable = false;
   let redoAvailable = false;
 
   function refreshActions() {
-    els.executeBtn.textContent = previewPending ? "Apply" : "Execute Block";
-    els.runBtn.disabled = !workspaceOpen || previewPending;
+    els.watchBtn.textContent = clipboardRunning ? "Stop" : "Start";
+    els.watchBtn.title = clipboardRunning
+      ? "Stop watching the clipboard for ReptClip blocks"
+      : "Start watching the clipboard for ReptClip blocks";
+    els.watchBtn.setAttribute("aria-pressed", String(clipboardRunning));
+    els.watchBtn.disabled = !workspaceOpen && !clipboardRunning;
+    els.runBtn.textContent = previewPending ? "Apply" : "Initial Context";
+    els.runBtn.disabled = !workspaceOpen;
     els.runModeBtn.disabled = !workspaceOpen || previewPending;
     if (els.runModeBtn.disabled) {
       closeRunModeMenu();
     }
-    els.executeBtn.disabled = !workspaceOpen;
     els.undoBtn.disabled = !workspaceOpen || !undoAvailable || previewPending;
     els.redoBtn.disabled = !workspaceOpen || !redoAvailable || previewPending;
   }
@@ -494,15 +500,6 @@
       openMcpMenu();
     }
   });
-
-  function execute() {
-    if (previewPending) {
-      vscode.postMessage({ type: "applyPreview" });
-      return;
-    }
-    setStatus("Working…");
-    vscode.postMessage({ type: "execute", state: currentState() });
-  }
 
   function undo() {
     setStatus("Undoing…");
@@ -845,8 +842,16 @@
     persist();
   });
 
-  els.runBtn.addEventListener("click", run);
-  els.executeBtn.addEventListener("click", execute);
+  els.runBtn.addEventListener("click", () => {
+    if (previewPending) {
+      vscode.postMessage({ type: "applyPreview" });
+      return;
+    }
+    run();
+  });
+  els.watchBtn.addEventListener("click", () =>
+    vscode.postMessage({ type: "toggleClipboardWatcher" }),
+  );
   els.undoBtn.addEventListener("click", undo);
   els.redoBtn.addEventListener("click", redo);
   // The host owns the server; the button only asks and then shows its answer.
@@ -901,6 +906,12 @@
     if (message.type === "mcpState") {
       els.mcpBtn.textContent = message.running ? "MCP: on" : "MCP: off";
       els.mcpBtn.setAttribute("aria-pressed", String(!!message.running));
+      return;
+    }
+
+    if (message.type === "clipboardState") {
+      clipboardRunning = !!message.running;
+      refreshActions();
       return;
     }
 

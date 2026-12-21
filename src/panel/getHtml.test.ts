@@ -26,11 +26,11 @@ test("status starts with the copy instructions", () => {
   );
 });
 
-test("the buffer-change message names the Execute button", () => {
+test("the buffer-change message asks for a fresh block", () => {
   const buffers = readFileSync(
     resolve(__dirname, "ReptClipViewProvider/buffers.ts"),
     "utf8",
   );
-  assert.match(buffers, /Copy the block again, then run Execute again/);
+  assert.match(buffers, /Update and copy the block again/);
   assert.doesNotMatch(buffers, /Run Apply Diffs again/);
 });

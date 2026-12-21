@@ -239,7 +239,8 @@ test("the webview boots, asks for its bridge and renders the first state", () =>
   assert.equal(el("files").checked, false);
   assert.equal(el("warning").hidden, true, "a workspace is open");
   assert.equal(el("runBtn").disabled, false);
-  assert.equal(el("executeBtn").disabled, false);
+  assert.equal(el("watchBtn").disabled, false);
+  assert.equal(el("watchBtn").textContent, "Start");
   assert.equal(el("undoBtn").disabled, true, "nothing to undo yet");
   assert.equal(el("redoBtn").disabled, true);
 
@@ -278,30 +279,22 @@ test("the MCP actions chevron opens and closes its button menu", () => {
   assert.deepEqual(plain(webview.sent.at(-1)), { type: "resetMcpToken" });
 });
 
-test("a pending preview turns Execute into Apply and locks the other actions", () => {
+test("a pending preview changes Initial Context to Apply without changing watcher state", () => {
   const webview = boot();
   webview.toWebview({ ...INIT, canUndo: true, canRedo: true });
   const el = (id: string) => webview.elements.get(id)!;
-  assert.equal(
-    el("executeBtn").textContent,
-    "Execute Block",
-    "the button carries the full label",
-  );
+  webview.toWebview({ type: "clipboardState", running: true });
+  assert.equal(el("watchBtn").textContent, "Stop");
+  assert.equal(el("watchBtn").getAttribute("aria-pressed"), "true");
+  assert.equal(el("runBtn").textContent, "Initial Context");
   assert.equal(el("undoBtn").disabled, false);
   assert.equal(el("runBtn").disabled, false);
 
   webview.toWebview({ type: "previewState", pending: true });
-  assert.equal(
-    el("executeBtn").textContent,
-    "Apply",
-    "the panel offers the decision",
-  );
-  assert.equal(
-    el("executeBtn").disabled,
-    false,
-    "Apply itself stays clickable",
-  );
-  assert.equal(el("runBtn").disabled, true, "context generation is locked too");
+  assert.equal(el("watchBtn").textContent, "Stop");
+  assert.equal(el("watchBtn").getAttribute("aria-pressed"), "true");
+  assert.equal(el("runBtn").textContent, "Apply");
+  assert.equal(el("runBtn").disabled, false, "Apply stays clickable");
   assert.equal(
     el("undoBtn").disabled,
     true,
@@ -314,15 +307,12 @@ test("a pending preview turns Execute into Apply and locks the other actions", (
   );
 
   webview.sent.length = 0;
-  el("executeBtn").dispatch("click");
+  el("runBtn").dispatch("click");
   assert.deepEqual(plain(webview.sent.at(-1)), { type: "applyPreview" });
 
   webview.toWebview({ type: "previewState", pending: false });
-  assert.equal(
-    el("executeBtn").textContent,
-    "Execute Block",
-    "the full label survives the switch",
-  );
+  assert.equal(el("watchBtn").textContent, "Stop");
+  assert.equal(el("runBtn").textContent, "Initial Context");
   assert.equal(
     el("undoBtn").disabled,
     false,
@@ -331,18 +321,16 @@ test("a pending preview turns Execute into Apply and locks the other actions", (
   assert.equal(el("status").textContent, "", "the apply hint is cleared");
 });
 
-test("a panel opened during a preview starts in Apply", () => {
+test("a panel opened during a preview shows Apply on the context button", () => {
   const webview = boot();
   webview.toWebview({ ...INIT, previewPending: true, canUndo: true });
   const el = (id: string) => webview.elements.get(id)!;
 
-  assert.equal(
-    el("executeBtn").textContent,
-    "Apply",
-    "the host state wins over the default label",
-  );
+  assert.equal(el("watchBtn").textContent, "Start");
+  assert.equal(el("runBtn").textContent, "Apply");
   assert.equal(el("undoBtn").disabled, true);
-  assert.equal(el("runBtn").disabled, true);
+  assert.equal(el("runBtn").disabled, false);
+  assert.equal(el("runModeBtn").disabled, true);
 });
 
 test("the buttons post the state the host expects", () => {
@@ -364,9 +352,10 @@ test("the buttons post the state the host expects", () => {
   assert.match(el("status").textContent, /Working/);
 
   webview.sent.length = 0;
-  el("executeBtn").dispatch("click");
-  assert.equal(webview.sent.at(-1).type, "execute");
-  assert.match(el("status").textContent, /Working/);
+  el("watchBtn").dispatch("click");
+  assert.deepEqual(plain(webview.sent.at(-1)), {
+    type: "toggleClipboardWatcher",
+  });
 
   webview.sent.length = 0;
   el("undoBtn").dispatch("click");
@@ -419,7 +408,7 @@ test("an empty workspace disables the actions and shows the warning", () => {
 
   assert.equal(el("warning").hidden, false);
   assert.equal(el("runBtn").disabled, true);
-  assert.equal(el("executeBtn").disabled, true);
+  assert.equal(el("watchBtn").disabled, true);
   // No highlight request without a workspace.
   assert.equal(
     webview.sent.some((message) => message.type === "highlight"),

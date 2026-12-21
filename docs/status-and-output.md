@@ -26,7 +26,7 @@ and its **output sinks**.
 - **Enter in attach/exclude box, while generating**
   - Status: `Copying files…` (transient)
   - Output: None (pending)
-- **Execute Block clicked, while running**
+- **A copied block is being processed**
   - Status: `Working…` (transient)
   - Output: None (pending)
 - **Undo clicked**

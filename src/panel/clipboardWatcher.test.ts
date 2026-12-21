@@ -10,7 +10,6 @@ test("clipboard watcher ignores its initial contents and only runs new blocks on
   const executed: string[] = [];
   const watcher = new ClipboardWatcher({
     readClipboard: async () => text,
-    isEnabled: () => true,
     executeBlock: async (block) => {
       executed.push(block);
       return "started";
@@ -19,6 +18,7 @@ test("clipboard watcher ignores its initial contents and only runs new blocks on
   });
 
   try {
+    watcher.setRunning(true);
     await watcher.pollNow();
     assert.deepEqual(executed, []);
 
@@ -41,7 +41,6 @@ test("clipboard watcher retries deferred blocks and remembers started ones", asy
   let attempts = 0;
   const watcher = new ClipboardWatcher({
     readClipboard: async () => text,
-    isEnabled: () => true,
     executeBlock: async () => {
       attempts += 1;
       return attempts === 1 ? "deferred" : "started";
@@ -50,6 +49,7 @@ test("clipboard watcher retries deferred blocks and remembers started ones", asy
   });
 
   try {
+    watcher.setRunning(true);
     await watcher.pollNow();
     text = readBlock;
     await watcher.pollNow();
@@ -61,13 +61,11 @@ test("clipboard watcher retries deferred blocks and remembers started ones", asy
   }
 });
 
-test("clipboard watcher does not monitor while disabled", async () => {
-  let enabled = false;
+test("clipboard watcher stops and ignores the clipboard contents present on restart", async () => {
   let text = "";
   const executed: string[] = [];
   const watcher = new ClipboardWatcher({
     readClipboard: async () => text,
-    isEnabled: () => enabled,
     executeBlock: async (block) => {
       executed.push(block);
       return "started";
@@ -78,11 +76,18 @@ test("clipboard watcher does not monitor while disabled", async () => {
   try {
     text = readBlock;
     await watcher.pollNow();
-    enabled = true;
+    assert.deepEqual(executed, []);
+
+    watcher.setRunning(true);
     await watcher.pollNow();
     assert.deepEqual(executed, []);
 
     text = writeBlock;
+    await watcher.pollNow();
+    assert.deepEqual(executed, [writeBlock]);
+
+    watcher.setRunning(false);
+    text = readBlock;
     await watcher.pollNow();
     assert.deepEqual(executed, [writeBlock]);
   } finally {

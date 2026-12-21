@@ -515,9 +515,9 @@ export function pendingPreviewSession(rootDir: string): number | undefined {
 }
 
 /**
- * Applies the pending preview here, exactly as the Apply button does. A caller
- * that holds an older notification passes the `session` it was shown for, so a
- * stale click cannot decide a later preview.
+ * Applies the pending preview here, exactly as the panel's Apply action does.
+ * A caller that holds an older notification passes the `session` it was shown
+ * for, so a stale click cannot decide a later preview.
  */
 export function approvePendingPreview(
   rootDir: string,
@@ -729,7 +729,7 @@ export async function showPreview(
   }
 
   // The panel and the status bar are the decision surfaces; a toast would
-  // duplicate the Apply button the webview already shows.
+  // duplicate the Apply action the webview already shows.
   const approved = await decision;
   if (!approved) {
     return "cancel";

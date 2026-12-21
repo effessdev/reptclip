@@ -75,7 +75,7 @@ export type WritePrompts = Omit<
   beforeCommit?(): void;
 };
 
-/** The dialogs and preview the panel's Execute button uses. */
+/** The dialogs and preview used by clipboard-watched write blocks. */
 export function createWritePrompts(rootDir: string): WritePrompts {
   return {
     // Skipped commands are reported back (see `formatFailedCommands`) rather
@@ -150,7 +150,7 @@ export function createWritePrompts(rootDir: string): WritePrompts {
 /**
  * The whole write transaction: the "already applied" check, the buffer
  * snapshot, the edit, the fingerprint and the undo checkpoint, all inside the
- * per-project lock. Shared by the Execute button and the MCP server.
+ * per-project lock. Shared by clipboard-watched write blocks and the MCP server.
  */
 export async function commitWriteBlock(
   rootDir: string,

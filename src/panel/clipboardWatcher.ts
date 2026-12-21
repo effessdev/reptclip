@@ -5,7 +5,6 @@ export type ClipboardExecutionAttempt = "started" | "deferred";
 
 export interface ClipboardWatcherOptions {
   readClipboard(): Promise<string>;
-  isEnabled(): boolean;
   executeBlock(text: string): Promise<ClipboardExecutionAttempt>;
   pollIntervalMs?: number;
 }
@@ -19,6 +18,9 @@ function isExecuteBlock(text: string): boolean {
 export class ClipboardWatcher {
   private readonly timer: ReturnType<typeof setInterval>;
   private polling: Promise<void> | undefined;
+  private readonly listeners = new Set<(running: boolean) => void>();
+  private running = false;
+  private generation = 0;
   private initialized = false;
   private lastObservedText: string | undefined;
   private lastExecutedText: string | undefined;
@@ -26,11 +28,41 @@ export class ClipboardWatcher {
   private lastErrorMessage: string | undefined;
 
   constructor(private readonly options: ClipboardWatcherOptions) {
-    void this.pollNow();
     this.timer = setInterval(
       () => void this.pollNow(),
       options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
     );
+  }
+
+  isRunning(): boolean {
+    return this.running;
+  }
+
+  setRunning(running: boolean): void {
+    if (this.running === running) {
+      return;
+    }
+
+    this.running = running;
+    this.generation += 1;
+    this.initialized = false;
+    this.lastObservedText = undefined;
+    this.pendingText = undefined;
+    for (const listener of this.listeners) {
+      listener(running);
+    }
+    if (running) {
+      void this.pollNow();
+    }
+  }
+
+  toggle(): void {
+    this.setRunning(!this.running);
+  }
+
+  onChange(listener: (running: boolean) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
   }
 
   pollNow(): Promise<void> {
@@ -52,14 +84,15 @@ export class ClipboardWatcher {
 
   private async poll(): Promise<void> {
     try {
-      if (!this.options.isEnabled()) {
-        this.initialized = false;
-        this.lastObservedText = undefined;
-        this.pendingText = undefined;
+      if (!this.running) {
         return;
       }
 
+      const generation = this.generation;
       const text = await this.options.readClipboard();
+      if (!this.running || generation !== this.generation) {
+        return;
+      }
       if (!this.initialized) {
         this.initialized = true;
         this.lastObservedText = text;
@@ -79,10 +112,14 @@ export class ClipboardWatcher {
         return;
       }
 
-      const attempt = await this.options.executeBlock(this.pendingText);
+      const pendingText = this.pendingText;
+      const attempt = await this.options.executeBlock(pendingText);
+      if (!this.running || generation !== this.generation) {
+        return;
+      }
       this.lastErrorMessage = undefined;
       if (attempt === "started") {
-        this.lastExecutedText = this.pendingText;
+        this.lastExecutedText = pendingText;
         this.pendingText = undefined;
       }
     } catch (error) {

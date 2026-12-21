@@ -195,7 +195,7 @@ function mcpPrompts(
         if (!requireApproval) {
           return;
         }
-        // The panel's own "Execute Block" / "Apply" button already covers
+        // The panel's own "Start" / "Apply" controls already cover
         // this decision, so no separate notification is shown here.
         // Nobody answered: give up instead of blocking the folder forever.
         timer = setTimeout(cancel, DECISION_TIMEOUT_MS);

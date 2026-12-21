@@ -8,7 +8,7 @@ SPDX-License-Identifier: GPL-3.0-only
 [![VS Code Marketplace](https://img.shields.io/badge/VS%20Code-Marketplace-blue?logo=visualstudiocode)](https://marketplace.visualstudio.com/items?itemName=effessdev.reptclip-for-vscode)
 [![Open VSX](https://img.shields.io/badge/Open%20VSX-Registry-purple)](https://open-vsx.org/extension/effessdev/reptclip-for-vscode)
 
-Paste your project as clean Markdown context into any free Chatbot, and execute its read requests or apply its generated diffs in one click!
+Paste your project as clean Markdown context into any free Chatbot, and let ReptClip watch for read requests or apply generated diffs.
 
 <img width="1920" alt="Executing an edit block with ReptClip" src="https://github.com/user-attachments/assets/1358100f-6a68-4c15-83de-e2e070d0420d" />
 
@@ -25,16 +25,16 @@ This copies the initial context to the clipboard. By default, it contains:
 
 ### Step 2: Paste it into your chatbot, type the prompt, and hit Send
 
-The chatbot will give you a single code block, and ask you to copy that block and click the "Execute Block" button.
+The chatbot will give you a single code block. Click **Start** in ReptClip, then copy the block; ReptClip will run it automatically.
 
-### Step 3: Execute the response
+### Step 3: Run the response
 
-Copy the code block, and click **Execute Block**. There are two types of blocks:
+With clipboard watching started, copy the code block to run it. There are two types of blocks:
 
 1. **Read Blocks (starts with `block-type: read`)**: Reads files fully or partially and perform searches.
 2. **Write Blocks (starts with `block-type: write`)**: To Edit, create, delete, move, or rename files.
 
-Clicking Execute will execute whatever that block was meant to do, and writes the output back to your clipboard. Paste it back to the chatbot to continue to your next task. Undo and Redo are available for applied Write Blocks.
+ReptClip runs the block and writes read results back to your clipboard. Paste them into the chatbot to continue. Write Blocks can be reviewed before applying, and Undo and Redo are available for applied changes. Click **Stop** to pause clipboard watching.
 
 ## Table of contents
 
@@ -72,7 +72,7 @@ Clicking Execute will execute whatever that block was meant to do, and writes th
 
 ### The panel
 
-Dock the ReptClip tab wherever it suits you: the bottom panel, the sidebar, or right below the Explorer — keeping ReptClip, your files, and the terminal all in view at the same time. The UI adapts to fit its location and takes a very minimal amount of space, especially when **Files** is turned off. To save space in the sidebar, the **Initial Context** button shortens to **Context** and **Execute Block** to **Execute**.
+Dock the ReptClip tab wherever it suits you: the bottom panel, the sidebar, or right below the Explorer — keeping ReptClip, your files, and the terminal all in view at the same time. The UI adapts to fit its location and takes a very minimal amount of space, especially when **Files** is turned off. To save space in the sidebar, the **Initial Context** button shortens to **Context**.
 
 The panel consists of four kinds of controls:
 
@@ -93,8 +93,8 @@ The panel consists of four kinds of controls:
 
 | Button                              | What it does                                                                                                                                                                                                                                                                                                                         |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Initial Context**                 | Copies the project context to your clipboard (and/or the output file). The dropdown button on its left picks the [context detail mode](#run-modes).                                                                                                                                                                                  |
-| **Execute Block**                   | Reads the entire block from your clipboard, including its `block-type: read` or `block-type: write` header, and routes the body through the corresponding pipeline. Read results are copied to the clipboard and/or written to the output file; write blocks apply their changes. Becomes **Apply** while a diff preview is pending. |
+| **Initial Context / Apply**         | Copies the project context to your clipboard (and/or the output file). The dropdown button on its left picks the [context detail mode](#run-modes). While a Write Block diff preview is pending, this same button changes to **Apply** and accepts the proposed changes; closing the preview discards them. |
+| **Start / Stop**                    | Starts or pauses clipboard watching. While started, newly copied `block-type: read` and `block-type: write` blocks run automatically. The outline uses the same active-state border as **MCP: on**. |
 | **↶ (counterclockwise arrow icon)** | Undoes the last applied Write Block (supports up to the last 10 Write Blocks).                                                                                                                                                                                                                                                       |
 | **↷ (clockwise arrow icon)**        | Redoes the last undone Write Block.                                                                                                                                                                                                                                                                                                  |
 
@@ -108,10 +108,10 @@ The status line reports what ReptClip is doing and what it produced:
 
 - **Before an action:** it starts with instructions for copying the initial context, or is blank after a completed preview or another action that has already cleared it.
 - **While an action is running:** "Working…" or "Copying files…" indicates generation or file copying, "Undoing…" or "Redoing…" indicates history changes, and searches show live text or a percentage such as `Searching… 42%`.
-- **After Initial Context or an Execute read:** it names the destination (clipboard, output file, both, or neither), the number of attached files, the number of searches run and results found, the number of files in Project struct, and a rough token estimate. For example: `Context copied to clipboard. 3 file(s) attached, 12 search(es) run, 5 result(s) found. 12 file(s) in Project struct. ~1.2K token(s).`
+- **After Initial Context or a read block:** it names the destination (clipboard, output file, both, or neither), the number of attached files, the number of searches run and results found, the number of files in Project struct, and a rough token estimate. For example: `Context copied to clipboard. 3 file(s) attached, 12 search(es) run, 5 result(s) found. 12 file(s) in Project struct. ~1.2K token(s).`
 - **After copying with Enter in the Files fields:** it says that only the matched files were copied, followed by the file count and rough token estimate. It does not include Project struct or AI instructions.
 - **After an Write Block:** it reports the outcome, such as modified, created, deleted, and fuzzy-match counts, whether the summary was copied to the clipboard, or that the diff was already applied. "Not applied" and "Cancelled" outcomes explain when no files were changed.
-- **While an Write Block preview is open:** it asks you to click "Apply" and explains that closing the preview discards the changes. The Execute button becomes Apply while this is pending.
+- **While a Write Block preview is open:** it asks you to click **Apply** and explains that closing the preview discards the changes.
 - **After Undo or Redo:** it reports `Undone:` or `Redone:` with the number of modified, created, and deleted files. The line stays informative if there is nothing to undo or redo.
 - **For failures and refusals:** the line is marked as an error and explains the reason, including clipboard/output-file failures, invalid blocks, secret-copy cancellation, conflicts, an apply already in progress, or a preview that could not be opened.
 
@@ -324,11 +324,11 @@ The output is a `# Attached files` heading followed by one `## <path>` section p
 
 <a id="executing-blocks"></a>
 
-### Executing blocks
+### Running blocks
 
 <a id="block-parsing"></a>
 
-#### What Execute accepts
+#### What blocks accept
 
 Execute accepts either a plain block or one wrapped in a Markdown code fence:
 
@@ -343,7 +343,7 @@ Execute accepts either a plain block or one wrapped in a Markdown code fence:
 
 If the chatbot needs to see more of the project mid-conversation — whether that's reading a few more files in full, asking for a file's outline before reading parts of it, peeking at specific line ranges, or searching for something — it writes a `block-type: read` block as part of its reply, following the rules baked into the "AI instructions" section.
 
-Copy the entire block, including its header, and click **Execute**. ReptClip validates the block up front (so a bad path or unsupported option is reported before anything runs), then routes its body through the cat/outline/grep/read-lines/ls pipeline. The result is put back on the clipboard and/or written to the "Output file", ready to paste back to the chatbot. While a search is running, the status area shows live progress as a percentage. Once finished, it reports how many files were read and how many searches matched, along with a rough token estimate.
+Click **Start** once to enable clipboard watching, then copy the entire block, including its header. ReptClip validates the block up front (so a bad path or unsupported option is reported before anything runs), then routes its body through the cat/outline/grep/read-lines/ls pipeline. The result is put back on the clipboard and/or written to the "Output file", ready to paste back to the chatbot. While a search is running, the status area shows live progress as a percentage. Once finished, it reports how many files were read and how many searches matched, along with a rough token estimate. Clipboard contents already present when you start watching are ignored.
 
 **Outlines come from the editor's own language server.** `outline <path>` asks VS Code for the file's symbol list (the same one the Outline view and breadcrumbs use) and prints it as one line per symbol: kind, qualified name, declaration line. Nothing is re-implemented per language, so every language with a working language server — TypeScript, Pylance, rust-analyzer, clangd — is covered the moment that server answers. If there is no server, the server is still starting, or it does not answer within about a second, the command returns the file's full text instead and says so at the top of the section: a block never fails just because an outline is unavailable. If the file changed between the outline and a later `read-lines`, that section carries a note, above the code, saying the line numbers may have moved.
 
@@ -367,7 +367,7 @@ ls -R docs
 
 #### Write blocks: applying changes
 
-When you click **Execute** with a `block-type: write` block on your clipboard, ReptClip sends the block body through the Search/Replace pipeline and applies the changes to your files. The changes can edit, create, delete, move, and rename files in your project.
+When clipboard watching is started and a `block-type: write` block is copied, ReptClip sends its body through the Search/Replace pipeline and applies the changes to your files. The changes can edit, create, delete, move, and rename files in your project.
 
 Every apply is validated, previewed, and checkpointed — see [Safe writes](#safe-writes), [Reviewing changes](#review), and [Undo and redo](#undo-redo).
 
@@ -411,8 +411,8 @@ docs/draft.md
 
 ### Output destinations and token estimate
 
-- **Clipboard:** `reptclip.copyToClipboard` (on by default) copies the generated context whenever Context or Execute runs. If you only need output in a file, turn it off to make everything exclusive to the output file.
-- **Clipboard watcher:** `reptclip.watchClipboard` (on by default) watches for newly copied `block-type: read` and `block-type: write` blocks and runs them through Execute. It ignores the clipboard contents already present when monitoring starts and does not repeat the last executed block. Read blocks run automatically; write blocks follow **ReptClip: Preview Before Apply** (`reptclip.previewBeforeApply`) just like manually executed blocks. Turn the setting off to disable monitoring.
+- **Clipboard:** `reptclip.copyToClipboard` (on by default) copies the generated context whenever **Context** runs or a read block produces output. If you only need output in a file, turn it off to make everything exclusive to the output file.
+- **Clipboard watcher:** Click **Start** in the panel to watch for newly copied `block-type: read` and `block-type: write` blocks; click **Stop** to pause it. Clipboard contents present when watching starts are ignored, and a block is not repeated. Read blocks run automatically; write blocks follow **ReptClip: Preview Before Apply** (`reptclip.previewBeforeApply`). Watching starts stopped each time VS Code opens.
 - **Output file:** specify a relative or absolute path in `reptclip.outputFile` (e.g. `out.md`) to also write the output to that file. Relative paths resolve against the workspace. A path outside the workspace is honored only when the setting comes from user settings; a workspace setting may only write inside the project. An empty value disables the file write.
 - **Rough token estimate:** after generating context via the "Context" button, copying files with Enter, or executing a read block, the status area shows a rough estimate of the output's token count (e.g. `~1.2K token(s)` or `~1.2M token(s)`), computed as characters divided by 4: a quick ballpark for how much of a chatbot's context window the output will use, not an exact count for any particular model's tokenizer.
 
@@ -420,7 +420,7 @@ docs/draft.md
 
 ### Undo and redo
 
-Next to the status message, **Undo** and **Redo** buttons step backward and forward through your last 10 applied Write Blocks (each **Execute** click that applies an write block counts as one checkpoint). Undo restores every file touched by that Write Block to its exact pre-apply state, including recreating a file the Write Block deleted, or deleting one it created, and Redo reverses that. Both buttons are greyed out when there's nothing to step to. This history is separate from your regular per-file `Ctrl + Z` undo.
+Next to the status message, **Undo** and **Redo** buttons step backward and forward through your last 10 applied Write Blocks (each applied Write Block counts as one checkpoint). Undo restores every file touched by that Write Block to its exact pre-apply state, including recreating a file the Write Block deleted, or deleting one it created, and Redo reverses that. Both buttons are greyed out when there's nothing to step to. This history is separate from your regular per-file `Ctrl + Z` undo.
 
 The history is persisted per project (see [Project state](#project-state)) and protected against data loss (see [Safe history](#safe-history)).
 
@@ -533,11 +533,11 @@ The scan is a heuristic, not a guarantee: it knows the shapes listed above, and 
 
 #### Validation and matching
 
-- **Execute reads the clipboard the instant you click.** It acts on the entire block that was on the clipboard at that moment, including its `block-type` header — not on anything a later confirmation dialog might let you change in the meantime.
+- **The watcher processes a copied block once.** It reads the full clipboard contents, including the `block-type` header, after detecting a new clipboard value. Contents already present when you click **Start** are ignored.
 - **A command that can't be applied is skipped, not fatal.** By default (`reptclip.collectFailedCommands`), a command that fails on its own content (a SEARCH with no match, a delete, move or clear on a missing or conflicting file, an edit after a delete) is skipped and reported back, while the other commands are applied. Safety refusals are never skipped: a path excluded by `.gitignore` or outside the project, or a confirmation you decline, still cancels the entire Write Block. If every command fails, nothing is applied and you get an error message stating the reason. Set `reptclip.collectFailedCommands` to `false` to get the old all-or-nothing behavior, where any failing command cancels the whole block.
 - **SEARCH blocks support fuzzy matching.** They try an exact match first and only then fall back to tolerant matching: line-ending differences (CRLF/LF), trailing whitespace, shifted indentation, and tabs-vs-spaces. A unique match is still required at every level. The number of fuzzy SEARCH blocks (did not match the file byte-for-byte) will be displayed.
 - **A `=======` line in the REPLACE half asks for confirmation.** It usually means the parser read the second separator as the boundary and the intended SEARCH tail was folded into the replacement, so the Write Block would change more than intended. Split the block instead, or confirm to apply anyway.
-- **The last applied Write Block won't be silently re-applied.** Clicking Execute with an write block hashes the parsed SEARCH/REPLACE blocks and compares the hash against the last applied Write Block. That hash is stored per project in `.reptclip/last-applied.json` (only the most recent one is remembered), so the check still holds after restarting VS Code; with `reptclip.storeProjectState` turned off, it is remembered only until VS Code reloads. When it matches, a confirmation dialog asks before re-applying, which you can accept to bypass the guard.
+- **The last applied Write Block won't be silently re-applied.** When a copied write block has the same parsed SEARCH/REPLACE content as the last applied Write Block, ReptClip asks before re-applying. That hash is stored per project in `.reptclip/last-applied.json` (only the most recent one is remembered), so the check still holds after restarting VS Code; with `reptclip.storeProjectState` turned off, it is remembered only until VS Code reloads. When it matches, a confirmation dialog asks before re-applying, which you can accept to bypass the guard.
 
 <a id="write-paths"></a>
 
@@ -554,7 +554,7 @@ The scan is a heuristic, not a guarantee: it knows the shapes listed above, and 
 #### Consistency with your editor
 
 - **Dirty editor buffers win over the disk copy.** If a file is open with unsaved changes, matching and the checkpoint use the buffer, so a block that only exists in the editor is found and the unrelated unsaved lines are kept. Nothing is matched against a stale copy anymore.
-- **If a file changes underneath while the Write Block is being prepared** — you keep typing, or something else edits it — the apply aborts harmlessly instead of writing over stale content, with a message asking you to run **Execute** again. This is checked more than once, right up to the moment of the final write.
+- **If a file changes underneath while the Write Block is being prepared** — you keep typing, or something else edits it — the apply aborts harmlessly instead of writing over stale content, with a message asking you to update and copy the block again. This is checked more than once, right up to the moment of the final write.
 - **Inserted lines follow the file's line endings.** A single-line SEARCH used to leave LF lines inside a CRLF file; the replacement is now converted to whichever convention the matched region (or the file) uses.
 - **Every change lands as one atomic edit.** All creates, edits, and deletions in an Write Block are committed together as a single VS Code workspace edit, so you never end up with only some of the files updated.
 - **Apply, Undo, and Redo can't interleave.** All three are queued behind the same per-project lock (keyed to the repository root), so two clicks, or an apply racing an undo, can never partially overlap and silently drop one of the edits. The queue and history live in the current VS Code window; a second window on the same folder keeps its own.
@@ -563,7 +563,7 @@ The scan is a heuristic, not a guarantee: it knows the shapes listed above, and 
 
 ### Reviewing changes: the diff preview and confirmations
 
-**The Write Block is shown as a diff before it is applied.** Every write block opens the prepared changes in VS Code's diff editor instead of writing them. The proposal is a virtual document, so nothing on disk changes until you press **Apply**; closing the diff tab discards it. While the preview is open the **Execute Block** button becomes **Apply**, and the status line says _Click "Apply" to accept the changes. Close the preview to discard._ The panel's **Apply** decides; when the panel is hidden, the status-bar entry opens the same decision, and there is no notification. A preview stays open until you decide: closing its tab, clicking Apply or Cancel, or closing VS Code are what end it — there is no timeout.
+**The Write Block is shown as a diff before it is applied.** Every write block opens the prepared changes in VS Code's diff editor instead of writing them. The proposal is a virtual document, so nothing on disk changes until you press **Apply**; closing the diff tab discards it. While the preview is open, a separate **Apply** button appears in the panel and the status line says _Click "Apply" to accept the changes. Close the preview to discard._ The panel's **Apply** decides; when the panel is hidden, the status-bar entry opens the same decision, and there is no notification. A preview stays open until you decide: closing its tab, clicking Apply or Cancel, or closing VS Code are what end it — there is no timeout.
 
 **The proposed changes are editable.** The "after" side of the diff is a normal, editable document, not a read-only preview — you can correct a line, tweak a value, or rewrite part of a file before deciding. Whatever you've typed when you click **Apply** is what gets written, not the chatbot's original text; the clipboard summary afterward names which files you edited (_Edited in the preview before applying: ..._), so a chatbot reading that summary back knows its proposal was changed by hand. Clicking **Apply** or closing the preview tab closes the diff editor for you — including a copy of the "after" document you may have split into its own tab — so nothing is left open pointing at a proposal that no longer exists.
 
@@ -571,7 +571,7 @@ The scan is a heuristic, not a guarantee: it knows the shapes listed above, and 
 
 **Preview fallbacks.** If the editor cannot open the multi-file diff, only the first file is shown. If more than one file changes, a confirmation lists the files that were not shown and requires **Apply all** before anything is written. The delete/move confirmation always runs, whether every file was shown or only the first, so a file operation is never approved by the diff alone.
 
-**Preview modes.** Set **ReptClip: Preview Before Apply** (`reptclip.previewBeforeApply`) to `always` (the default) to review every write block, to `auto` to see the diff only for a fuzzy match, a delete or move, or a change to more than three files, or to `never` to apply immediately and rely on Undo. The same mode applies to manually executed and clipboard-watched write blocks. If a preview is shown, nothing is applied until you click **Apply**. If the diff cannot be opened at all, nothing is applied and the status says so.
+**Preview modes.** Set **ReptClip: Preview Before Apply** (`reptclip.previewBeforeApply`) to `always` (the default) to review every write block, to `auto` to see the diff only for a fuzzy match, a delete or move, or a change to more than three files, or to `never` to apply immediately and rely on Undo. The same mode applies to every clipboard-watched write block. If a preview is shown, nothing is applied until you click **Apply**. If the diff cannot be opened at all, nothing is applied and the status says so.
 
 **First-write housekeeping.** The first write block applied in a project also creates the `.reptclip` state folder, so its preview additionally shows the `.gitignore` change that adds the `.reptclip/` entry (or creates `.gitignore`). That entry is ReptClip's own housekeeping: it does not count towards the `auto` file limit, it does not trigger the ignore-file confirmation, it is not included in the applied summary, and Undo does not revert it. If `.gitignore` already ignores `.reptclip/`, nothing is added. Nothing is created or added when `reptclip.storeProjectState` is off.
 
@@ -583,7 +583,7 @@ The scan is a heuristic, not a guarantee: it knows the shapes listed above, and 
 
 ### Safe history
 
-- **Undo and Redo check for changes you'd lose first.** If a touched file has changed on disk since the checkpoint was recorded (edited elsewhere, or by another tool), you're warned before it gets overwritten, and declining leaves the checkpoint untouched so you can retry later. Dirty, unsaved editor buffers are also taken into account, the same way **Execute** does.
+- **Undo and Redo check for changes you'd lose first.** If a touched file has changed on disk since the checkpoint was recorded (edited elsewhere, or by another tool), you're warned before it gets overwritten, and declining leaves the checkpoint untouched so you can retry later. Dirty, unsaved editor buffers are also taken into account, the same way a Write Block apply does.
 - **A failed Undo or Redo doesn't cost you the checkpoint.** If something goes wrong partway through, the checkpoint is put back onto its stack before the error surfaces, so you can simply try again without losing history.
 - **Applying a new Write Block clears the redo stack.** This works the same way it would in any other editor: once you make a new change, the old "redo" path no longer applies.
 
@@ -608,8 +608,7 @@ The `default…` settings configure the default panel state used for any project
 | `reptclip.includeProjectInstructions`   | `true`    | Include project-root `REPTCLIP.md` content under Project specific instructions from user when AI instructions is enabled.                                                                                                                                                                                                                                                                    |
 | `reptclip.includeSkills`                | `true`    | List the skills in `.agent/skills/<name>/SKILL.md` (name, description and path) under Skills when AI instructions is enabled. Ignored skills are never listed.                                                                                                                                                                                                                               |
 | `reptclip.includePromptSection`         | `true`    | Include the empty Prompt section at the end of the generated context.                                                                                                                                                                                                                                                                                                                        |
-| `reptclip.copyToClipboard`              | `true`    | Copy the generated context to the clipboard when Context or Execute runs.                                                                                                                                                                                                                                                                                                                    |
-| `reptclip.watchClipboard`                | `true`    | Auto-run newly copied read and write blocks. Read blocks run immediately; write blocks always wait for the review preview's **Apply** action.                                                                                                                                                                                                                                                |
+| `reptclip.copyToClipboard`              | `true`    | Copy the generated context to the clipboard when Context runs.                                                                                                                                                                                                                                                                                                                               |
 | `reptclip.outputFile`                   | `""`      | Path to also write the generated context to, e.g. `out.md`. Relative paths resolve against the workspace; a path outside it is allowed only when set in user settings, never by a workspace. Empty disables the file write.                                                                                                                                                                  |
 | `reptclip.showLineCounts`               | `true`    | Show each file's raw line count in the Project struct section.                                                                                                                                                                                                                                                                                                                               |
 | `reptclip.fileListTokenLimit`           | `1000`    | Estimated token count above which the Project struct file listing collapses to the entries directly in the project root, with folders shown as `<name>/ (<file count>)`.                                                                                                                                                                                                                     |

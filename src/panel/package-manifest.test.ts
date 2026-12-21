@@ -64,24 +64,18 @@ test("skills are enabled by default", () => {
   assert.equal(setting.default, true);
 });
 
-test("clipboard monitoring is enabled by default and follows the write preview setting", () => {
+test("clipboard monitoring is controlled by the panel, not a setting", () => {
   const manifest = JSON.parse(
     readFileSync(path.resolve("package.json"), "utf8"),
   ) as {
     contributes?: {
-      configuration?: {
-        properties?: Record<
-          string,
-          { default?: unknown; markdownDescription?: unknown }
-        >;
-      };
+      configuration?: { properties?: Record<string, unknown> };
     };
   };
-  const setting =
-    manifest.contributes?.configuration?.properties?.["reptclip.watchClipboard"];
-  assert.ok(setting, "reptclip.watchClipboard is missing");
-  assert.equal(setting.default, true);
-  assert.match(String(setting.markdownDescription), /follow \*\*Preview Before Apply\*\*/i);
+  assert.equal(
+    manifest.contributes?.configuration?.properties?.["reptclip.watchClipboard"],
+    undefined,
+  );
 });
 
 test("the Create Skill command is declared", () => {

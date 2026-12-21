@@ -13,16 +13,12 @@ import { disposePreview } from "./panel/ReptClipViewProvider/preview";
 export function activate(context: vscode.ExtensionContext): void {
   const provider = new ReptclipViewProvider(context.extensionUri);
 
-  context.subscriptions.push(
-    new ClipboardWatcher({
-      readClipboard: () => Promise.resolve(vscode.env.clipboard.readText()),
-      isEnabled: () =>
-        vscode.workspace
-          .getConfiguration("reptclip")
-          .get<boolean>("watchClipboard", true),
-      executeBlock: (text) => provider.executeClipboardBlock(text),
-    }),
-  );
+  const clipboardWatcher = new ClipboardWatcher({
+    readClipboard: () => Promise.resolve(vscode.env.clipboard.readText()),
+    executeBlock: (text) => provider.executeClipboardBlock(text),
+  });
+  provider.attachClipboardWatcher(clipboardWatcher);
+  context.subscriptions.push(clipboardWatcher);
 
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider(
