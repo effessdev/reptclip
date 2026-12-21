@@ -8,7 +8,10 @@ import { createSkill } from "./panel/createSkill";
 import { createReptclip } from "./panel/createReptclip";
 import { ReptclipViewProvider } from "./panel/ReptClipViewProvider";
 import { ClipboardWatcher } from "./panel/clipboardWatcher";
-import { disposePreview } from "./panel/ReptClipViewProvider/preview";
+import {
+  disposePreview,
+  approveAllPendingPreviews,
+} from "./panel/ReptClipViewProvider/preview";
 
 export function activate(context: vscode.ExtensionContext): void {
   const provider = new ReptclipViewProvider(context.extensionUri);
@@ -17,6 +20,7 @@ export function activate(context: vscode.ExtensionContext): void {
     readClipboard: () => Promise.resolve(vscode.env.clipboard.readText()),
     clearClipboard: () => Promise.resolve(vscode.env.clipboard.writeText("")),
     executeBlock: (text) => provider.executeClipboardBlock(text),
+    onAutoApply: () => approveAllPendingPreviews(),
   });
   provider.attachClipboardWatcher(clipboardWatcher);
   context.subscriptions.push(clipboardWatcher);

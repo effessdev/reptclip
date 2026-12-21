@@ -546,6 +546,16 @@ export function cancelPendingPreview(rootDir: string, session?: number): void {
   settle(rootDir, false);
 }
 
+/**
+ * Approves all pending previews at once. Called by the clipboard watcher
+ * when it detects the auto-apply marker.
+ */
+export function approveAllPendingPreviews(): void {
+  for (const [root] of [...pendings]) {
+    settle(root, true);
+  }
+}
+
 type PendingListener = (rootDir: string, pending: boolean) => void;
 const pendingListeners = new Set<PendingListener>();
 
