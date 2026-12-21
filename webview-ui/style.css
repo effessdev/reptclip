@@ -472,7 +472,7 @@ button#runBtn {
   width: 104px;
 }
 button#watchBtn {
-  width: 104px;
+  width: 50px;
 }
 
 button#runBtn,
@@ -776,7 +776,7 @@ button#watchBtn[aria-pressed="true"] {
 
 /* 10. Narrow panel breakpoint (media query) */
 
-@media (max-width: 710px) {
+@media (max-width: 550px) {
   body {
     padding: 8px 10px;
   }
