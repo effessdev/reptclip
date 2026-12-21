@@ -152,7 +152,7 @@ The `## Project structure` section lists relative paths of files not excluded by
 
 ## Output truncation
 
-Every output that starts with `# ReptClip output` comes from ReptClip and ends with a `# Prompt` section, which may be empty (if the user chooses not to say anything) or contain a prompt. If you receive content starting with `# ReptClip output` that does not end with a `# Prompt` section, the output was truncated because it was too large. When that happens, re-read the remainder using another write block, possibly in smaller blocks to prevent truncation.
+Every output that starts with `# ReptClip output` comes from ReptClip and ends with a `# Prompt` section, which may be empty (if the user chooses not to say anything) or contain a prompt. If you receive content starting with `# ReptClip output` that does not end with a `# Prompt` section, the output was truncated because it was too large. When that happens, re-read the remainder using another read block, possibly in smaller blocks to prevent truncation.
 
 ## Don't forget these rules
 
