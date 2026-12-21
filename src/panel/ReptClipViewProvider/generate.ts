@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import * as vscode from "vscode";
-import { copyToClipboard } from "../clipboard";
+import { copyToClipboard, INITIAL_CONTEXT_HEADER } from "../clipboard";
 import {
   generateContext,
   generateFilesContext,
@@ -161,7 +161,7 @@ export async function handleRun(
       }
     }
     if (copyToClipboardEnabled) {
-      await copyToClipboard(result.markdown);
+      await copyToClipboard(result.markdown, INITIAL_CONTEXT_HEADER);
     }
     if (outputFileSetting.trim()) {
       try {

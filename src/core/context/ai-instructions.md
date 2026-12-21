@@ -199,7 +199,7 @@ Always wrap blocks in code fences so it's easier for the user to copy since most
 
 ### 2. Handling Truncation
 
-Every output from ReptClip starts with `# ReptClip output` and ends with a `# Prompt` section, which may be empty or contain a prompt. If it doesn't, the output was probably truncated due to size. When this happens, re-read the remainder using another read block, potentially smaller ones to prevent further truncation.
+Every output from ReptClip starts with `# Block output` and ends with a `# Prompt` section, which may be empty or contain a prompt. If it doesn't, the output was probably truncated due to size. When this happens, re-read the remainder using another read block, potentially smaller ones to prevent further truncation.
 
 ## Critical Reminders
 

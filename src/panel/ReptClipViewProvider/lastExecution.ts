@@ -49,7 +49,7 @@ function normalizeClipboardText(text: string): string {
     ? normalized.slice(TIP.length)
     : normalized;
   return withoutTip
-    .replace(/^# ReptClip output\n\n/, "")
+    .replace(/^# (?:Block output|Initial context)\n\n/, "")
     .replace(/\n*# Prompt\n*$/, "")
     .replace(/\n+$/, "");
 }

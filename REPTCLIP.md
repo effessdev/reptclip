@@ -29,3 +29,5 @@ Two benefits:
 
 1. A user not using the browser extension sees the tip, while a user using the browser extension doesn't.
 2. When the user copies or cuts the current message, the browser extension doesn't fill it back into the chat box, since it doesn't start with the tip.
+
+There is another option called "Auto-send", which automatically sends the message as well when enabled. But it doesn't send if the final message (after removing the `TIP`) starts with "# Initial context\n\n" even with that option enabled.

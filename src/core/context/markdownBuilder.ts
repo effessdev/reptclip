@@ -130,7 +130,7 @@ function collapseToRootLevel(
 
 /**
  * Produces the same overall shape as the original CLI's output, one level
- * below the `# ReptClip output` wrapper added by the clipboard layer:
+ * below the `# Initial context` wrapper added by the clipboard layer:
  *   ## AI instructions     (optional, Search/Replace instructions)
  *   ## Project structure   (optional, root name and full non-ignored tree)
  *   ## Attached files               (optional, one section containing attached files)
