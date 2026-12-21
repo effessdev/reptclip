@@ -3,9 +3,15 @@
 
 import * as vscode from "vscode";
 
+const TIP =
+  "🐍 Tip: Install ReptClip Paste Assist browser extension to automatically paste the output to the chat.\n\n";
+
 export async function copyToClipboard(text: string): Promise<void> {
   const normalized =
-    "# ReptClip output\n\n" + text.replace(/\n+$/, "") + "\n\n# Prompt\n\n";
+    TIP +
+    "# ReptClip output\n\n" +
+    text.replace(/\n+$/, "") +
+    "\n\n# Prompt\n\n";
   await vscode.env.clipboard.writeText(normalized);
 }
 
