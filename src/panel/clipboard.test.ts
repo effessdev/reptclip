@@ -43,7 +43,7 @@ test.after(() => {
 // would be hoisted to a `require("./clipboard")` ahead of the patch, so
 // clipboard.ts's own `import "vscode"` would hit the real, missing module
 // and crash the whole test file before any test runs.
-const { copyToClipboard } =
+const { copyToClipboard, TIP } =
   require("./clipboard") as typeof import("./clipboard");
 
 test("copyToClipboard adds the output header and normalizes trailing newlines", async () => {
@@ -56,7 +56,10 @@ test("copyToClipboard adds the output header and normalizes trailing newlines", 
   ]) {
     lastWrittenText = undefined;
     await copyToClipboard(input);
-    assert.equal(lastWrittenText, "# ReptClip output\n\nabc\n\n# Prompt\n\n");
+    assert.equal(
+      lastWrittenText,
+      TIP + "# ReptClip output\n\nabc\n\n# Prompt\n\n",
+    );
   }
 });
 
@@ -65,12 +68,12 @@ test("copyToClipboard preserves internal newlines and only trims trailing LF", a
   await copyToClipboard("a\n\nb\r\n\n");
   assert.equal(
     lastWrittenText,
-    "# ReptClip output\n\na\n\nb\r\n\n# Prompt\n\n",
+    TIP + "# ReptClip output\n\na\n\nb\r\n\n# Prompt\n\n",
   );
 });
 
 test("copyToClipboard adds the header to empty output", async () => {
   lastWrittenText = undefined;
   await copyToClipboard("");
-  assert.equal(lastWrittenText, "# ReptClip output\n\n\n\n# Prompt\n\n");
+  assert.equal(lastWrittenText, TIP + "# ReptClip output\n\n\n\n# Prompt\n\n");
 });

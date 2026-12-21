@@ -21,9 +21,10 @@ const clipboardQueue: string[] = [];
 const clipboardWrites: string[] = [];
 const clipboardOutputHeader = "# ReptClip output\n\n";
 function copiedContent(text: string): string {
-  return text.startsWith(clipboardOutputHeader)
-    ? text.slice(clipboardOutputHeader.length)
-    : text;
+  const withoutTip = text.startsWith(TIP) ? text.slice(TIP.length) : text;
+  return withoutTip.startsWith(clipboardOutputHeader)
+    ? withoutTip.slice(clipboardOutputHeader.length)
+    : withoutTip;
 }
 let clipboardReadError: string | undefined;
 let clipboardWriteError: string | undefined;
@@ -314,6 +315,7 @@ test.after(() => {
   (Module as any)._load = originalLoad;
 });
 
+const { TIP } = require("./clipboard") as typeof import("./clipboard");
 const { ReptclipViewProvider } =
   require("./ReptClipViewProvider") as typeof import("./ReptClipViewProvider");
 const { createWriteCounter } = require("./ReptClipViewProvider") as {

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
 // SPDX-License-Identifier: GPL-3.0-only
 
+import { TIP } from "../clipboard";
 import { projectKey } from "../projectKey";
 
 /**
@@ -43,8 +44,11 @@ export function peekExecution(rootDir: string): LastExecution | undefined {
  * stripped here too so that difference never breaks the retry match.
  */
 function normalizeClipboardText(text: string): string {
-  return text
-    .replace(/\r\n/g, "\n")
+  const normalized = text.replace(/\r\n/g, "\n");
+  const withoutTip = normalized.startsWith(TIP)
+    ? normalized.slice(TIP.length)
+    : normalized;
+  return withoutTip
     .replace(/^# ReptClip output\n\n/, "")
     .replace(/\n*# Prompt\n*$/, "")
     .replace(/\n+$/, "");

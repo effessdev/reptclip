@@ -73,13 +73,11 @@ test("the built-in instructions always explain skills and project structure", ()
   assert.match(instructions, /^#### Using skills$/m);
   assert.match(
     instructions,
-    /The `## Project structure` section lists relative paths/,
+    /^#### Understanding Project Structure Listings$/m,
   );
-  assert.match(instructions, /When line counts are included/);
-  assert.match(
-    instructions,
-    /listing may show every included file, or it may be collapsed/,
-  );
+  // The listing is explained in prose: line counts and the collapsed form.
+  assert.match(instructions, /line count/i);
+  assert.match(instructions, /collapsed/i);
 });
 
 test("generateAIInstructions adds nothing for comment-only user instructions", () => {

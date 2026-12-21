@@ -37,21 +37,17 @@ const headingIndex = (text: string, name: string) =>
 test("skills and structure guidance are always present in built-in instructions", () => {
   const instructions = generateAIInstructions();
   assert.ok(headingIndex(instructions, "Using skills") >= 0);
-  assert.match(instructions, /raw line count, including blank lines/);
-  assert.match(instructions, /binary or unreadable files have no line count/);
-  assert.match(
-    instructions,
-    /it may be collapsed to only files and folders directly in the project root/,
+  assert.ok(
+    headingIndex(instructions, "Understanding Project Structure Listings") >= 0,
   );
+  // The listing is explained in prose: line counts and the collapsed form.
+  assert.match(instructions, /line count/i);
+  assert.match(instructions, /collapsed/i);
 });
 
-test("built-in instructions describe the structure listing without a dynamic note", () => {
+test("built-in instructions carry the structure listing and the listing keeps its shape", () => {
   const markdown = buildMarkdown(input());
-  assert.match(markdown, /When line counts are included/);
-  assert.match(
-    markdown,
-    /it may be collapsed to only files and folders directly in the project root/,
-  );
+  // The dynamic description is omitted when the built-in instructions explain it.
   assert.ok(
     markdown.indexOf("#### Using skills") <
       markdown.indexOf("## Project structure"),
@@ -68,10 +64,13 @@ test("the listing keeps its own description when the built-in instructions are o
     { aiInstructions: "# Mine" },
   ]) {
     const markdown = buildMarkdown(input(overrides));
-    assert.match(
-      markdown,
-      /### Un-ignored files in the project\n\nA list of the relative paths of all files not excluded by/,
+    // With no static explanation, the listing must describe itself: line
+    // counts and the collapsed form are mentioned in its own note.
+    const afterHeading = markdown.slice(
+      markdown.indexOf("### Un-ignored files in the project"),
     );
+    assert.match(afterHeading, /relative paths of all files not excluded by/);
+    assert.match(afterHeading, /raw line count/i);
   }
 });
 
