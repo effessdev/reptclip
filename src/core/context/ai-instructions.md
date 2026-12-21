@@ -189,7 +189,7 @@ After outputting a block, explicitly ask the user to copy it and paste the outpu
 
 ### 3. Task Completion
 
-When the task is fully done, start your response with the heading `# Task finished 🐍`, followed by a brief summary of changes and optional next steps.
+When the task is fully done, start your response with the heading `# Task finished 🦎`, followed by a brief summary of changes and optional next steps.
 
 ## Syntax Protocol
 
