@@ -14,7 +14,8 @@ export function activate(context: vscode.ExtensionContext): void {
   const provider = new ReptclipViewProvider(context.extensionUri);
 
   const clipboardWatcher = new ClipboardWatcher({
-    readClipboard: () => Promise.resolve(vscode.env.clipboard.readText()),
+    readClipboard: () => vscode.env.clipboard.readText(),
+    clearClipboard: () => vscode.env.clipboard.writeText(""),
     executeBlock: (text) => provider.executeClipboardBlock(text),
   });
   provider.attachClipboardWatcher(clipboardWatcher);

@@ -87,11 +87,6 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
   /** Latest panel controls, keyed by the project whose view supplied them. */
   private currentUiState: { rootDir: string; state: UiState } | undefined;
 
-  /** Prevents clipboard monitoring from replaying a block already accepted. */
-  private lastExecutedClipboardBlock:
-    | { rootDir: string; text: string }
-    | undefined;
-
   constructor(private readonly extensionUri: vscode.Uri) {}
 
   /** What MCP writes share with the panel: one history and one busy state. */
@@ -110,18 +105,10 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
     this.clipboardWatcher = watcher;
   }
 
-  async executeClipboardBlock(
-    text: string,
-  ): Promise<"started" | "deferred"> {
+  async executeClipboardBlock(text: string): Promise<void> {
     const rootDir = this.getRootDir();
     if (!rootDir || this.writes.busy() || hasPendingPreview(rootDir)) {
-      return "deferred";
-    }
-    if (
-      this.lastExecutedClipboardBlock?.rootDir === rootDir &&
-      this.lastExecutedClipboardBlock.text === text
-    ) {
-      return "started";
+      return;
     }
 
     const state =
@@ -129,17 +116,16 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
         ? this.currentUiState.state
         : await loadProjectState(rootDir);
     if (this.writes.busy() || hasPendingPreview(rootDir)) {
-      return "deferred";
+      return;
     }
 
-    const started = await this.executeBlock(
+    await this.executeBlock(
       { type: "execute", state },
       rootDir,
       this.currentPost ?? (() => undefined),
       { clipboardText: text },
       true,
     );
-    return started ? "started" : "deferred";
   }
 
   private async executeBlock(
@@ -179,14 +165,7 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
           this.writes.leave();
         }
       },
-      {
-        ...options,
-        onBlockStarted: (text) => {
-          if (rootDir) {
-            this.lastExecutedClipboardBlock = { rootDir, text };
-          }
-        },
-      },
+      options,
     );
     if (rootDir) {
       post({

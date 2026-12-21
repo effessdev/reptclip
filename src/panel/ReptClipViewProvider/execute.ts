@@ -19,7 +19,6 @@ import type { CheckpointHistory, Post } from "./history";
 
 export interface ExecuteOptions {
   clipboardText?: string;
-  onBlockStarted?(text: string): void;
 }
 
 /**
@@ -104,8 +103,6 @@ export async function handleExecute(
     });
     return;
   }
-  options.onBlockStarted?.(blockText);
-
   if (parsed.blockType === "read") {
     let outcome: Awaited<ReturnType<typeof runReadBlock>>;
     try {
@@ -134,11 +131,8 @@ export async function handleExecute(
   // Only a write can conflict with undo/redo; a read block must not claim one.
   try {
     onWriteState?.(true);
-    outcome = await runWriteBlock(
-      rootDir,
-      parsed.body,
-      history,
-      (text) => rememberExecution(rootDir, blockText, text),
+    outcome = await runWriteBlock(rootDir, parsed.body, history, (text) =>
+      rememberExecution(rootDir, blockText, text),
     );
   } catch (err) {
     clearExecution(rootDir, seenAtClick);

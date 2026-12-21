@@ -5,14 +5,16 @@ import { ClipboardWatcher } from "./clipboardWatcher";
 const readBlock = "block-type: read\ncat a.txt\n";
 const writeBlock = "block-type: write\na.txt\ncreate\n";
 
-test("clipboard watcher ignores its initial contents and only runs new blocks once", async () => {
+test("clipboard watcher ignores its initial contents and clears each new block", async () => {
   let text = "existing clipboard text";
   const executed: string[] = [];
   const watcher = new ClipboardWatcher({
     readClipboard: async () => text,
+    clearClipboard: async () => {
+      text = "";
+    },
     executeBlock: async (block) => {
       executed.push(block);
-      return "started";
     },
     pollIntervalMs: 60_000,
   });
@@ -21,29 +23,38 @@ test("clipboard watcher ignores its initial contents and only runs new blocks on
     watcher.setRunning(true);
     await watcher.pollNow();
     assert.deepEqual(executed, []);
+    assert.equal(text, "existing clipboard text");
 
     text = readBlock;
     await watcher.pollNow();
+    assert.deepEqual(executed, [readBlock]);
+    assert.equal(text, "");
+
+    // Clipboard is now empty; another poll must not replay the block.
     await watcher.pollNow();
     assert.deepEqual(executed, [readBlock]);
 
     text = writeBlock;
     await watcher.pollNow();
-    await watcher.pollNow();
     assert.deepEqual(executed, [readBlock, writeBlock]);
+    assert.equal(text, "");
   } finally {
     watcher.dispose();
   }
 });
 
-test("clipboard watcher retries deferred blocks and remembers started ones", async () => {
+test("clipboard watcher ignores non-block clipboard content", async () => {
   let text = "";
-  let attempts = 0;
+  const executed: string[] = [];
+  const cleared: string[] = [];
   const watcher = new ClipboardWatcher({
     readClipboard: async () => text,
-    executeBlock: async () => {
-      attempts += 1;
-      return attempts === 1 ? "deferred" : "started";
+    clearClipboard: async () => {
+      cleared.push(text);
+      text = "";
+    },
+    executeBlock: async (block) => {
+      executed.push(block);
     },
     pollIntervalMs: 60_000,
   });
@@ -51,11 +62,42 @@ test("clipboard watcher retries deferred blocks and remembers started ones", asy
   try {
     watcher.setRunning(true);
     await watcher.pollNow();
+
+    text = "just some text";
+    await watcher.pollNow();
+    assert.deepEqual(executed, []);
+    assert.deepEqual(cleared, []);
+  } finally {
+    watcher.dispose();
+  }
+});
+
+test("clipboard watcher executes a re-copied identical block after the clipboard was cleared", async () => {
+  let text = "";
+  const executed: string[] = [];
+  const watcher = new ClipboardWatcher({
+    readClipboard: async () => text,
+    clearClipboard: async () => {
+      text = "";
+    },
+    executeBlock: async (block) => {
+      executed.push(block);
+    },
+    pollIntervalMs: 60_000,
+  });
+
+  try {
+    watcher.setRunning(true);
+    await watcher.pollNow();
+
     text = readBlock;
     await watcher.pollNow();
+    assert.deepEqual(executed, [readBlock]);
+
+    // User copies the exact same block again.
+    text = readBlock;
     await watcher.pollNow();
-    await watcher.pollNow();
-    assert.equal(attempts, 2);
+    assert.deepEqual(executed, [readBlock, readBlock]);
   } finally {
     watcher.dispose();
   }
@@ -66,9 +108,11 @@ test("clipboard watcher stops and ignores the clipboard contents present on rest
   const executed: string[] = [];
   const watcher = new ClipboardWatcher({
     readClipboard: async () => text,
+    clearClipboard: async () => {
+      text = "";
+    },
     executeBlock: async (block) => {
       executed.push(block);
-      return "started";
     },
     pollIntervalMs: 60_000,
   });

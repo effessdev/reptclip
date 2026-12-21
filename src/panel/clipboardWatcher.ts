@@ -1,11 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
 // SPDX-License-Identifier: GPL-3.0-only
 
-export type ClipboardExecutionAttempt = "started" | "deferred";
-
 export interface ClipboardWatcherOptions {
   readClipboard(): Promise<string>;
-  executeBlock(text: string): Promise<ClipboardExecutionAttempt>;
+  clearClipboard(): Promise<void>;
+  executeBlock(text: string): Promise<void>;
   pollIntervalMs?: number;
 }
 
@@ -23,8 +22,6 @@ export class ClipboardWatcher {
   private generation = 0;
   private initialized = false;
   private lastObservedText: string | undefined;
-  private lastExecutedText: string | undefined;
-  private pendingText: string | undefined;
   private lastErrorMessage: string | undefined;
 
   constructor(private readonly options: ClipboardWatcherOptions) {
@@ -47,7 +44,6 @@ export class ClipboardWatcher {
     this.generation += 1;
     this.initialized = false;
     this.lastObservedText = undefined;
-    this.pendingText = undefined;
     for (const listener of this.listeners) {
       listener(running);
     }
@@ -100,28 +96,25 @@ export class ClipboardWatcher {
         return;
       }
 
-      if (text !== this.lastObservedText) {
-        this.lastObservedText = text;
-        this.pendingText = isExecuteBlock(text) ? text : undefined;
-      }
-      if (
-        this.pendingText === undefined ||
-        this.pendingText === this.lastExecutedText
-      ) {
+      if (text === this.lastObservedText) {
         this.lastErrorMessage = undefined;
         return;
       }
+      this.lastObservedText = text;
+      this.lastErrorMessage = undefined;
 
-      const pendingText = this.pendingText;
-      const attempt = await this.options.executeBlock(pendingText);
+      if (!isExecuteBlock(text)) {
+        return;
+      }
+
+      // Clear before executing so the block cannot be picked up a second time,
+      // even if the clipboard is re-read while execution is in flight.
+      await this.options.clearClipboard();
       if (!this.running || generation !== this.generation) {
         return;
       }
-      this.lastErrorMessage = undefined;
-      if (attempt === "started") {
-        this.lastExecutedText = pendingText;
-        this.pendingText = undefined;
-      }
+      this.lastObservedText = "";
+      await this.options.executeBlock(text);
     } catch (error) {
       this.reportError(error);
     }

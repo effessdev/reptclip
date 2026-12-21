@@ -661,7 +661,7 @@ test("clipboard-watched writes follow the always preview setting", async () => {
 
   assert.equal(await fs.readFile(file, "utf8"), "one\n");
   await handler!({ type: "applyPreview" });
-  assert.equal(await running, "started");
+  await running;
   assert.equal(await fs.readFile(file, "utf8"), "two\n");
 });
 
@@ -671,10 +671,7 @@ test("clipboard-watched writes follow the never preview setting", async () => {
   await fs.writeFile(file, "one\n", "utf8");
 
   const provider = mount(root);
-  assert.equal(
-    await provider.executeClipboardBlock(writeBlock("a.txt", "one", "two")),
-    "started",
-  );
+  await provider.executeClipboardBlock(writeBlock("a.txt", "one", "two"));
   assert.equal(hasPendingPreview(root), false);
   assert.equal(await fs.readFile(file, "utf8"), "two\n");
 });
@@ -706,27 +703,8 @@ test("clipboard-watched read blocks execute through the normal read pipeline", a
   await fs.writeFile(path.join(root, "a.txt"), "watch-read\n", "utf8");
 
   const provider = mount(root);
-  assert.equal(
-    await provider.executeClipboardBlock("block-type: read\ncat a.txt\n"),
-    "started",
-  );
+  await provider.executeClipboardBlock("block-type: read\ncat a.txt\n");
   assert.match(clipboardWrites.at(-1) ?? "", /watch-read/);
-});
-
-test("clipboard monitoring does not repeat a block already run by the panel", async () => {
-  const root = await makeRoot("reptclip-watch-manual-");
-  const file = path.join(root, "a.txt");
-  await fs.writeFile(file, "one\n", "utf8");
-
-  const provider = mount(root);
-  configOverrides.set("copyToClipboard", false);
-  const text = writeBlock("a.txt", "one", "two");
-  clipboardQueue.push(text);
-  await execute();
-
-  assert.equal(await fs.readFile(file, "utf8"), "two\n");
-  assert.equal(await provider.executeClipboardBlock(text), "started");
-  assert.equal(await fs.readFile(file, "utf8"), "two\n");
 });
 
 test("the ready handshake sends init with the preview state", async () => {
