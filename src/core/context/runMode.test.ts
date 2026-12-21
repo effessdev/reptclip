@@ -10,6 +10,7 @@ import {
   DEFAULT_RUN_MODE,
   parseRunMode,
   pickFileListTokenLimit,
+  WORKFLOW_VALUES,
   type RunMode,
 } from "./runMode";
 
@@ -45,14 +46,14 @@ test("each mode gets its own workflow and the default is normal", () => {
 });
 
 test("each mode fills in its own numbers in the Workflow steps", () => {
-  const expected: Record<RunMode, [string, string]> = {
-    strict: ["about 200 lines or more", "up to 50 lines fully"],
-    normal: ["about 500 lines or more", "up to 250 lines fully"],
-    lazy: ["about 1000 lines or more", "up to 1000 lines fully"],
-  };
   for (const mode of MODES) {
+    const { SPLIT_LINES, CAT_LINES } = WORKFLOW_VALUES[mode];
+    const expected = [
+      `about ${SPLIT_LINES} lines or more`,
+      `up to ${CAT_LINES} lines fully`,
+    ];
     const instructions = generateAIInstructions(undefined, mode);
-    for (const text of expected[mode]) {
+    for (const text of expected) {
       assert.ok(instructions.includes(text), `${mode}: missing "${text}"`);
     }
   }

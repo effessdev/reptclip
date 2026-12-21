@@ -24,18 +24,18 @@ export function parseRunMode(value: unknown): RunMode {
  */
 export const WORKFLOW_VALUES: Record<RunMode, Record<string, string>> = {
   strict: {
-    SPLIT_LINES: "200",
+    SPLIT_LINES: "50",
     CAT_LINES: "50",
     READ_STYLE: 'Read only those, and never read a file "just in case".',
   },
   normal: {
-    SPLIT_LINES: "500",
-    CAT_LINES: "250",
+    SPLIT_LINES: "100",
+    CAT_LINES: "100",
     READ_STYLE: "Read only those.",
   },
   lazy: {
-    SPLIT_LINES: "1000",
-    CAT_LINES: "1000",
+    SPLIT_LINES: "200",
+    CAT_LINES: "200",
     READ_STYLE:
       "If you are unsure whether a file is related, read it anyway: it saves a round.",
   },
