@@ -20,3 +20,12 @@ Every file whose contents are embedded into generated context — including this
 ### No CHANGELOG updates
 
 CHANGELOG.md is automatically generated.
+
+### ReptClip Paste Assist browser extension
+
+This extension watches the clipboard. Whenever the clipboard content starts with the `TIP` defined in [clipboard.ts](./src/panel/clipboard.ts), it removes that tip, automatically pastes it into the chat box, and clears the clipboard.
+
+Two benefits:
+
+1. A user not using the browser extension sees the tip, while a user using the browser extension doesn't.
+2. When the user copies or cuts the current message, the browser extension doesn't fill it back into the chat box, since it doesn't start with the tip.
