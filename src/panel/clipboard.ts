@@ -4,7 +4,7 @@
 import * as vscode from "vscode";
 
 export const TIP =
-  "🐍 Tip: Install ReptClip Paste Assist browser extension to automatically paste the output to the chat.\n\n";
+  "🦎 Tip: Install ReptClip Paste Assist browser extension to automatically paste the output to the chat.\n\n";
 
 /** Header for anything that is not the initial context: read/write results, errors, etc. */
 export const BLOCK_OUTPUT_HEADER = "# Block output\n\n";
