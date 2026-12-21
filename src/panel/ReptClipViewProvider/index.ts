@@ -25,15 +25,6 @@ import {
 } from "./preview";
 import type { PanelLink } from "../mcp/backend";
 
-/** The part of the MCP server the panel's button needs. */
-export interface McpToggle {
-  isRunning(): boolean;
-  toggle(): Promise<void>;
-  connect(): Promise<void>;
-  resetToken(): Promise<void>;
-  onChange(listener: (running: boolean) => void): vscode.Disposable;
-}
-
 export interface ClipboardWatcherToggle {
   isRunning(): boolean;
   toggle(): void;
@@ -84,9 +75,6 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
    */
   private readonly writes = createWriteCounter();
 
-  /** Set after construction; absent in hosts without the MCP server. */
-  private mcp: McpToggle | undefined;
-
   /** Clipboard monitoring is opt-in and outlives the panel view. */
   private clipboardWatcher: ClipboardWatcherToggle | undefined;
 
@@ -116,10 +104,6 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
         this.refreshPanel?.(rootDir);
       },
     };
-  }
-
-  attachMcp(mcp: McpToggle): void {
-    this.mcp = mcp;
   }
 
   attachClipboardWatcher(watcher: ClipboardWatcherToggle): void {
@@ -238,14 +222,10 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
         });
       }
     };
-    const mcpListener = this.mcp?.onChange((running) =>
-      post({ type: "mcpState", running }),
-    );
     const clipboardListener = this.clipboardWatcher?.onChange((running) =>
       post({ type: "clipboardState", running }),
     );
     webviewView.onDidDispose(() => {
-      mcpListener?.dispose();
       clipboardListener?.();
       if (this.currentPost === post) {
         this.currentPost = undefined;
@@ -310,9 +290,9 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
     // side. Waiting for this handshake instead of posting "init" immediately
     // here closes that race.
 
-    // The panel is the decision surface: while a preview waits, Execute turns
-    // into Apply and the status line says so, so a notification that the host
-    // hides cannot leave the write undecidable.
+    // The panel is the decision surface: while a preview waits, Initial Context
+    // turns into Apply and the status line says so, so a notification that the
+    // host hides cannot leave the write undecidable.
     const previewListener = onPendingPreviewChange((root, pending) => {
       // The panel's captured folder is the one its actions act on; comparing
       // with a re-resolved root loses the notification as soon as the user
@@ -365,9 +345,6 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
         switch (message.type) {
           case "ready": {
             await sendInit();
-            if (this.mcp) {
-              post({ type: "mcpState", running: this.mcp.isRunning() });
-            }
             if (this.clipboardWatcher) {
               post({
                 type: "clipboardState",
@@ -393,23 +370,8 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
             return;
           }
 
-          case "toggleMcp": {
-            await this.mcp?.toggle();
-            return;
-          }
-
           case "toggleClipboardWatcher": {
             this.clipboardWatcher?.toggle();
-            return;
-          }
-
-          case "connectMcp": {
-            await this.mcp?.connect();
-            return;
-          }
-
-          case "resetMcpToken": {
-            await this.mcp?.resetToken();
             return;
           }
 

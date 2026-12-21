@@ -43,9 +43,9 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("reptclip.createReptclip", createReptclip),
   );
 
-  // The MCP server (off by default) lets external AI tools use this project.
+  // The status-bar MCP control (off by default) lets external AI tools use
+  // this project.
   const mcp = new McpController(context, provider.panelLink());
-  provider.attachMcp(mcp);
   mcp.register();
   context.subscriptions.push(mcp);
 }

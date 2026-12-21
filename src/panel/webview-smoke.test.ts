@@ -254,29 +254,9 @@ test("the webview boots, asks for its bridge and renders the first state", () =>
   assert.equal(highlight.attach, "*.ts");
 });
 
-test("the MCP actions chevron opens and closes its button menu", () => {
-  const webview = boot();
-  const el = (id: string) => webview.elements.get(id)!;
-  el("mcpMenu").hidden = true;
-
-  assert.equal(el("mcpMenu").hidden, true);
-  el("mcpMenuBtn").dispatch("click", { stopPropagation() {} });
-  assert.equal(el("mcpMenu").hidden, false);
-  assert.equal(el("mcpMenuBtn").getAttribute("aria-expanded"), "true");
-  el("mcpMenuBtn").dispatch("click", { stopPropagation() {} });
-  assert.equal(el("mcpMenu").hidden, true);
-  assert.equal(el("mcpMenuBtn").getAttribute("aria-expanded"), "false");
-
-  webview.sent.length = 0;
-  el("mcpConnectBtn").dispatch("click");
-  assert.equal(el("mcpMenu").hidden, true);
-  assert.deepEqual(plain(webview.sent.at(-1)), { type: "connectMcp" });
-
-  el("mcpMenuBtn").dispatch("click", { stopPropagation() {} });
-  webview.sent.length = 0;
-  el("mcpResetTokenBtn").dispatch("click");
-  assert.equal(el("mcpMenu").hidden, true);
-  assert.deepEqual(plain(webview.sent.at(-1)), { type: "resetMcpToken" });
+test("MCP controls are removed from the panel markup", () => {
+  const html = readFileSync(path.resolve("src/panel/panel.html"), "utf8");
+  assert.doesNotMatch(html, /mcp(?:Group|Btn|Menu)/i);
 });
 
 test("a pending preview changes Initial Context to Apply without changing watcher state", () => {

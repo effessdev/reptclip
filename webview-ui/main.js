@@ -20,15 +20,9 @@
     runModeBtn: document.getElementById("runModeBtn"),
     runModeLetter: document.getElementById("runModeLetter"),
     runModeMenu: document.getElementById("runModeMenu"),
-    mcpGroup: document.getElementById("mcpGroup"),
-    mcpMenuBtn: document.getElementById("mcpMenuBtn"),
-    mcpMenu: document.getElementById("mcpMenu"),
-    mcpConnectBtn: document.getElementById("mcpConnectBtn"),
-    mcpResetTokenBtn: document.getElementById("mcpResetTokenBtn"),
     watchBtn: document.getElementById("watchBtn"),
     undoBtn: document.getElementById("undoBtn"),
     redoBtn: document.getElementById("redoBtn"),
-    mcpBtn: document.getElementById("mcpBtn"),
     status: document.getElementById("status"),
     warning: document.getElementById("warning"),
     suggest: document.getElementById("suggest"),
@@ -410,97 +404,6 @@
     }
   });
 
-  // --- MCP actions menu ---------------------------------------------------
-  function openMcpMenu() {
-    els.mcpMenu.hidden = false;
-    els.mcpMenuBtn.classList.add("open");
-    els.mcpMenuBtn.setAttribute?.("aria-expanded", "true");
-    els.mcpMenu.style.maxHeight = "";
-
-    const rect = els.mcpMenuBtn.getBoundingClientRect?.();
-    if (!rect) {
-      return;
-    }
-    const viewportW =
-      window.innerWidth || document.documentElement?.clientWidth || 1024;
-    const viewportH =
-      window.innerHeight || document.documentElement?.clientHeight || 768;
-    const gap = 6;
-    const margin = 8;
-    const menuRect = els.mcpMenu.getBoundingClientRect?.();
-    const menuW = menuRect?.width || 180;
-    const menuH = menuRect?.height || 0;
-    const left = Math.max(
-      margin,
-      Math.min(rect.right - menuW, viewportW - margin - menuW),
-    );
-    const spaceAbove = rect.top - gap - margin;
-    const spaceBelow = viewportH - rect.bottom - gap - margin;
-
-    els.mcpMenu.style.left = `${left}px`;
-    if (spaceAbove >= menuH || spaceAbove >= spaceBelow) {
-      els.mcpMenu.style.top = `${Math.max(margin, rect.top - gap - menuH)}px`;
-      if (menuH > spaceAbove) {
-        els.mcpMenu.style.maxHeight = `${Math.max(80, spaceAbove)}px`;
-      }
-    } else {
-      els.mcpMenu.style.top = `${rect.bottom + gap}px`;
-      if (menuH > spaceBelow) {
-        els.mcpMenu.style.maxHeight = `${Math.max(80, spaceBelow)}px`;
-      }
-    }
-  }
-
-  function closeMcpMenu() {
-    if (els.mcpMenu.hidden) {
-      return;
-    }
-    els.mcpMenu.hidden = true;
-    els.mcpMenuBtn.classList.remove("open");
-    els.mcpMenuBtn.setAttribute?.("aria-expanded", "false");
-  }
-
-  els.mcpMenuBtn.addEventListener("click", (event) => {
-    event?.stopPropagation?.();
-    if (els.mcpMenu.hidden) {
-      openMcpMenu();
-    } else {
-      closeMcpMenu();
-    }
-  });
-
-  els.mcpMenu.querySelectorAll?.(".run-mode-item").forEach((item) => {
-    item.addEventListener("click", closeMcpMenu);
-  });
-
-  els.mcpConnectBtn.addEventListener("click", () => {
-    closeMcpMenu();
-    vscode.postMessage({ type: "connectMcp" });
-  });
-
-  els.mcpResetTokenBtn.addEventListener("click", () => {
-    closeMcpMenu();
-    vscode.postMessage({ type: "resetMcpToken" });
-  });
-
-  document.addEventListener("click", (event) => {
-    if (!els.mcpMenu.hidden && !els.mcpGroup.contains?.(event?.target)) {
-      closeMcpMenu();
-    }
-  });
-
-  document.addEventListener("keydown", (event) => {
-    if (event?.key === "Escape") {
-      closeMcpMenu();
-    }
-  });
-
-  window.addEventListener("resize", () => {
-    if (!els.mcpMenu.hidden) {
-      openMcpMenu();
-    }
-  });
-
   function undo() {
     setStatus("Undoing…");
     vscode.postMessage({ type: "undo" });
@@ -857,11 +760,6 @@
   );
   els.undoBtn.addEventListener("click", undo);
   els.redoBtn.addEventListener("click", redo);
-  // The host owns the server; the button only asks and then shows its answer.
-  els.mcpBtn.addEventListener("click", () =>
-    vscode.postMessage({ type: "toggleMcp" }),
-  );
-
   // Switching to another tab in the bottom panel fires a visibilitychange
   // before dynamic content is suspended — flush any debounced save so edits
   // typed right before the switch are never lost.
@@ -903,12 +801,6 @@
         highlightState.flags.exclude = message.exclude ?? [];
         editors.forEach(renderBackdrop);
       }
-      return;
-    }
-
-    if (message.type === "mcpState") {
-      els.mcpBtn.textContent = message.running ? "MCP: on" : "MCP: off";
-      els.mcpBtn.setAttribute("aria-pressed", String(!!message.running));
       return;
     }
 

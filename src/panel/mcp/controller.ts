@@ -39,9 +39,9 @@ export class McpController implements vscode.Disposable {
   /** Folder whose server is still starting; it can be closed meanwhile. */
   private starting: string | undefined;
   private bridgeReady = false;
+  private statusBarItem: vscode.StatusBarItem | undefined;
   /** Start/stop requests run one at a time so two clicks cannot race. */
   private queue: Promise<unknown> = Promise.resolve();
-  private readonly listeners = new Set<(running: boolean) => void>();
   private readonly disposables: vscode.Disposable[] = [];
 
   constructor(
@@ -52,7 +52,14 @@ export class McpController implements vscode.Disposable {
   register(): void {
     const command = (name: string, run: () => unknown) =>
       vscode.commands.registerCommand(`reptclip.mcp.${name}`, run);
+    this.statusBarItem = vscode.window.createStatusBarItem(
+      vscode.StatusBarAlignment.Left,
+      90,
+    );
+    this.statusBarItem.command = "reptclip.mcp.menu";
+    this.disposables.push(this.statusBarItem);
     this.disposables.push(
+      command("menu", () => this.showMenu()),
       command("start", () => this.start()),
       command("stop", () => this.stop()),
       command("connect", () => this.connect()),
@@ -77,6 +84,8 @@ export class McpController implements vscode.Disposable {
         }
       }),
     );
+    this.updateStatusBar();
+    this.statusBarItem.show();
     if (settings().get<boolean>("autoStart", false)) {
       void this.start(true);
     }
@@ -84,11 +93,6 @@ export class McpController implements vscode.Disposable {
 
   isRunning(): boolean {
     return this.server !== undefined;
-  }
-
-  onChange(listener: (running: boolean) => void): vscode.Disposable {
-    this.listeners.add(listener);
-    return { dispose: () => void this.listeners.delete(listener) };
   }
 
   toggle(): Promise<void> {
@@ -142,8 +146,46 @@ export class McpController implements vscode.Disposable {
   }
 
   private notify(): void {
-    for (const listener of this.listeners) {
-      listener(this.isRunning());
+    this.updateStatusBar();
+  }
+
+  private updateStatusBar(): void {
+    if (!this.statusBarItem) {
+      return;
+    }
+    const running = this.isRunning();
+    this.statusBarItem.text = `$(plug) MCP: ${running ? "on" : "off"}`;
+    this.statusBarItem.tooltip = running
+      ? "ReptClip MCP is on. Click to manage the server and AI tool connection."
+      : "ReptClip MCP is off. Click to manage the server and AI tool connection.";
+  }
+
+  private async showMenu(): Promise<void> {
+    const actions = [
+      { label: "Turn MCP on", action: "start" },
+      { label: "Turn MCP off", action: "stop" },
+      { label: "Connect AI tool", action: "connect" },
+      { label: "Reset access token", action: "resetToken" },
+    ] as const;
+    const selected = await vscode.window.showQuickPick(actions, {
+      placeHolder: `ReptClip MCP is ${this.isRunning() ? "on" : "off"}`,
+    });
+    if (!selected) {
+      return;
+    }
+    switch (selected.action) {
+      case "start":
+        await this.start();
+        return;
+      case "stop":
+        await this.stop();
+        return;
+      case "connect":
+        await this.connect();
+        return;
+      case "resetToken":
+        await this.resetToken();
+        return;
     }
   }
 

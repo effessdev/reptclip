@@ -456,8 +456,8 @@ ReptClip has no runtime dependencies of its own: it doesn't need Git, `grep`, or
 
 If your AI tool supports [MCP](https://modelcontextprotocol.io), it can work on the project directly instead of through the clipboard.
 
-1. Click **MCP: off** in the panel to start the server.
-2. Click **Connect AI tool** and pick yours: Claude Desktop is set up for you, chatbot websites get a URL to add, and any other tool gets a config to paste.
+1. Click **MCP: off** in the VS Code status bar, then choose **Turn MCP on**. Or choose **Connect AI tool**, which starts the server if needed.
+2. Pick yours: Claude Desktop is set up for you, chatbot websites get a URL to add, and any other tool gets a config to paste.
 3. Choose whether the AI may edit files. Each edit opens as a diff and waits for your **Apply**.
 
 The server is off by default, listens on your machine only, requires a secret token and is read-only until you enable `reptclip.mcp.allowWrites`. Changes open as a diff that you approve with **Apply** in the notification, and can be undone from the panel.
@@ -563,7 +563,7 @@ The scan is a heuristic, not a guarantee: it knows the shapes listed above, and 
 
 ### Reviewing changes: the diff preview and confirmations
 
-**The Write Block is shown as a diff before it is applied.** Every write block opens the prepared changes in VS Code's diff editor instead of writing them. The proposal is a virtual document, so nothing on disk changes until you press **Apply**; closing the diff tab discards it. While the preview is open, a separate **Apply** button appears in the panel and the status line says _Click "Apply" to accept the changes. Close the preview to discard._ The panel's **Apply** decides; when the panel is hidden, the status-bar entry opens the same decision, and there is no notification. A preview stays open until you decide: closing its tab, clicking Apply or Cancel, or closing VS Code are what end it — there is no timeout.
+**The Write Block is shown as a diff before it is applied.** Every write block opens the prepared changes in VS Code's diff editor instead of writing them. The proposal is a virtual document, so nothing on disk changes until you press **Apply**; closing the diff tab discards it. While the preview is open, the panel's **Initial Context** button changes to **Apply**, and the status line says _Click "Apply" to accept the changes. Close the preview to discard._ When the panel is hidden, the status-bar entry opens the same decision, and there is no notification. A preview stays open until you decide: closing its tab, clicking Apply or Cancel, or closing VS Code are what end it — there is no timeout.
 
 **The proposed changes are editable.** The "after" side of the diff is a normal, editable document, not a read-only preview — you can correct a line, tweak a value, or rewrite part of a file before deciding. Whatever you've typed when you click **Apply** is what gets written, not the chatbot's original text; the clipboard summary afterward names which files you edited (_Edited in the preview before applying: ..._), so a chatbot reading that summary back knows its proposal was changed by hand. Clicking **Apply** or closing the preview tab closes the diff editor for you — including a copy of the "after" document you may have split into its own tab — so nothing is left open pointing at a proposal that no longer exists.
 

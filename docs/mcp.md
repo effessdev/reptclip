@@ -12,8 +12,8 @@ blocks through the clipboard. It is **off by default**.
 ## Quick start
 
 1. Open your project in VS Code.
-2. Click **MCP: off** in the panel to start the server.
-3. Click **Connect AI tool** in the message that appears, and pick your tool.
+2. Click **MCP: off** in the VS Code status bar and choose **Turn MCP on**.
+3. Click the status-bar item again, choose **Connect AI tool**, and pick your tool. This also starts the server if needed.
 
 | Tool                                                          | What happens                                                                    |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -29,8 +29,8 @@ setup is available as **ReptClip: Connect AI Tool (MCP)**.
 
 To set a tool up by hand, run **ReptClip: Copy MCP Client Config**.
 
-Use the MCP controls in the ReptClip panel to connect a tool, copy its config,
-stop the server or replace the token.
+Click the **MCP: on/off** status-bar item to connect a tool, copy its config,
+start or stop the server, or replace the token.
 
 | Client kind                                     | Choose                    | Needs                            |
 | ----------------------------------------------- | ------------------------- | -------------------------------- |
@@ -43,7 +43,7 @@ Config file layouts differ between clients. The copied JSON uses the common
 
 ## Connection guides
 
-Start with **MCP: off** in the panel, then use **Connect AI tool**.
+Start with **MCP: off** in the status bar, then choose **Connect AI tool**.
 
 ### Claude Desktop app
 
@@ -128,7 +128,7 @@ Results longer than 200,000 characters are cut, with a note saying so.
   `reptclip.mcp.requireApproval` when you say yes. A diff that nobody answers
   within 10 minutes is dropped.
 - **You approve changes.** With `reptclip.mcp.requireApproval` (default), each
-  change opens as a diff. Click **Apply** or **Reject** in the notification (or **Apply** in the panel), or close
+  change opens as a diff. Click **Apply** or **Reject** in the notification, or close
   the diff to reject. Deletes, moves and ignore-file edits ask once more.
 - **Undo works.** MCP changes go on the panel's Undo history.
 - **No surprise settings.** All `reptclip.mcp.*` settings are user settings; a
