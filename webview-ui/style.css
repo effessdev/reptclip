@@ -667,11 +667,6 @@ button#watchBtn {
   border: 1px solid var(--vscode-widget-border, #45494e);
 }
 
-button#watchBtn[aria-pressed="true"] {
-  color: var(--vscode-foreground);
-  border-color: var(--vscode-focusBorder, #007fd4);
-}
-
 /* 9. Autocomplete suggestions dropdown */
 
 .suggest {
