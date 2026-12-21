@@ -38,6 +38,7 @@ import type {
   ValidatedCommand,
 } from "./types";
 import { validateCommands } from "./validation";
+import { outputWritePolicy } from "../context/outputWriter";
 
 /**
  * "More Context": the clipboard holds commands, one per line.
