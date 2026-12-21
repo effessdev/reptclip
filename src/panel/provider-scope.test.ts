@@ -652,7 +652,9 @@ test("clipboard-watched writes follow the always preview setting", async () => {
 
   const provider = mount(root);
   configOverrides.set("previewBeforeApply", "always");
-  const running = provider.executeClipboardBlock(writeBlock("a.txt", "one", "two"));
+  const running = provider.executeClipboardBlock(
+    writeBlock("a.txt", "one", "two"),
+  );
   await waitForPreview(root);
 
   assert.equal(await fs.readFile(file, "utf8"), "one\n");
@@ -1241,7 +1243,7 @@ test("an empty write block copies the error to the clipboard", async () => {
   const result = posts.find((post) => post.type === "executeResult");
   assert.equal(result?.isError, true, JSON.stringify(result));
   assert.deepEqual(clipboardWrites.map(copiedContent), [
-    "Not applied. No files were changed. The block has no changes. Add file operations below the header (Search/Replace, create, move, delete).\n\n",
+    "Not applied. No files were changed. The block has no changes. Add file operations below the header (Search/Replace, create, move, delete).\n\n# Prompt\n\n",
   ]);
 });
 
@@ -1262,7 +1264,7 @@ test("an empty read block copies the error to the clipboard", async () => {
   // Read failures copy the bare message, without the "Not applied." prefix
   // that write failures use.
   assert.deepEqual(clipboardWrites.map(copiedContent), [
-    "The block has no commands. Add cat/outline/grep/read-lines lines below the header.\n\n",
+    "The block has no commands. Add cat/outline/grep/read-lines lines below the header.\n\n# Prompt\n\n",
   ]);
 });
 
@@ -1281,7 +1283,7 @@ test("a clipboard without a block-type header copies the error to the clipboard"
     'Error copied to clipboard. Clipboard must start with "block-type: read" or "block-type: write".',
   );
   assert.deepEqual(clipboardWrites.map(copiedContent), [
-    'Clipboard must start with "block-type: read" or "block-type: write".\n\n',
+    'Clipboard must start with "block-type: read" or "block-type: write".\n\n# Prompt\n\n',
   ]);
 });
 
@@ -1305,7 +1307,7 @@ test("two blocks pasted together are refused before anything runs", async () => 
   );
   assert.equal(await fs.readFile(file, "utf8"), "one\n");
   assert.deepEqual(clipboardWrites.map(copiedContent), [
-    "Clipboard contains more than one block. Paste one block-type block at a time.\n\n",
+    "Clipboard contains more than one block. Paste one block-type block at a time.\n\n# Prompt\n\n",
   ]);
 });
 

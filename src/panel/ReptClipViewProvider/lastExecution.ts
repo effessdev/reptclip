@@ -46,6 +46,7 @@ function normalizeClipboardText(text: string): string {
   return text
     .replace(/\r\n/g, "\n")
     .replace(/^# ReptClip output\n\n/, "")
+    .replace(/\n*# Prompt\n*$/, "")
     .replace(/\n+$/, "");
 }
 
