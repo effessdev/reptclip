@@ -831,13 +831,14 @@ button#watchBtn {
     gap: 8px;
   }
 
-  /* Wraps onto its own row below the undo/redo + MCP row. */
+  /* Aligns on the right side of the undo/redo buttons on the same row. */
   .actions .section.checkboxes {
     display: flex;
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
-    width: 100%;
+    width: auto;
+    margin-left: auto;
   }
 
   .actions .undo-redo-group {
@@ -873,7 +874,7 @@ button#watchBtn {
 
 /* 11. Sidebar breakpoint (media query) */
 
-@media (max-width: 320px) {
+@media (max-width: 330px) {
   /* Initial Context (run-group) and clipboard controls stack top to bottom
      instead of splitting the row. */
   .actions .run-group {
