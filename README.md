@@ -10,7 +10,7 @@ SPDX-License-Identifier: GPL-3.0-only
 
 Paste your project as clean Markdown context into any free Chatbot, and let ReptClip watch for read requests or apply generated diffs.
 
-<img width="1920" alt="Executing an edit block with ReptClip" src="https://github.com/user-attachments/assets/1358100f-6a68-4c15-83de-e2e070d0420d" />
+<img width="804" alt="Applying edits with ReptClip" src="https://github.com/user-attachments/assets/eec864ec-b305-47e1-b76d-809e02321d6d" />
 
 ## Getting started
 
