@@ -53,7 +53,6 @@ export async function generateContext(
   aiInstructions?: string,
   scanner: ScannerOptions = {},
   onProgress?: (text: string) => void,
-  includePromptSection: boolean = true,
   includeProjectInstructions: boolean = true,
   additionalAiInstructions: string = "",
   includeSkills: boolean = true,
@@ -98,7 +97,10 @@ export async function generateContext(
       includeStructure: state.projectStructure,
       includeDiffFormat: state.diffFormat,
       includeFiles: state.files,
-      includePromptTail: includePromptSection,
+      // The `# Prompt` tail is added by `clipboard.ts` when the markdown is
+      // copied, so the generated body never includes one. Callers that write
+      // the markdown to a file or ship it over MCP get the same body.
+      includePromptTail: false,
       aiInstructions,
       additionalAiInstructions,
       projectInstructions:
@@ -134,8 +136,7 @@ export async function generateContext(
 /**
  * Files-only variant of `generateContext`: selects files with the attach and
  * exclude patterns and embeds just their contents. No AI instructions, project
- * structure or project instructions. The trailing `# Prompt` section is kept
- * unless `includePromptSection` is false. Throws when nothing matches, so the
+ * structure or project instructions. Throws when nothing matches, so the
  * caller never replaces the clipboard with an empty result.
  */
 export async function generateFilesContext(
@@ -143,7 +144,6 @@ export async function generateFilesContext(
   state: UiState,
   scanner: ScannerOptions = {},
   onProgress?: (text: string) => void,
-  includePromptSection: boolean = true,
 ): Promise<GenerateResult> {
   onProgress?.("Scanning project files…");
   const allFiles = await collectNonIgnoredFiles(rootDir, scanner);
@@ -165,7 +165,8 @@ export async function generateFilesContext(
       includeStructure: false,
       includeDiffFormat: false,
       includeFiles: true,
-      includePromptTail: includePromptSection,
+      // See `generateContext`: the `# Prompt` tail is added by clipboard.ts.
+      includePromptTail: false,
     },
     attachedFiles,
     allFiles,

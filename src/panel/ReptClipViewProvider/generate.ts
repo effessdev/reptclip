@@ -99,10 +99,6 @@ export async function handleRun(
     const overrideGitignore = config.get<boolean>("overrideGitignore", false);
     const copyToClipboardEnabled = config.get<boolean>("copyToClipboard", true);
     const outputFileSetting = config.get<string>("outputFile", "");
-    const includePromptSection = config.get<boolean>(
-      "includePromptSection",
-      true,
-    );
     const includeProjectInstructions = config.get<boolean>(
       "includeProjectInstructions",
       true,
@@ -128,7 +124,6 @@ export async function handleRun(
             message.state,
             { overrideGitignore },
             (text) => post({ type: "runProgress", text }),
-            includePromptSection,
           )
         : await generateContext(
             rootDir,
@@ -137,7 +132,6 @@ export async function handleRun(
             aiInstructions,
             { overrideGitignore },
             (text) => post({ type: "runProgress", text }),
-            includePromptSection,
             includeProjectInstructions,
             additionalAiInstructions,
             includeSkills,

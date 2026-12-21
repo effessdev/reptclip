@@ -207,11 +207,6 @@
           "scope": "resource",
           "markdownDescription": "List the skills found in `.agent/skills/<name>/SKILL.md` (name, description and path) when **AI instructions** is enabled. The chatbot reads a skill's `SKILL.md` with a normal Read Block when the task matches it. Skills excluded by `.gitignore` or `.reptclipignore` are never listed."
         },
-        "reptclip.includePromptSection": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Append an empty `# Prompt` section at the end of the generated context, ready for you to type your prompt."
-        },
         "reptclip.copyToClipboard": {
           "type": "boolean",
           "default": true,

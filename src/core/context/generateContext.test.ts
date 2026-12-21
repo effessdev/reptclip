@@ -22,7 +22,6 @@ async function loadGenerateContext(): Promise<{
     aiInstructions?: string,
     scanner?: unknown,
     onProgress?: (text: string) => void,
-    includePromptSection?: boolean,
     includeProjectInstructions?: boolean,
     additionalAiInstructions?: string,
     includeSkills?: boolean,
@@ -37,7 +36,6 @@ async function loadGenerateContext(): Promise<{
     state: unknown,
     scanner?: unknown,
     onProgress?: (text: string) => void,
-    includePromptSection?: boolean,
   ) => Promise<{
     markdown: string;
     allFiles: string[];
@@ -167,7 +165,6 @@ test("generateContext collapses the file listing to root entries once fileListTo
     undefined,
     undefined,
     undefined,
-    undefined,
     1,
   );
 
@@ -233,7 +230,9 @@ test("generateContext keeps a disabled project structure notice when AI instruct
   );
 
   assert.ok(result.markdown.includes("# AI instructions"));
-  assert.ok(result.markdown.includes("# Project structure\n\nTurned off by the user."));
+  assert.ok(
+    result.markdown.includes("# Project structure\n\nTurned off by the user."),
+  );
   assert.ok(!result.markdown.includes("src/a.ts"));
 
   await fs.rm(root, { recursive: true, force: true });
@@ -260,30 +259,9 @@ test("generateFilesContext embeds only the matched files, with no scaffolding", 
   assert.ok(!result.markdown.includes("# AI instructions"));
 
   assert.ok(!result.markdown.includes("# Project-specific instructions"));
-  assert.ok(result.markdown.trimEnd().endsWith("# Prompt"));
-
-  await fs.rm(root, { recursive: true, force: true });
-});
-
-test("generateFilesContext omits the Prompt section when the setting is off", async () => {
-  const { generateFilesContext } = await loadGenerateContext();
-  const root = await makeFilesOnlyRoot("reptclip-files-no-prompt-");
-
-  const result = await generateFilesContext(
-    root,
-    {
-      attach: "src/a.ts",
-      exclude: "",
-      files: true,
-      projectStructure: false,
-      diffFormat: false,
-    },
-    {},
-    undefined,
-    false,
-  );
-
-  assert.ok(result.markdown.includes("const aaa = 1;"));
+  // The `# Prompt` tail is added by clipboard.ts when the markdown is copied,
+  // so the generated body must not carry one — otherwise the clipboard would
+  // end up with two.
   assert.ok(!result.markdown.includes("# Prompt"));
 
   await fs.rm(root, { recursive: true, force: true });

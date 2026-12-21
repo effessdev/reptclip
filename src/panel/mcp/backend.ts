@@ -333,7 +333,6 @@ export function createBackend(rootDir: string, panel: PanelLink): ToolBackend {
         MCP_INSTRUCTIONS,
         { overrideGitignore: settings.get("overrideGitignore", false) },
         undefined,
-        false,
         settings.get<boolean>("includeProjectInstructions", true),
         "",
         settings.get<boolean>("includeSkills", true),

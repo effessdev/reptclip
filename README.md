@@ -91,12 +91,12 @@ The panel consists of four kinds of controls:
 
 **Buttons**
 
-| Button                              | What it does                                                                                                                                                                                                                                                                                                                         |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Button                              | What it does                                                                                                                                                                                                                                                                                                |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Initial Context / Apply**         | Copies the project context to your clipboard (and/or the output file). The dropdown button on its left picks the [context detail mode](#run-modes). While a Write Block diff preview is pending, this same button changes to **Apply** and accepts the proposed changes; closing the preview discards them. |
-| **Start / Stop**                    | Starts or pauses clipboard watching. While started, newly copied `block-type: read` and `block-type: write` blocks run automatically. The outline uses the same active-state border as **MCP: on**. |
-| **↶ (counterclockwise arrow icon)** | Undoes the last applied Write Block (supports up to the last 10 Write Blocks).                                                                                                                                                                                                                                                       |
-| **↷ (clockwise arrow icon)**        | Redoes the last undone Write Block.                                                                                                                                                                                                                                                                                                  |
+| **Start / Stop**                    | Starts or pauses clipboard watching. While started, newly copied `block-type: read` and `block-type: write` blocks run automatically. The outline uses the same active-state border as **MCP: on**.                                                                                                         |
+| **↶ (counterclockwise arrow icon)** | Undoes the last applied Write Block (supports up to the last 10 Write Blocks).                                                                                                                                                                                                                              |
+| **↷ (clockwise arrow icon)**        | Redoes the last undone Write Block.                                                                                                                                                                                                                                                                         |
 
 **Status** — displays status messages and errors beside the buttons, like the number of files attached or in the project info, rough token counts, and more.
 
@@ -190,7 +190,7 @@ Do not make mistakes.
 # Prompt
 ````
 
-You can type your prompt in the `# Prompt` section. It's left empty (and omitted entirely when `reptclip.includePromptSection` is off).
+You can type your prompt in the `# Prompt` section.
 
 To view the full contents of the "AI instructions" section, see [ai-instructions.md](./src/core/context/ai-instructions.md).
 
@@ -317,7 +317,7 @@ Press Enter in either text area to copy just the files they match, without reach
 
 **Use this mid-conversation**, when you just need to hand the model one or two more files and don't want to resend instructions or project info it already has, or re-copy the whole context just to add a file.
 
-The output is a `# Attached files` heading followed by one `## <path>` section per file, then an empty `# Prompt` section to type into (omitted when `reptclip.includePromptSection` is off).
+The output is a `# Attached files` heading followed by one `## <path>` section per file, then an empty `# Prompt` section to type into.
 
 - **Status line:** it says that only the files were copied, followed by the number of files and a rough token estimate, e.g. `Files copied to clipboard (files only: no AI instructions or project info). 3 file(s), ~1.2K token(s).`
 - **Nothing matches:** you get an error and your clipboard is left untouched, so an empty box never overwrites what you had copied.
@@ -607,7 +607,6 @@ The `default…` settings configure the default panel state used for any project
 | `reptclip.storeProjectState`            | `true`    | Remember the panel's checkboxes, context detail mode and file patterns, the hash of the last applied diff, and the undo/redo checkpoint stacks, per project in a `.reptclip` folder (created by running ReptClip: Initialize Project from the Command Palette, which also adds `.reptclip/` to `.gitignore`). When off, nothing is saved or read and state lasts only until VS Code reloads. |
 | `reptclip.includeProjectInstructions`   | `true`    | Include project-root `REPTCLIP.md` content under Project specific instructions from user when AI instructions is enabled.                                                                                                                                                                                                                                                                    |
 | `reptclip.includeSkills`                | `true`    | List the skills in `.agent/skills/<name>/SKILL.md` (name, description and path) under Skills when AI instructions is enabled. Ignored skills are never listed.                                                                                                                                                                                                                               |
-| `reptclip.includePromptSection`         | `true`    | Include the empty Prompt section at the end of the generated context.                                                                                                                                                                                                                                                                                                                        |
 | `reptclip.copyToClipboard`              | `true`    | Copy the generated context to the clipboard when Context runs.                                                                                                                                                                                                                                                                                                                               |
 | `reptclip.outputFile`                   | `""`      | Path to also write the generated context to, e.g. `out.md`. Relative paths resolve against the workspace; a path outside it is allowed only when set in user settings, never by a workspace. Empty disables the file write.                                                                                                                                                                  |
 | `reptclip.showLineCounts`               | `true`    | Show each file's raw line count in the Project struct section.                                                                                                                                                                                                                                                                                                                               |
