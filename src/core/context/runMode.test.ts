@@ -61,9 +61,9 @@ test("each mode fills in its own numbers in the Workflow steps", () => {
 test("every mode keeps the Workflow heading and the sections around it", () => {
   for (const mode of MODES) {
     const instructions = generateAIInstructions(undefined, mode);
-    assert.match(instructions, /^#{2,3} Workflow$/m, mode);
-    assert.match(instructions, /^#{2,3} After creating either block$/m, mode);
-    assert.match(instructions, /^#{2,3} File access restrictions$/m, mode);
+    assert.match(instructions, /^#{3,4} Workflow$/m, mode);
+    assert.match(instructions, /^#{3,4} After creating either block$/m, mode);
+    assert.match(instructions, /^#{3,4} File access restrictions$/m, mode);
   }
 });
 
@@ -71,7 +71,7 @@ test("no mode leaves a placeholder behind and skills are always explained", () =
   for (const mode of MODES) {
     const instructions = generateAIInstructions(undefined, mode);
     assert.doesNotMatch(instructions, /\{\{[A-Z_]+\}\}/, mode);
-    assert.match(instructions, /^### Using skills$/m, mode);
+    assert.match(instructions, /^#### Using skills$/m, mode);
   }
 });
 

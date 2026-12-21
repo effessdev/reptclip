@@ -28,9 +28,9 @@ export function generateAdditionalAIInstructions(
     return "";
   }
 
-  const normalized = normalizeMarkdownHeadingLevel(cleaned, 3);
+  const normalized = normalizeMarkdownHeadingLevel(cleaned, 4);
 
-  return `\n\n## AI instructions from the user\n\nThese are manually added by the user and can override AI instructions from ReptClip.\n\n${normalized}`;
+  return `\n\n### AI instructions from the user\n\nThese are manually added by the user and can override AI instructions from ReptClip.\n\n${normalized}`;
 }
 
 export function generateAIInstructions(
@@ -49,6 +49,6 @@ export function generateAIInstructions(
     .replace(/^={3,}$/gm, "=======")
     .replace(/^>+ REPLACE$/gm, ">>>>>>> REPLACE");
 
-  const normalizedBody = normalizeMarkdownHeadingLevel(body, 2);
-  return `# AI instructions\n\n${normalizedBody}${generateAdditionalAIInstructions(additionalInstructions)}`;
+  const normalizedBody = normalizeMarkdownHeadingLevel(body, 3);
+  return `## AI instructions\n\n${normalizedBody}${generateAdditionalAIInstructions(additionalInstructions)}`;
 }

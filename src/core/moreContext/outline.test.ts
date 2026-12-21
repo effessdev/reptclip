@@ -128,7 +128,7 @@ test("outline renders the map, never the body", async () => {
 
   assert.equal(result.commandCount, 1);
   assert.deepEqual(result.attachedFiles, ["a.ts"]);
-  assert.ok(result.markdown.startsWith("## outline a.ts\n\n```\n"));
+  assert.ok(result.markdown.startsWith("### outline a.ts\n\n```\n"));
   assert.ok(result.markdown.includes("class Alpha :1"));
   assert.ok(result.markdown.includes("method Alpha.run :5"));
   // Document order, not provider order.
@@ -149,7 +149,7 @@ test("outline falls back to just a note when no provider is configured", async (
 
   const result = await moreContext(root, "outline a.ts");
 
-  assert.ok(result.markdown.startsWith("## outline a.ts\n\n"));
+  assert.ok(result.markdown.startsWith("### outline a.ts\n\n"));
   assert.ok(result.markdown.includes(FALLBACK_NOTE));
   assert.ok(!result.markdown.includes("const a = 1;"));
   assert.deepEqual(result.attachedFiles, ["a.ts"]);
@@ -345,7 +345,7 @@ test("a read-lines after the file changed carries a stale note", async () => {
   );
   // The note sits between the heading and the fenced body.
   assert.ok(
-    result.markdown.indexOf("## read-lines a.ts 1 3") <
+    result.markdown.indexOf("### read-lines a.ts 1 3") <
       result.markdown.indexOf(STALE_NOTE),
   );
 });
@@ -484,7 +484,7 @@ test("a symbol name cannot inject a heading or close the fence", async () => {
   });
   const markdown = result.markdown;
 
-  assert.equal((markdown.match(/^## /gm) ?? []).length, 1, markdown);
+  assert.equal((markdown.match(/^#{2,3} /gm) ?? []).length, 1, markdown);
   const fenceLines = markdown
     .split("\n")
     .filter((line) => /^`{3,}$/.test(line));
@@ -526,7 +526,7 @@ test("a file that shrank below the outline's line reports a stale map", async ()
   });
 
   assert.ok(result.markdown.includes(STALE_NOTE));
-  assert.ok(result.markdown.startsWith("## read-lines a.ts 15 19"));
+  assert.ok(result.markdown.startsWith("### read-lines a.ts 15 19"));
 });
 
 test("a line past the end is still refused when no outline was given", async () => {

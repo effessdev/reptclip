@@ -131,13 +131,13 @@ test("loadSkills reads through the guard and drops rejected skills", async () =>
 });
 
 test("formatSkillsSection reports when no skills are found and lists each skill", () => {
-  assert.equal(formatSkillsSection([]), "## Skills\n\nNo skills found.");
+  assert.equal(formatSkillsSection([]), "### Skills\n\nNo skills found.");
 
   const section = formatSkillsSection([
     { name: "demo", description: "Does a thing.", path: DEMO_PATH },
     { name: "bare", description: "", path: ".agent/skills/bare/SKILL.md" },
   ]);
-  assert.match(section, /^## Skills/);
+  assert.match(section, /^### Skills/);
   assert.match(section, /- \*\*demo\*\* — Does a thing\./);
   assert.match(section, /Path: `\.agent\/skills\/demo\/SKILL\.md`/);
   assert.match(section, /- \*\*bare\*\*\n/);
@@ -158,17 +158,17 @@ test("buildMarkdown puts the Skills section inside AI instructions", () => {
     ...base,
     skills: [{ name: "demo", description: "Does a thing.", path: DEMO_PATH }],
   });
-  assert.match(withSkills, /# AI instructions[\s\S]*\n## Skills\n/);
+  assert.match(withSkills, /## AI instructions[\s\S]*\n### Skills\n/);
 
   const withoutSkills = buildMarkdown(base);
-  assert.match(withoutSkills, /^## Skills\n\nNo skills found\.$/m);
+  assert.match(withoutSkills, /^### Skills\n\nNo skills found\.$/m);
   assert.match(
     buildMarkdown({ ...base, skills: [] }),
-    /^## Skills\n\nNo skills found\.$/m,
+    /^### Skills\n\nNo skills found\.$/m,
   );
   assert.doesNotMatch(
     buildMarkdown({ ...base, includeDiffFormat: false }),
-    /^## Skills$/m,
+    /^### Skills$/m,
   );
 });
 

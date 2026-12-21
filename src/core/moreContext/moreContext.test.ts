@@ -291,7 +291,7 @@ test("moreContext runs valid cat command and returns markdown", async () => {
   assert.equal(result.searchCount, 0);
   assert.equal(result.searchResultCount, 0);
   assert.deepEqual(result.attachedFiles, ["example.ts"]);
-  assert.ok(result.markdown.startsWith("## example.ts"));
+  assert.ok(result.markdown.startsWith("### example.ts"));
   assert.ok(result.markdown.includes("console.log('hello');"));
 });
 
@@ -311,7 +311,7 @@ test("moreContext runs valid grep command and returns markdown", async () => {
   assert.equal(result.searchCount, 1);
   assert.equal(result.searchResultCount, 1);
   assert.deepEqual(result.attachedFiles, []);
-  assert.ok(result.markdown.startsWith("## grep TODO example.ts"));
+  assert.ok(result.markdown.startsWith("### grep TODO example.ts"));
   assert.ok(result.markdown.includes("TODO: fix this"));
 });
 

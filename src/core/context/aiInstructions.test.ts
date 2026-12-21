@@ -52,7 +52,7 @@ test("the instructions document every read command", () => {
 test("the section is substantial, starts with its heading, has no HTML comments", () => {
   const instructions = generateAIInstructions();
   assert.ok(instructions.length > 2000, `only ${instructions.length} bytes`);
-  assert.match(instructions, /^# AI instructions/);
+  assert.match(instructions, /^## AI instructions/);
   assert.doesNotMatch(instructions, /<!--[\s\S]*?-->/);
 });
 
@@ -70,10 +70,16 @@ test("generateAIInstructions appends non-empty user instructions", () => {
 
 test("the built-in instructions always explain skills and project structure", () => {
   const instructions = generateAIInstructions();
-  assert.match(instructions, /^### Using skills$/m);
-  assert.match(instructions, /The `# Project structure` section lists relative paths/);
+  assert.match(instructions, /^#### Using skills$/m);
+  assert.match(
+    instructions,
+    /The `## Project structure` section lists relative paths/,
+  );
   assert.match(instructions, /When line counts are included/);
-  assert.match(instructions, /listing may show every included file, or it may be collapsed/);
+  assert.match(
+    instructions,
+    /listing may show every included file, or it may be collapsed/,
+  );
 });
 
 test("generateAIInstructions adds nothing for comment-only user instructions", () => {

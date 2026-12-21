@@ -98,7 +98,7 @@ function sliceLines(
 
 /** One Markdown section; the fence grows past any backtick run in the body. */
 function renderSection(heading: string, body: string): string {
-  return fencedSection(heading, body);
+  return fencedSection(heading, body, true, 3);
 }
 
 /**
@@ -157,7 +157,7 @@ async function renderFileCommand(
   }
   // File content is embedded verbatim, like `buildMarkdown` does: trailing
   // spaces and newlines are part of the file, not decoration to trim.
-  return withNote(fencedSection(heading, body, false), note);
+  return withNote(fencedSection(heading, body, false, 3), note);
 }
 
 /** How many line counts `ls` computes concurrently. */
@@ -231,7 +231,7 @@ async function renderLsCommand(
   }
 
   const body = lines.length > 0 ? lines.join("\n") : "[No files here]";
-  return fencedSection(command.line, body);
+  return fencedSection(command.line, body, true, 3);
 }
 
 /**
@@ -263,7 +263,7 @@ async function renderOutlineCommand(
   if (!wasRead) {
     // Binary, oversized or not UTF-8: the same placeholder `cat` shows. There
     // is no body to fall back to, so the "full file follows" note would lie.
-    return fencedSection(command.line, content, false);
+    return fencedSection(command.line, content, false, 3);
   }
 
   let body = "";
@@ -313,7 +313,7 @@ async function renderOutlineCommand(
     }
   }
   if (!body) {
-    return `## ${command.line}\n\n> ${OUTLINE_FALLBACK_NOTE}`;
+    return `### ${command.line}\n\n> ${OUTLINE_FALLBACK_NOTE}`;
   }
 
   if (outlineHashes) {
@@ -324,7 +324,7 @@ async function renderOutlineCommand(
     outlineHashes.set(command.absPath, hash ?? outlineHash(content));
     outlinedPaths.push(command.absPath);
   }
-  return fencedSection(command.line, body);
+  return fencedSection(command.line, body, true, 3);
 }
 
 // -----------------------------------------------------------------------------

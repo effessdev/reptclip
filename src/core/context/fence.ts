@@ -25,8 +25,10 @@ export function fencedSection(
   heading: string,
   body: string,
   trimTrailing: boolean = true,
+  headingLevel: number = 2,
 ): string {
   const text = trimTrailing ? body.trimEnd() : body;
   const fence = fenceFor(text);
-  return `## ${heading}\n\n${fence}\n${text}\n${fence}`;
+  const hashes = "#".repeat(Math.max(1, Math.min(6, headingLevel)));
+  return `${hashes} ${heading}\n\n${fence}\n${text}\n${fence}`;
 }

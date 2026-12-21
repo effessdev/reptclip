@@ -27,9 +27,9 @@ test("buildMarkdown omits file sections when includeFiles is false", () => {
     includeFiles: false,
   });
 
-  assert.ok(markdown.includes("# Project structure"));
-  assert.ok(!markdown.includes("# Attached files"));
-  assert.ok(!markdown.includes("## src/a.ts"));
+  assert.ok(markdown.includes("## Project structure"));
+  assert.ok(!markdown.includes("## Attached files"));
+  assert.ok(!markdown.includes("### src/a.ts"));
 });
 
 test("buildMarkdown includes the enabled sections and omits the disabled ones", () => {
@@ -43,10 +43,10 @@ test("buildMarkdown includes the enabled sections and omits the disabled ones", 
     includePromptTail: true,
   });
 
-  assert.ok(markdown.includes("# Project structure"));
-  assert.ok(markdown.includes("# AI instructions"));
-  assert.ok(markdown.includes("# Attached files"));
-  assert.ok(markdown.includes("## src/a.ts"));
+  assert.ok(markdown.includes("## Project structure"));
+  assert.ok(markdown.includes("## AI instructions"));
+  assert.ok(markdown.includes("## Attached files"));
+  assert.ok(markdown.includes("### src/a.ts"));
   assert.ok(markdown.includes("# Prompt"));
 
   const trimmed = buildMarkdown({
@@ -59,10 +59,10 @@ test("buildMarkdown includes the enabled sections and omits the disabled ones", 
     includePromptTail: false,
   });
 
-  assert.ok(!trimmed.includes("# Project structure"));
-  assert.ok(!trimmed.includes("# AI instructions"));
-  assert.ok(!trimmed.includes("# Attached files"));
-  assert.ok(!trimmed.includes("## src/a.ts"));
+  assert.ok(!trimmed.includes("## Project structure"));
+  assert.ok(!trimmed.includes("## AI instructions"));
+  assert.ok(!trimmed.includes("## Attached files"));
+  assert.ok(!trimmed.includes("### src/a.ts"));
   assert.ok(!trimmed.includes("# Prompt"));
 });
 
@@ -78,12 +78,12 @@ test("buildMarkdown shows a placeholder for disabled project structure when AI i
     rootDirName: "project",
   });
 
-  assert.ok(markdown.includes("# AI instructions"));
+  assert.ok(markdown.includes("## AI instructions"));
   assert.ok(
-    markdown.includes("# Project structure\n\nTurned off by the user."),
+    markdown.includes("## Project structure\n\nTurned off by the user."),
   );
   assert.ok(!markdown.includes("src/a.ts"));
-  assert.ok(!markdown.includes("## Project root directory name"));
+  assert.ok(!markdown.includes("### Project root directory name"));
 });
 
 test("buildMarkdown shows a message when no files are attached", () => {
@@ -97,7 +97,7 @@ test("buildMarkdown shows a message when no files are attached", () => {
     includePromptTail: false,
   });
 
-  assert.equal(markdown, "# Attached files\n\nNo files attached.");
+  assert.equal(markdown, "## Attached files\n\nNo files attached.");
 });
 
 test("buildMarkdown appends per-file line counts and the explanation when lineCounts is provided", () => {
@@ -142,7 +142,7 @@ test("buildMarkdown grows the fence so file content cannot close it", () => {
   });
 
   const lines = markdown.split("\n");
-  const headingAt = lines.indexOf("## doc.md");
+  const headingAt = lines.indexOf("### doc.md");
   assert.ok(headingAt >= 0, "file section heading missing");
   const fence = lines[headingAt + 2];
   assert.equal(
@@ -168,11 +168,11 @@ test("buildMarkdown grows the fence so file content cannot close it", () => {
       insideFence = !insideFence;
       continue;
     }
-    if (!insideFence && /^# /.test(line)) {
+    if (!insideFence && /^##? /.test(line)) {
       outsideHeadings.push(line);
     }
   }
-  assert.deepEqual(outsideHeadings, ["# Attached files", "# Prompt"]);
+  assert.deepEqual(outsideHeadings, ["## Attached files", "# Prompt"]);
 });
 
 test("buildMarkdown sizes the fence for the longest backtick run, not just ```", () => {
@@ -187,7 +187,7 @@ test("buildMarkdown sizes the fence for the longest backtick run, not just ```",
     includePromptTail: false,
   });
 
-  const section = markdown.slice(markdown.indexOf("## a.md"));
+  const section = markdown.slice(markdown.indexOf("### a.md"));
   const fence = section.split("\n")[2];
   const closing = section
     .split("\n")
@@ -224,7 +224,7 @@ test("buildMarkdown embeds file content verbatim, including trailing newlines", 
   });
 
   const lines = markdown.split("\n");
-  const at = lines.indexOf("## a.txt");
+  const at = lines.indexOf("### a.txt");
   const fence = lines[at + 2];
   const close = lines.indexOf(fence, at + 3);
   assert.equal(lines.slice(at + 3, close).join("\n"), content);
@@ -242,7 +242,7 @@ test("buildMarkdown sizes the structure listing fence for backtick paths", () =>
   });
 
   const lines = markdown.split("\n");
-  const heading = lines.indexOf("## Un-ignored files in the project");
+  const heading = lines.indexOf("### Un-ignored files in the project");
   const fence = lines[heading + 4];
   assert.equal(fence, "````");
   assert.ok(lines.includes("we```ird.ts"));
@@ -395,7 +395,7 @@ test("buildMarkdown's collapsed listing preserves root entry order based on firs
   });
 
   const lines = markdown.split("\n");
-  const heading = lines.indexOf("## Un-ignored files in the project");
+  const heading = lines.indexOf("### Un-ignored files in the project");
   const bIndex = lines.findIndex((l, i) => i > heading && l.startsWith("b.ts"));
   const srcIndex = lines.findIndex(
     (l, i) => i > heading && l.startsWith("src/"),
@@ -422,7 +422,7 @@ test("buildMarkdown replaces AI instructions with the configured override", () =
     aiInstructions: "# Project-specific rules\n\nUse TypeScript.",
   });
 
-  assert.ok(markdown.includes("# Project-specific rules"));
+  assert.ok(markdown.includes("### Project-specific rules"));
   assert.ok(markdown.includes("Use TypeScript."));
   assert.ok(!markdown.includes("Search/Replace"));
 });
@@ -439,12 +439,12 @@ test("buildMarkdown appends configured user AI instructions below AI instruction
     additionalAiInstructions: "# Custom rules\n\n## Prefer explicit types",
   });
 
-  const aiAt = markdown.indexOf("# AI instructions");
-  const userAt = markdown.indexOf("## AI instructions from the user");
+  const aiAt = markdown.indexOf("## AI instructions");
+  const userAt = markdown.indexOf("### AI instructions from the user");
   assert.ok(aiAt >= 0);
   assert.ok(userAt > aiAt);
-  assert.ok(markdown.includes("## Custom rules"));
-  assert.ok(markdown.includes("### Prefer explicit types"));
+  assert.ok(markdown.includes("### Custom rules"));
+  assert.ok(markdown.includes("#### Prefer explicit types"));
 });
 
 test("buildMarkdown appends user AI instructions after an override", () => {
@@ -460,8 +460,8 @@ test("buildMarkdown appends user AI instructions after an override", () => {
     additionalAiInstructions: "Be concise.",
   });
 
-  assert.ok(markdown.startsWith("# AI instructions"));
-  assert.ok(markdown.includes("## AI instructions from the user"));
+  assert.ok(markdown.startsWith("## AI instructions"));
+  assert.ok(markdown.includes("### AI instructions from the user"));
   assert.ok(markdown.includes("Be concise."));
 });
 
@@ -477,13 +477,13 @@ test("buildMarkdown adds project-specific instructions and skills inside AI inst
     projectInstructions: "## Project rules\n\nUse pnpm.",
   });
 
-  const aiAt = markdown.indexOf("# AI instructions");
+  const aiAt = markdown.indexOf("## AI instructions");
   const projectAt = markdown.indexOf(
-    "## Project specific instructions from user",
+    "### Project specific instructions from user",
   );
   assert.ok(aiAt >= 0);
   assert.ok(projectAt > aiAt);
-  assert.ok(markdown.includes("## Project rules"));
+  assert.ok(markdown.includes("### Project rules"));
   assert.ok(markdown.includes("Use pnpm."));
 });
 
@@ -515,9 +515,9 @@ test("buildMarkdown omits project instructions when AI instructions are disabled
     projectInstructions: "## Project rules",
   });
 
-  assert.ok(markdown.includes("# Project structure"));
-  assert.ok(!markdown.includes("## Project rules"));
-  assert.ok(!markdown.includes("# AI instructions"));
+  assert.ok(markdown.includes("## Project structure"));
+  assert.ok(!markdown.includes("### Project rules"));
+  assert.ok(!markdown.includes("## AI instructions"));
 });
 
 test("buildMarkdown includes project-specific instructions when AI instructions is enabled", () => {
@@ -532,7 +532,7 @@ test("buildMarkdown includes project-specific instructions when AI instructions 
     projectInstructions: "## Project rules",
   });
 
-  assert.ok(markdown.includes("## Project specific instructions from user"));
+  assert.ok(markdown.includes("### Project specific instructions from user"));
   assert.ok(markdown.includes("Project rules"));
 });
 
@@ -547,7 +547,7 @@ test("buildMarkdown removes HTML comments from the built-in AI instructions", ()
     includePromptTail: false,
   });
 
-  assert.ok(markdown.includes("# AI instructions"));
+  assert.ok(markdown.includes("## AI instructions"));
   assert.ok(!markdown.includes("<!--"));
   assert.ok(!markdown.includes("SPDX-FileCopyrightText"));
   assert.ok(!markdown.includes("SPDX-License-Identifier"));
@@ -568,11 +568,11 @@ test("buildMarkdown removes HTML comments from configured AI instructions", () =
 
   assert.match(
     markdown,
-    /^# AI instructions\n\n## AI instructions from ReptClip\n\n### Rules\n\nKeep this text\./,
+    /^## AI instructions\n\n### AI instructions from ReptClip\n\n#### Rules\n\nKeep this text\./,
   );
-  assert.ok(markdown.includes("## Skills\n\nNo skills found."));
+  assert.ok(markdown.includes("### Skills\n\nNo skills found."));
   assert.ok(
-    markdown.includes("# Project structure\n\nTurned off by the user."),
+    markdown.includes("## Project structure\n\nTurned off by the user."),
   );
   assert.doesNotMatch(markdown, /<!--|hidden metadata|inline note/);
 });

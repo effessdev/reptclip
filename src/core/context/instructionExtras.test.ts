@@ -32,26 +32,33 @@ function input(
 }
 
 const headingIndex = (text: string, name: string) =>
-  text.search(new RegExp(`^#{2,3} ${name}$`, "m"));
+  text.search(new RegExp(`^#{2,4} ${name}$`, "m"));
 
 test("skills and structure guidance are always present in built-in instructions", () => {
   const instructions = generateAIInstructions();
   assert.ok(headingIndex(instructions, "Using skills") >= 0);
   assert.match(instructions, /raw line count, including blank lines/);
   assert.match(instructions, /binary or unreadable files have no line count/);
-  assert.match(instructions, /it may be collapsed to only files and folders directly in the project root/);
+  assert.match(
+    instructions,
+    /it may be collapsed to only files and folders directly in the project root/,
+  );
 });
 
 test("built-in instructions describe the structure listing without a dynamic note", () => {
   const markdown = buildMarkdown(input());
   assert.match(markdown, /When line counts are included/);
-  assert.match(markdown, /it may be collapsed to only files and folders directly in the project root/);
+  assert.match(
+    markdown,
+    /it may be collapsed to only files and folders directly in the project root/,
+  );
   assert.ok(
-    markdown.indexOf("### Using skills") < markdown.indexOf("# Project structure"),
+    markdown.indexOf("#### Using skills") <
+      markdown.indexOf("## Project structure"),
     "the static guidance belongs to the AI instructions",
   );
   assert.ok(
-    markdown.includes("## Un-ignored files in the project\n\n```\na.ts (3)"),
+    markdown.includes("### Un-ignored files in the project\n\n```\na.ts (3)"),
   );
 });
 
@@ -63,15 +70,15 @@ test("the listing keeps its own description when the built-in instructions are o
     const markdown = buildMarkdown(input(overrides));
     assert.match(
       markdown,
-      /## Un-ignored files in the project\n\nA list of the relative paths of all files not excluded by/,
+      /### Un-ignored files in the project\n\nA list of the relative paths of all files not excluded by/,
     );
   }
 });
 
 test("skills are explained once, under Using skills, with the built-in instructions", () => {
   const markdown = buildMarkdown(input());
-  assert.match(markdown, /^### Using skills$/m);
-  assert.match(markdown, /^## Skills\n\nThese are the skills available/m);
+  assert.match(markdown, /^#### Using skills$/m);
+  assert.match(markdown, /^### Skills\n\nThese are the skills available/m);
   assert.match(markdown, /\*\*release-notes\*\*/);
   assert.equal(markdown.split("with `cat` in a Read Block").length - 1, 1);
 });
@@ -79,17 +86,17 @@ test("skills are explained once, under Using skills, with the built-in instructi
 test("a replaced AI instructions block keeps the explanation in the Skills section", () => {
   const markdown = buildMarkdown(input({ aiInstructions: "# Mine" }));
   assert.doesNotMatch(markdown, /Using skills/);
-  assert.match(markdown, /^## Skills\n\nThese are reusable skills/m);
+  assert.match(markdown, /^### Skills\n\nThese are reusable skills/m);
 });
 
 test("built-in instructions explain skills even when no skills are found", () => {
   const markdown = buildMarkdown(input({ skills: [] }));
-  assert.match(markdown, /^### Using skills$/m);
-  assert.match(markdown, /^## Skills\n\nNo skills found\.$/m);
+  assert.match(markdown, /^#### Using skills$/m);
+  assert.match(markdown, /^### Skills\n\nNo skills found\.$/m);
 });
 
 test("built-in instructions identify the project structure as turned off when disabled", () => {
   const markdown = buildMarkdown(input({ includeStructure: false }));
-  assert.match(markdown, /^# Project structure$/m);
+  assert.match(markdown, /^## Project structure$/m);
   assert.match(markdown, /Turned off by the user\./);
 });

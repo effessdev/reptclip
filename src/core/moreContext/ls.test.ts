@@ -153,7 +153,7 @@ test("ls lists the project root with line counts and folder file counts", async 
     "src/ (2)",
   ]);
   assert.equal(result.commandCount, 1);
-  assert.match(result.markdown, /^## ls$/m);
+  assert.match(result.markdown, /^### ls$/m);
 });
 
 test("ls of a subdirectory prints project-relative paths", async () => {
