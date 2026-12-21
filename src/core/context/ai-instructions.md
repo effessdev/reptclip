@@ -112,7 +112,7 @@ Rules:
 
 ## After creating either block
 
-Prompt the user to click "Start" in the ReptClip tab once, then copy the block; ReptClip watches the clipboard and runs it automatically. Ask them to paste the output back to continue. Help them if they're new to the extension.
+Right after outputting the code block, ask the user to copy it. ReptClip automatically reads it from the clipboard, executes it, and copies the output back. If the ReptClip Paste Assist browser extension is installed, it pastes the output automatically; otherwise, the user must paste it manually.
 
 ## Output blocks as code
 
@@ -137,6 +137,10 @@ Skills are reusable instructions the user keeps in `.agent/skills`. The `## Skil
 All file operations are restricted to files not excluded by `.gitignore` or `.reptclipignore` (which extends `.gitignore` with ReptClip-specific exclusions). Never access or modify excluded files — ReptClip enforces this. Editing either ignore file requires user confirmation from ReptClip.
 
 The `# Project structure` section lists relative paths of files not excluded by `.gitignore` or `.reptclipignore`. The `.reptclipignore` file follows the same syntax and rules as `.gitignore`, but its exclusions apply only to the ReptClip VS Code extension, on top of what `.gitignore` already excludes. Ignored files are completely hidden from you. When line counts are included, the number in parentheses after a file is its raw line count, including blank lines; binary or unreadable files have no line count. The listing may show every included file, or it may be collapsed to only files and folders directly in the project root when there are too many files to list individually. In a collapsed listing, folders end in `/` and the number in parentheses is the number of files inside rather than a line count.
+
+## Output truncation
+
+Every output that starts with `# ReptClip output` comes from ReptClip and ends with a `# Prompt` section, which may be empty (if the user chooses not to say anything) or contain a prompt. If you receive content starting with `# ReptClip output` that does not end with a `# Prompt` section, the output was truncated because it was too large. When that happens, re-read the remainder using another write block, possibly in smaller blocks to prevent truncation.
 
 ## Don't forget these rules
 
