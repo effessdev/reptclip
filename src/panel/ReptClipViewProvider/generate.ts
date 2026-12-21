@@ -287,7 +287,7 @@ export async function runReadBlock(
       }
     }
     if (copyToClipboardEnabled) {
-      await copyToClipboard(result.markdown, { blockResult: true });
+      await copyToClipboard(result.markdown);
       copiedText = result.markdown;
       onCopied?.(result.markdown);
     }
@@ -342,7 +342,7 @@ export async function runReadBlock(
     return { success: true, statusText, copiedText };
   } catch (err) {
     const message_ = err instanceof Error ? err.message : String(err);
-    await copyToClipboard(message_, { blockResult: true });
+    await copyToClipboard(message_);
     onCopied?.(message_);
     return {
       success: false,

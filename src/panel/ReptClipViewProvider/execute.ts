@@ -96,7 +96,7 @@ export async function handleExecute(
     // forget the retry so a later click cannot revive an older block.
     clearExecution(rootDir, seenAtClick);
     const message_ = err instanceof Error ? err.message : String(err);
-    await copyToClipboard(message_, { blockResult: true });
+    await copyToClipboard(message_);
     post({
       type: "executeResult",
       status: `Error copied to clipboard. ${message_}`,
@@ -134,8 +134,11 @@ export async function handleExecute(
   // Only a write can conflict with undo/redo; a read block must not claim one.
   try {
     onWriteState?.(true);
-    outcome = await runWriteBlock(rootDir, parsed.body, history, (text) =>
-      rememberExecution(rootDir, blockText, text),
+    outcome = await runWriteBlock(
+      rootDir,
+      parsed.body,
+      history,
+      (text) => rememberExecution(rootDir, blockText, text),
     );
   } catch (err) {
     clearExecution(rootDir, seenAtClick);

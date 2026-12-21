@@ -270,7 +270,7 @@ export async function runWriteBlock(
     const statusBase = `${summaryCore}${summarizeFailedCommands(failed)}`;
 
     try {
-      await copyToClipboard(base, { blockResult: true });
+      await copyToClipboard(base);
       onCopied?.(base);
     } catch (err) {
       // The edit is already on disk; only the copy failed, so do not claim
@@ -312,7 +312,7 @@ export async function runWriteBlock(
       return { success: false, statusText: message_ };
     }
     const copiedText = `Not applied. No files were changed. ${message_}`;
-    await copyToClipboard(copiedText, { blockResult: true });
+    await copyToClipboard(copiedText);
     onCopied?.(copiedText);
     return {
       success: false,
