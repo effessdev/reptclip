@@ -847,6 +847,9 @@
       vscode.postMessage({ type: "applyPreview" });
       return;
     }
+    if (!clipboardRunning) {
+      vscode.postMessage({ type: "toggleClipboardWatcher" });
+    }
     run();
   });
   els.watchBtn.addEventListener("click", () =>

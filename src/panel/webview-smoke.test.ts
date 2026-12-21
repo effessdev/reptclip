@@ -366,6 +366,38 @@ test("the buttons post the state the host expects", () => {
   assert.deepEqual(plain(webview.sent.at(-1)), { type: "redo" });
 });
 
+test("Initial Context starts clipboard watching if it is stopped", () => {
+  const webview = boot();
+  webview.toWebview(INIT);
+  const el = (id: string) => webview.elements.get(id)!;
+
+  webview.sent.length = 0;
+  el("runBtn").dispatch("click");
+  assert.deepEqual(
+    plain(webview.sent.slice(-2)),
+    [
+      { type: "toggleClipboardWatcher" },
+      {
+        type: "run",
+        state: {
+          attach: "*.ts",
+          exclude: "vendor",
+          projectStructure: true,
+          diffFormat: true,
+          files: false,
+          runMode: "normal",
+        },
+      },
+    ],
+  );
+
+  webview.toWebview({ type: "clipboardState", running: true });
+  webview.sent.length = 0;
+  el("runBtn").dispatch("click");
+  assert.equal(webview.sent.length, 1);
+  assert.equal(webview.sent[0].type, "run");
+});
+
 test("the host's results land in the status line", () => {
   const webview = boot();
   webview.toWebview(INIT);
