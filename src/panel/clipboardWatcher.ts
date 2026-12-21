@@ -6,13 +6,9 @@ export interface ClipboardWatcherOptions {
   clearClipboard(): Promise<void>;
   executeBlock(text: string): Promise<void>;
   pollIntervalMs?: number;
-  /** Called when the clipboard contains the auto-apply marker. */
-  onAutoApply?(): void;
 }
 
 const DEFAULT_POLL_INTERVAL_MS = 1000;
-
-const AUTO_APPLY_MARKER = "reptclip-write-block-apply-granted: true";
 
 function isExecuteBlock(text: string): boolean {
   return /^block-type: (?:read|write)(?:\r?\n|$)/.test(text);
@@ -106,17 +102,6 @@ export class ClipboardWatcher {
       }
       this.lastObservedText = text;
       this.lastErrorMessage = undefined;
-
-      // Check for auto-apply marker
-      if (text === AUTO_APPLY_MARKER) {
-        await this.options.clearClipboard();
-        if (!this.running || generation !== this.generation) {
-          return;
-        }
-        this.lastObservedText = "";
-        this.options.onAutoApply?.();
-        return;
-      }
 
       if (!isExecuteBlock(text)) {
         return;
