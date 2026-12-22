@@ -38,11 +38,12 @@ To run it, simply copy it. ReptClip will automatically read it from the clipboar
 
 Write Blocks can be reviewed and modified before applying, and Undo and Redo are available for applied changes. Click **Stop** to pause clipboard watching.
 
-### ReptClip Paste Assist (Browser Extension)
+### ReptClip Paste Assist (Optional But Highly Recommended)
 
-Install it to automatically send the output to the chatbot.
+A browser extension to automatically send the output to the chatbot.
 
 - [GitHub repository](https://github.com/effessdev/reptclip-paste-assist)
+- [Go to latest release](https://github.com/effessdev/reptclip-paste-assist/releases/latest)
 - [Supported chatbot websites](https://github.com/effessdev/reptclip-paste-assist#supported-sites)
 
 ## Table of contents

@@ -2,6 +2,77 @@
 
 Selected highlights; dates are the tagged commits' dates. Directly linked commits are by [EffessDev](https://github.com/effessdev); PR authors are named below.
 
+## [v7.0.0](https://github.com/effessdev/reptclip-vscode/compare/v6.1.0...026a1a87816905919f5f9b29360f4615cb7f4bb8) - 2026-12-22
+
+### Added
+
+- add language identifier in instructions
+- use separate clipboard headers for initial context and block output
+- add tip
+- add tip
+- add output truncaton statemetn
+- initial context doesn't start with reptclip output (complete)
+- initial context doesn't start with reptclip output
+- add output truncation in ai instructions
+- start watching automatically on clicking initial context
+- add output header
+- add 3 traling newlines after each output
+
+### Fixed
+
+- execute existing blocks immediately on start
+- Treat a closed write-block preview as a cancellation, not an error, and copy a discard notice to the clipboard so the chatbot knows
+- wrap clipboard calls in Promise.resolve
+- fix spacing in prompt tail
+
+### Changed
+
+- migrate call sites and annotate remaining test aliases
+- rename more context to read block
+- adjust runmode values
+
+### Docs
+
+- update README
+
+### Test
+
+- update erro message and tests
+
+### Chore
+
+- rename diffApplier module to writeBlock
+- update emoji
+- apply through browser extension
+- Merge branch 'main' of https://github.com/effessdev/reptclip-vscode
+- upate emoji
+- update preview
+- update icon
+- Merge branch 'main' of https://github.com/effessdev/reptclip-vscode
+- update preview
+- clear clipboard when a valid block is obtained
+- update REPTCLIP.md
+- update ai instructions
+- update ai instructions
+- add space between workflow
+- remove missing count
+- reduce level of ai instructions
+- update UI
+- fix tests
+- remove redundant prompt section
+- remove border
+- update breakpoints and button widths
+- move mcp to the status bar
+- start button
+- end with prompt
+- auto apply watcher
+- reduce 3 newlines to 2
+
+### Reverted
+
+- Revert "apply through browser extension"
+- Revert "initial context doesn't start with reptclip output"
+
 ## [v6.1.0](https://github.com/effessdev/reptclip-vscode/compare/v6.0.0...acc4d9858adc8ac0ba24c129b4145471349fa350) - 2026-12-20
 
 ### Added
