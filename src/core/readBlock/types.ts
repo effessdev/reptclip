@@ -7,7 +7,7 @@ import type { GenerateResult } from "../types";
 
 export type EmbeddingGuard = ReturnType<typeof createEmbeddingGuard>;
 
-export type MoreContextCommand =
+export type ReadBlockCommand =
   | { kind: "cat"; relPath: string; line: string }
   | { kind: "outline"; relPath: string; line: string }
   | { kind: "ls"; relPath?: string; recursive: boolean; line: string }
@@ -95,7 +95,7 @@ export type ValidatedCommand =
       line: string;
     };
 
-export interface MoreContextResult extends GenerateResult {
+export interface ReadBlockResult extends GenerateResult {
   /** Number of commands executed (cat + outline + grep + read-lines), for status reporting. */
   commandCount: number;
   /** Number of grep searches executed, for status reporting. */
@@ -104,7 +104,7 @@ export interface MoreContextResult extends GenerateResult {
   searchResultCount: number;
 }
 
-export interface MoreContextOptions {
+export interface ReadBlockOptions {
   /** Overall wall-clock bound for one grep search, in milliseconds. */
   grepTimeoutMs?: number;
   /** Target combined file size per grep batch, in bytes. */

@@ -89,7 +89,7 @@ export type HostToWebviewMessage =
       attach: boolean[];
       exclude: boolean[];
     }
-  | { type: "moreContextProgress"; percent: number }
+  | { type: "readBlockProgress"; percent: number }
   | { type: "runProgress"; text: string }
   | { type: "clipboardState"; running: boolean };
 

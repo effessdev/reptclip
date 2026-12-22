@@ -9,7 +9,7 @@ import type { ScannerOptions } from "../gitignoreScanner";
 import { countFileLines } from "../files/fileGuards";
 import type {
   EmbeddingGuard,
-  MoreContextCommand,
+  ReadBlockCommand,
   ValidatedCommand,
 } from "./types";
 
@@ -21,7 +21,7 @@ import type {
  */
 export async function validateCommands(
   rootDir: string,
-  commands: MoreContextCommand[],
+  commands: ReadBlockCommand[],
   scanner: ScannerOptions = {},
   outlineHashes?: Map<string, string>,
 ): Promise<ValidatedCommand[]> {

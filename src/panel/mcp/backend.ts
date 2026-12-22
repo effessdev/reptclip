@@ -21,9 +21,9 @@ import {
 } from "../../core/executeParser";
 import { parseDiffBlocks } from "../../core/diffApplier";
 import { resolveFile } from "../../core/diffApplier/paths";
-import { runReadCommands } from "../../core/moreContext";
-import { rememberOutlineHash } from "../../core/moreContext/outlineHashes";
-import type { MoreContextCommand } from "../../core/moreContext/types";
+import { runReadCommands } from "../../core/readBlock";
+import { rememberOutlineHash } from "../../core/readBlock/outlineHashes";
+import type { ReadBlockCommand } from "../../core/readBlock/types";
 import { formatSecretWarning, scanSections } from "../../core/secrets/scan";
 import { defaultUiState } from "../../core/types";
 import {
@@ -341,7 +341,7 @@ export function createBackend(rootDir: string, panel: PanelLink): ToolBackend {
       return guardSecrets(rootDir, result.markdown, signal);
     },
 
-    async read(command: MoreContextCommand, signal) {
+    async read(command: ReadBlockCommand, signal) {
       const settings = config(rootDir);
       const staging = new Map(outlineHashes);
       const result = await runReadCommands(rootDir, [command], {

@@ -9,7 +9,7 @@ import * as path from "node:path";
 import Module from "node:module";
 
 /**
- * More Context reads and searches files reclaimed by the override.
+ * Read Block reads and searches files reclaimed by the override.
  * Split out of ignoreOverride.test.ts; the test bodies are unchanged.
  */
 
@@ -93,21 +93,20 @@ async function put(root: string, rel: string, body: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// End to end through "More Context".
+// End to end through "Read Block".
 // ---------------------------------------------------------------------------
-test("O8 moreContext reads an overridden file only when the setting is on", async () => {
+test("O8 readBlock reads an overridden file only when the setting is on", async () => {
   const root = await makeRoot("reptclip-override-more-");
   await put(root, ".gitignore", ".env\n");
   await put(root, ".reptclipignore", "!.env\n");
   await put(root, ".env", "API_KEY=secret\n");
 
-  const { moreContext } =
-    require("./index") as typeof import("./index");
+  const { readBlock } = require("./index") as typeof import("./index");
   await assert.rejects(
-    () => moreContext(root, "cat .env"),
+    () => readBlock(root, "cat .env"),
     /\.gitignore|ignored/i,
   );
-  const result = await moreContext(root, "cat .env", ON);
+  const result = await readBlock(root, "cat .env", ON);
   assert.ok(result.markdown.includes("API_KEY=secret"), result.markdown);
 });
 
@@ -124,9 +123,8 @@ test("O14 a directory re-included without a trailing slash is searchable", async
   const on = await collectNonIgnoredFiles(root, ON);
   assert.ok(on.includes("build/x.txt"), on.join(","));
 
-  const { moreContext } =
-    require("./index") as typeof import("./index");
-  const result = await moreContext(root, 'grep -F "text" build', ON);
+  const { readBlock } = require("./index") as typeof import("./index");
+  const result = await readBlock(root, 'grep -F "text" build', ON);
   assert.ok(result.markdown.includes("build/x.txt:1:text"), result.markdown);
 });
 
@@ -136,11 +134,10 @@ test("O12 grep of a directory sees a file reclaimed by the override", async () =
   await put(root, ".reptclipignore", "!.env\n");
   await put(root, ".env", "API_KEY=secret\n");
 
-  const { moreContext } =
-    require("./index") as typeof import("./index");
-  const off = await moreContext(root, 'grep --hidden -F "API_KEY" .');
+  const { readBlock } = require("./index") as typeof import("./index");
+  const off = await readBlock(root, 'grep --hidden -F "API_KEY" .');
   assert.ok(!off.markdown.includes("secret"), off.markdown);
 
-  const on = await moreContext(root, 'grep --hidden -F "API_KEY" .', ON);
+  const on = await readBlock(root, 'grep --hidden -F "API_KEY" .', ON);
   assert.ok(on.markdown.includes(".env:1:API_KEY=secret"), on.markdown);
 });

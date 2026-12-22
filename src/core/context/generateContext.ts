@@ -27,7 +27,7 @@ const READ_CONCURRENCY = 32;
 /**
  * Wraps a raw progress callback so it only fires when the percent-complete
  * value actually changes, rather than once per file — the same granularity
- * "More Context" already reports its search progress at.
+ * "Read Block" already reports its search progress at.
  */
 function throttledPercent(
   total: number,

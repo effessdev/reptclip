@@ -17,7 +17,7 @@ import {
   DEFAULT_GREP_TIMEOUT_MS,
   runGrep,
 } from "./grep";
-import { parseMoreContextCommands } from "./parser";
+import { parseReadBlockCommands } from "./parser";
 import { rememberOutlineHash } from "./outlineHashes";
 import {
   DEFAULT_OUTLINE_TIMEOUT_MS,
@@ -31,16 +31,16 @@ import {
   withOutlineTimeout,
 } from "./outline";
 import type {
-  MoreContextCommand,
-  MoreContextOptions,
-  MoreContextResult,
+  ReadBlockCommand,
+  ReadBlockOptions,
+  ReadBlockResult,
   OutlineSymbol,
   ValidatedCommand,
 } from "./types";
 import { validateCommands } from "./validation";
 
 /**
- * "More Context": the clipboard holds commands, one per line.
+ * "Read block": the clipboard holds commands, one per line.
  * `cat <path>` embeds a file through the same guard/read pipeline as
  * "Context"; `outline <path>` embeds that file's symbol map instead of its
  * body, falling back to the body when no map is available;
@@ -58,13 +58,13 @@ import { validateCommands } from "./validation";
 
 export type {
   GrepRequest,
-  MoreContextCommand,
-  MoreContextOptions,
-  MoreContextResult,
+  ReadBlockCommand,
+  ReadBlockOptions,
+  ReadBlockResult,
 } from "./types";
 
 export { hasNestedQuantifier } from "./nestedQuantifier";
-export { parseMoreContextCommands } from "./parser";
+export { parseReadBlockCommands } from "./parser";
 export { DEFAULT_GREP_BATCH_BYTES, DEFAULT_GREP_TIMEOUT_MS } from "./grep";
 
 // -----------------------------------------------------------------------------
@@ -254,7 +254,7 @@ interface OutlineBreaker {
  */
 async function renderOutlineCommand(
   command: Extract<ValidatedCommand, { kind: "outline" }>,
-  options: MoreContextOptions,
+  options: ReadBlockOptions,
   outlineHashes: Map<string, string> | undefined,
   outlinedPaths: string[],
   breaker: OutlineBreaker = { timeouts: 0, open: false },
@@ -347,12 +347,12 @@ function attachmentKey(absPath: string): string {
  * search output are embedded — no project info, AI instructions, or
  * prompt scaffolding — so the supplement pastes cleanly onto existing context.
  */
-export async function moreContext(
+export async function readBlock(
   rootDir: string,
   commandText: string,
-  options: MoreContextOptions = {},
-): Promise<MoreContextResult> {
-  const commands = parseMoreContextCommands(commandText);
+  options: ReadBlockOptions = {},
+): Promise<ReadBlockResult> {
+  const commands = parseReadBlockCommands(commandText);
   if (commands.length === 0) {
     throw new Error("No read commands found in the clipboard.");
   }
@@ -360,14 +360,14 @@ export async function moreContext(
 }
 
 /**
- * `moreContext` for commands that are already parsed. MCP tools use this so
+ * `readBlock` for commands that are already parsed. MCP tools use this so
  * their arguments never go through the text parser.
  */
 export async function runReadCommands(
   rootDir: string,
-  commands: MoreContextCommand[],
-  options: MoreContextOptions = {},
-): Promise<MoreContextResult> {
+  commands: ReadBlockCommand[],
+  options: ReadBlockOptions = {},
+): Promise<ReadBlockResult> {
   // Outline hashes are staged, not written straight through: a batch that
   // fails half-way never reaches the model, so remembering what it outlined
   // would make a later `read-lines` compare against a map nobody received.

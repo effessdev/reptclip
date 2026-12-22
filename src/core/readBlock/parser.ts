@@ -4,15 +4,15 @@
 
 import { tokenize } from "../tokens/tokenizer";
 import { parseGrepArgs, parsePositiveInt } from "./grepArgs";
-import type { MoreContextCommand } from "./types";
+import type { ReadBlockCommand } from "./types";
 
 /**
  * Splits clipboard text into commands, one per line: blank lines skipped,
  * exact duplicate lines collapsed, order preserved. Every malformed line is
  * reported with its line number before anything runs.
  */
-export function parseMoreContextCommands(text: string): MoreContextCommand[] {
-  const commands: MoreContextCommand[] = [];
+export function parseReadBlockCommands(text: string): ReadBlockCommand[] {
+  const commands: ReadBlockCommand[] = [];
   const seen = new Set<string>();
   const errors: string[] = [];
   const lines = text.split(/\r?\n/);
@@ -35,7 +35,7 @@ export function parseMoreContextCommands(text: string): MoreContextCommand[] {
   return commands;
 }
 
-function parseCommand(line: string): MoreContextCommand {
+function parseCommand(line: string): ReadBlockCommand {
   const tokens = tokenize(line);
   if (tokens.length === 0) {
     throw new Error("empty command");

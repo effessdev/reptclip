@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import Module from "node:module";
 
-// `moreContext` reaches the gitignore scanner, which imports `vscode`.
+// `readBlock` reaches the gitignore scanner, which imports `vscode`.
 const originalLoad = (Module as any)._load;
 const fakeVscode = {
   Uri: {
@@ -48,12 +48,9 @@ test.after(() => {
   (Module as any)._load = originalLoad;
 });
 
-const {
-  MAX_OUTLINE_HASHES,
-  pruneOutlineHashes,
-  rememberOutlineHash,
-} = require("./outlineHashes") as typeof import("./outlineHashes");
-const { moreContext } = require("./index") as typeof import("./index");
+const { MAX_OUTLINE_HASHES, pruneOutlineHashes, rememberOutlineHash } =
+  require("./outlineHashes") as typeof import("./outlineHashes");
+const { readBlock } = require("./index") as typeof import("./index");
 
 async function makeRoot(prefix: string): Promise<string> {
   return fs.mkdtemp(path.join(os.tmpdir(), prefix));
@@ -114,12 +111,16 @@ test("a batch of outlines cannot leave the map over budget", async () => {
   const count = MAX_OUTLINE_HASHES + 1;
   const commands: string[] = [];
   for (let i = 0; i < count; i += 1) {
-    await fs.writeFile(path.join(root, `f${i}.ts`), "export const x = 1;\n", "utf8");
+    await fs.writeFile(
+      path.join(root, `f${i}.ts`),
+      "export const x = 1;\n",
+      "utf8",
+    );
     commands.push(`outline f${i}.ts`);
   }
 
   const hashes = new Map<string, string>();
-  const result = await moreContext(root, commands.join("\n"), {
+  const result = await readBlock(root, commands.join("\n"), {
     outlineHashes: hashes,
     outlineProvider: async () => ({
       symbols: [{ kind: "variable", name: "x", line: 1 }],

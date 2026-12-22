@@ -3,11 +3,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import * as vscode from "vscode";
-import { outlineHash } from "../../core/moreContext/outline";
+import { outlineHash } from "../../core/readBlock/outline";
 import type {
   OutlineProvider,
   OutlineSymbol,
-} from "../../core/moreContext/types";
+} from "../../core/readBlock/types";
 
 /**
  * `vscode.SymbolKind` is a numeric enum (File = 0 ... TypeParameter = 25).

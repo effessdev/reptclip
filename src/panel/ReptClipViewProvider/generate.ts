@@ -41,7 +41,7 @@ function inspectOutputFile(config: vscode.WorkspaceConfiguration) {
  */
 const outlineHashes = new Map<string, string>();
 
-/** LSP-backed symbol source for `outline`; `moreContext` falls back to text. */
+/** LSP-backed symbol source for `outline`; `readBlock` falls back to text. */
 const outlineProvider = createOutlineProvider();
 
 /** Mirrors the webview's former formatTokenCount, now needed on the host
@@ -230,11 +230,11 @@ export async function runReadBlock(
       vscode.Uri.file(rootDir),
     );
     // Loaded on first use, not at extension activation: `grepts` and the rest
-    // of the `moreContext` module graph are otherwise required eagerly via a
+    // of the `readBlock` module graph are otherwise required eagerly via a
     // static import, which blocks `resolveWebviewView` from rendering the
     // panel until that whole chain finishes loading.
-    const { moreContext } = await import("../../core/moreContext/index.js");
-    const result = await moreContext(rootDir, body, {
+    const { readBlock } = await import("../../core/readBlock/index.js");
+    const result = await readBlock(rootDir, body, {
       grepBatchBytes: config.get<number>("searchBatchSize", 4 * 1024 * 1024),
       grepTimeoutMs: config.get<number>("searchTimeout", 15_000),
       overrideGitignore: config.get<boolean>("overrideGitignore", false),
@@ -244,7 +244,7 @@ export async function runReadBlock(
       outlineHashes,
       outlineProvider,
       onSearchProgress: (percent) => {
-        post({ type: "moreContextProgress", percent });
+        post({ type: "readBlockProgress", percent });
       },
       confirmContinueSearch: async ({ line }) => {
         const choice = await vscode.window.showWarningMessage(
@@ -310,7 +310,7 @@ export async function runReadBlock(
             ? "Context written to file"
             : "Context generated but not written anywhere (please enable Copy to clipboard or specify Output file path)";
 
-    // `moreContext` keys attachments by resolved path (`./a.ts` and `a.ts`
+    // `readBlock` keys attachments by resolved path (`./a.ts` and `a.ts`
     // are one file, and case is folded on Windows), so the length is already
     // the number of files, not of sections.
     const statusText =

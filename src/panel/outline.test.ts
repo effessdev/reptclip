@@ -96,7 +96,7 @@ test.after(() => {
 const { createOutlineProvider, MAX_OUTLINE_DEPTH } =
   require("./ReptClipViewProvider/outline") as typeof import("./ReptClipViewProvider/outline");
 const { outlineHash } =
-  require("../core/moreContext/outline") as typeof import("../core/moreContext/outline");
+  require("../core/readBlock/outline") as typeof import("../core/readBlock/outline");
 
 function reset(): void {
   symbols = undefined;

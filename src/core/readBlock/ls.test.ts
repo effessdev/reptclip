@@ -47,7 +47,7 @@ test.after(() => {
   (Module as any)._load = originalLoad;
 });
 
-const { parseMoreContextCommands, moreContext } =
+const { parseReadBlockCommands, readBlock } =
   require("./index") as typeof import("./index");
 
 async function makeRoot(prefix: string): Promise<string> {
@@ -92,7 +92,7 @@ async function makeProject(): Promise<string> {
 // ---------------------------------------------------------------------------
 
 test("ls parses with no arguments", () => {
-  const [command] = parseMoreContextCommands("ls") as any[];
+  const [command] = parseReadBlockCommands("ls") as any[];
   assert.equal(command.kind, "ls");
   assert.equal(command.relPath, undefined);
   assert.equal(command.recursive, false);
@@ -101,25 +101,25 @@ test("ls parses with no arguments", () => {
 
 test("ls parses a path, -R, and either order of the two", () => {
   for (const text of ["ls -R src", "ls src -R"]) {
-    const [command] = parseMoreContextCommands(text) as any[];
+    const [command] = parseReadBlockCommands(text) as any[];
     assert.equal(command.relPath, "src", text);
     assert.equal(command.recursive, true, text);
   }
 });
 
 test("ls parses a quoted path with spaces and a dash path after --", () => {
-  const [quoted] = parseMoreContextCommands('ls "my docs"') as any[];
+  const [quoted] = parseReadBlockCommands('ls "my docs"') as any[];
   assert.equal(quoted.relPath, "my docs");
-  const [dashed] = parseMoreContextCommands("ls -R -- -weird") as any[];
+  const [dashed] = parseReadBlockCommands("ls -R -- -weird") as any[];
   assert.equal(dashed.relPath, "-weird");
   assert.equal(dashed.recursive, true);
 });
 
 test("ls rejects unsupported flags and more than one path", () => {
-  assert.throws(() => parseMoreContextCommands("ls -la"), /only supports -R/);
-  assert.throws(() => parseMoreContextCommands("ls -a"), /only supports -R/);
+  assert.throws(() => parseReadBlockCommands("ls -la"), /only supports -R/);
+  assert.throws(() => parseReadBlockCommands("ls -a"), /only supports -R/);
   assert.throws(
-    () => parseMoreContextCommands("ls src docs"),
+    () => parseReadBlockCommands("ls src docs"),
     /at most one path/,
   );
 });
@@ -130,14 +130,14 @@ test("ls rejects unsupported flags and more than one path", () => {
 
 test("ls rejects a file, a missing path and an ignored directory", async () => {
   const root = await makeProject();
-  await assert.rejects(() => moreContext(root, "ls a.txt"), /not a directory/);
-  await assert.rejects(() => moreContext(root, "ls nope"), /not found/);
+  await assert.rejects(() => readBlock(root, "ls a.txt"), /not a directory/);
+  await assert.rejects(() => readBlock(root, "ls nope"), /not found/);
   await assert.rejects(
-    () => moreContext(root, "ls build"),
+    () => readBlock(root, "ls build"),
     /ignored by \.gitignore/,
   );
-  await assert.rejects(() => moreContext(root, "ls .git"), /never embedded/);
-  await assert.rejects(() => moreContext(root, "ls ../"), /outside|not found/);
+  await assert.rejects(() => readBlock(root, "ls .git"), /never embedded/);
+  await assert.rejects(() => readBlock(root, "ls ../"), /outside|not found/);
 });
 
 // ---------------------------------------------------------------------------
@@ -146,7 +146,7 @@ test("ls rejects a file, a missing path and an ignored directory", async () => {
 
 test("ls lists the project root with line counts and folder file counts", async () => {
   const root = await makeProject();
-  const result = await moreContext(root, "ls");
+  const result = await readBlock(root, "ls");
   assert.deepEqual(listing(result.markdown), [
     ".gitignore (1)",
     "a.txt (2)",
@@ -158,13 +158,13 @@ test("ls lists the project root with line counts and folder file counts", async 
 
 test("ls of a subdirectory prints project-relative paths", async () => {
   const root = await makeProject();
-  const result = await moreContext(root, "ls src");
+  const result = await readBlock(root, "ls src");
   assert.deepEqual(listing(result.markdown), ["src/b.ts (1)", "src/deep/ (1)"]);
 });
 
 test("ls -R is a flat list of files only, with ignored and hidden entries absent", async () => {
   const root = await makeProject();
-  const result = await moreContext(root, "ls -R");
+  const result = await readBlock(root, "ls -R");
   assert.deepEqual(listing(result.markdown), [
     ".gitignore (1)",
     "a.txt (2)",
@@ -177,7 +177,7 @@ test("ls -R is a flat list of files only, with ignored and hidden entries absent
 
 test("ls -R of a subdirectory only lists files below it", async () => {
   const root = await makeProject();
-  const result = await moreContext(root, "ls -R src");
+  const result = await readBlock(root, "ls -R src");
   assert.deepEqual(listing(result.markdown), [
     "src/b.ts (1)",
     "src/deep/c.ts (1)",
@@ -187,7 +187,7 @@ test("ls -R of a subdirectory only lists files below it", async () => {
 test("ls handles paths with spaces", async () => {
   const root = await makeRoot("reptclip-ls-space-");
   await put(root, "my docs/d.txt", "d\n");
-  const result = await moreContext(root, 'ls "my docs"');
+  const result = await readBlock(root, 'ls "my docs"');
   assert.deepEqual(listing(result.markdown), ["my docs/d.txt (1)"]);
 });
 
@@ -195,14 +195,14 @@ test("ls gives binary files no line count", async () => {
   const root = await makeRoot("reptclip-ls-bin-");
   await put(root, "bin.dat", Buffer.from([0, 1, 2, 3]));
   await put(root, "t.txt", "t\n");
-  const result = await moreContext(root, "ls");
+  const result = await readBlock(root, "ls");
   assert.deepEqual(listing(result.markdown), ["bin.dat", "t.txt (1)"]);
 });
 
 test("ls of a directory with no listable files says so", async () => {
   const root = await makeRoot("reptclip-ls-empty-");
   await fs.mkdir(path.join(root, "empty"));
-  const result = await moreContext(root, "ls empty");
+  const result = await readBlock(root, "ls empty");
   assert.deepEqual(listing(result.markdown), ["[No files here]"]);
 });
 
@@ -217,6 +217,6 @@ test("ls does not follow symlinks", async () => {
   } catch {
     return; // Symlinks need privileges on some Windows setups.
   }
-  const result = await moreContext(root, "ls -R");
+  const result = await readBlock(root, "ls -R");
   assert.ok(!result.markdown.includes("link"), result.markdown);
 });

@@ -11,7 +11,7 @@
  * same ignore-file guard.
  */
 
-import type { MoreContextCommand } from "../moreContext/types";
+import type { ReadBlockCommand } from "../readBlock/types";
 import {
   UnknownToolError,
   type ToolDefinition,
@@ -25,7 +25,7 @@ export interface ToolBackend {
   projectName: string;
   writesEnabled(): boolean;
   projectOverview(signal: AbortSignal): Promise<string>;
-  read(command: MoreContextCommand, signal: AbortSignal): Promise<string>;
+  read(command: ReadBlockCommand, signal: AbortSignal): Promise<string>;
   applyChanges(changes: string, signal: AbortSignal): Promise<string>;
 }
 
@@ -185,7 +185,7 @@ function checkArguments(
 export function toReadCommand(
   name: string,
   args: Record<string, unknown>,
-): MoreContextCommand {
+): ReadBlockCommand {
   const path = args.path as string | undefined;
   // Shown as the section heading in the result.
   const label = `${name} ${path ?? "."}`;

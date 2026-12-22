@@ -817,7 +817,7 @@
       return;
     }
 
-    if (message.type === "moreContextProgress") {
+    if (message.type === "readBlockProgress") {
       setStatus(`Searching… ${message.percent}%`);
       return;
     }
