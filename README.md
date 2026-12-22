@@ -18,23 +18,32 @@ Installing the extension adds a **ReptClip** tab to the bottom panel in VS Code.
 
 ### Step 1: Click the "Initial Context" button
 
-This copies the initial context to the clipboard. By default, it contains:
+This copies the initial context to the clipboard, and automatically starts watching the clipboard. By default, the initial context contains:
 
 1. **AI instructions**: Rules the chatbot must follow.
-2. **Project struct**: The project root directory name and relative file paths.
+2. **Project structure**: The project root directory name and relative file paths.
 
 ### Step 2: Paste it into your chatbot, type the prompt, and hit Send
 
-The chatbot will give you a single code block. Click **Start** in ReptClip, then copy the block; ReptClip will run it automatically.
+The chatbot will give you a single code block.
 
-### Step 3: Run the response
+### Step 3: Run the code block
 
-With clipboard watching started, copy the code block to run it. There are two types of blocks:
+There are two types of blocks:
 
 1. **Read Blocks (starts with `block-type: read`)**: Reads files fully or partially and perform searches.
 2. **Write Blocks (starts with `block-type: write`)**: To Edit, create, delete, move, or rename files.
 
-ReptClip runs the block and writes read results back to your clipboard. Paste them into the chatbot to continue. Write Blocks can be reviewed before applying, and Undo and Redo are available for applied changes. Click **Stop** to pause clipboard watching.
+To run it, simply copy it. ReptClip will automatically read it from the clipboard, runs it, and puts the output back to the clipboard. Paste it back to continue chatting.
+
+Write Blocks can be reviewed and modified before applying, and Undo and Redo are available for applied changes. Click **Stop** to pause clipboard watching.
+
+### ReptClip Paste Assist (Browser Extension)
+
+Install it to automatically send the output to the chatbot.
+
+- [GitHub repository](https://github.com/effessdev/reptclip-paste-assist)
+- [Supported chatbot websites](https://github.com/effessdev/reptclip-paste-assist#supported-sites)
 
 ## Table of contents
 
