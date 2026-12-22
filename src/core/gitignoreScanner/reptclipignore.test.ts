@@ -56,7 +56,7 @@ test.after(() => {
 const { collectNonIgnoredFiles, createEmbeddingGuard } =
   require("./index") as typeof import("./index");
 const { applyDiffs } =
-  require("../diffApplier") as typeof import("../diffApplier");
+  require("../writeBlock") as typeof import("../writeBlock");
 
 async function makeRoot(prefix: string): Promise<string> {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), prefix));

@@ -34,12 +34,12 @@ Run `npm test` to run the tests.
 
 ## Finding your way around
 
-| Folder             | Contents                                                                                                                                                                    |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/extension.ts` | Activation: registers the panel and commands                                                                                                                                |
-| `src/core/`        | Logic with no `vscode` import: context generation, Read Blocks (`moreContext`), Write Blocks (`diffApplier`), ignore rules, secret scan, MCP protocol and transport (`mcp`) |
-| `src/panel/`       | Everything that talks to VS Code: the webview provider, preview, Undo, project state, MCP commands (`mcp`)                                                                  |
-| `webview-ui/`      | The panel's browser-side script and styles                                                                                                                                  |
+| Folder             | Contents                                                                                                                                                                   |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/extension.ts` | Activation: registers the panel and commands                                                                                                                               |
+| `src/core/`        | Logic with no `vscode` import: context generation, Read Blocks (`moreContext`), Write Blocks (`writeBlock`), ignore rules, secret scan, MCP protocol and transport (`mcp`) |
+| `src/panel/`       | Everything that talks to VS Code: the webview provider, preview, Undo, project state, MCP commands (`mcp`)                                                                 |
+| `webview-ui/`      | The panel's browser-side script and styles                                                                                                                                 |
 
 Every read goes through the ignore-file guard (`core/gitignoreScanner/guard.ts`) and every write through `commitWriteBlock` (`panel/ReptClipViewProvider/apply.ts`). New features should reuse both. The MCP server is described in [docs/mcp.md](./docs/mcp.md#for-contributors).
 

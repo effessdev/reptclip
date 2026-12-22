@@ -4,7 +4,7 @@
 import * as fs from "fs/promises";
 import * as path from "path";
 import * as vscode from "vscode";
-import type { FileSnapshot } from "../core/diffApplier";
+import type { FileSnapshot } from "../core/writeBlock";
 import { STATE_DIR_NAME } from "../core/gitignoreScanner/types";
 import { DEFAULT_RUN_MODE, parseRunMode } from "../core/context/runMode";
 import { UiState, defaultUiState } from "../core/types";

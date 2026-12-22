@@ -13,7 +13,7 @@ import Module from "node:module";
  * Editor buffers are matched by identity and re-checked while a diff is prepared.
  * Split out of security-fixes.test.ts.
  *
- * The `vscode` module is faked so the real `diffApplier` code runs
+ * The `vscode` module is faked so the real `writeBlock` code runs
  * against real files in temp directories.
  */
 

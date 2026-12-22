@@ -13,7 +13,7 @@ import Module from "node:module";
  * Editing, creating, moving or deleting a .gitignore needs explicit confirmation.
  * Split out of security-fixes.test.ts.
  *
- * The `vscode` module is faked so the real `diffApplier` code runs
+ * The `vscode` module is faked so the real `writeBlock` code runs
  * against real files in temp directories.
  */
 

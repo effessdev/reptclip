@@ -14,7 +14,7 @@ import { execFileSync } from "node:child_process";
  * Rules inherited from above the workspace, including through links.
  * Split out of security-fixes.test.ts.
  *
- * The `vscode` module is faked so the real `diffApplier` code runs
+ * The `vscode` module is faked so the real `writeBlock` code runs
  * against real files in temp directories.
  */
 
@@ -122,7 +122,7 @@ test.after(() => {
 });
 
 const { applyDiffs } =
-  require("../diffApplier") as typeof import("../diffApplier");
+  require("../writeBlock") as typeof import("../writeBlock");
 const { collectNonIgnoredFiles, createEmbeddingGuard } =
   require("./index") as typeof import("./index");
 

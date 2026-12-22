@@ -4,7 +4,7 @@
 
 import * as vscode from "vscode";
 import * as fs from "fs/promises";
-import { isFileDocument, isSameFile } from "../../core/diffApplier";
+import { isFileDocument, isSameFile } from "../../core/writeBlock";
 
 /**
  * Snapshot of every file-backed document. Dirty buffers replace the stale

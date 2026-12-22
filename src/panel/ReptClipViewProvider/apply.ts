@@ -13,11 +13,11 @@ import {
   fingerprintDiff,
   formatDestructiveOperation,
   type FailedCommand,
-} from "../../core/diffApplier";
+} from "../../core/writeBlock";
 import {
   decidePreview,
   type PreviewMode,
-} from "../../core/diffApplier/previewPolicy";
+} from "../../core/writeBlock/previewPolicy";
 import { showPreview } from "./preview";
 import {
   loadLastAppliedFingerprint,

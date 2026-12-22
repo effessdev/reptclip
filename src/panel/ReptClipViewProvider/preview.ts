@@ -7,7 +7,7 @@ import type {
   FilePlan,
   PreviewOutcome,
   PreviewRequest,
-} from "../../core/diffApplier";
+} from "../../core/writeBlock";
 
 /**
  * Shows a prepared write block as a before/after diff without touching disk.

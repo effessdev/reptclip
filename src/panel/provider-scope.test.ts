@@ -1736,7 +1736,7 @@ test("an untouched failed creation stays undoable without a warning", async () =
 
   // The host keeps the applied text in the dirty buffer.
   const { resolveFile } =
-    require("../core/diffApplier/paths") as typeof import("../core/diffApplier/paths");
+    require("../core/writeBlock/paths") as typeof import("../core/writeBlock/paths");
   const applied = await resolveFile(root, "new.txt");
   fakeVscode.workspace.textDocuments = [
     {

@@ -19,8 +19,8 @@ import {
   MISSING_HEADER_MESSAGE,
   parseExecuteBlock,
 } from "../../core/executeParser";
-import { parseDiffBlocks } from "../../core/diffApplier";
-import { resolveFile } from "../../core/diffApplier/paths";
+import { parseDiffBlocks } from "../../core/writeBlock";
+import { resolveFile } from "../../core/writeBlock/paths";
 import { runReadCommands } from "../../core/readBlock";
 import { rememberOutlineHash } from "../../core/readBlock/outlineHashes";
 import type { ReadBlockCommand } from "../../core/readBlock/types";

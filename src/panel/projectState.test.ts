@@ -46,7 +46,7 @@ test.after(() => {
 const projectState =
   require("./projectState") as typeof import("./projectState");
 const { addStateIgnoreEntry } =
-  require("../core/diffApplier/stateFolder") as typeof import("../core/diffApplier/stateFolder");
+  require("../core/writeBlock/stateFolder") as typeof import("../core/writeBlock/stateFolder");
 const { defaultUiState } =
   require("../core/types") as typeof import("../core/types");
 
