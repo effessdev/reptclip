@@ -9,21 +9,41 @@ import * as path from "node:path";
 /**
  * The last timeout flag wins. Node accepts both `--test-timeout=1000` and
  * `--test-timeout 1000`, plus the underscore alias, so a pin that reads only
- * the `=` form misses a larger space-separated flag appended after it.
+ * the `=` form misses a larger space-separated flag appended after it. A
+ * malformed value is kept as a value: the flag still wins, the number is
+ * gone, and the caller must see that instead of an earlier valid flag. The
+ * value ends at whitespace or a quote, so the same pin reads both a CLI
+ * string and a quoted argument literal in source text.
  */
-function timeoutFlags(text: string): number[] {
-  return [...text.matchAll(/--test[-_]timeout(?:[=\s]+)(\d+)/g)].map((match) =>
-    Number(match[1]),
+function timeoutFlagValues(text: string): string[] {
+  return [...text.matchAll(/--test[-_]timeout(?:[=\s]+)([^\s"]*)/g)].map(
+    (match) => match[1],
   );
 }
 
+/**
+ * The effective ceiling, or undefined when the final flag is malformed.
+ * Measured on Node v24.14.1: a malformed value does not fail the run — it
+ * silently disables the ceiling, and even a valid flag before it is lost,
+ * so such a config must not pass the pin.
+ */
 function effectiveTimeout(text: string): number | undefined {
-  return timeoutFlags(text).at(-1);
+  const last = timeoutFlagValues(text).at(-1);
+  return last !== undefined && /^\d+$/.test(last) ? Number(last) : undefined;
 }
 
 /** Presence only: a malformed duplicate is still a second flag and must be seen. */
 function timeoutFlagMentions(text: string): number {
   return [...text.matchAll(/--test[-_]timeout(?=[=\s])/g)].length;
+}
+
+/**
+ * The literal arguments of the gate's test spawn call. The pin must judge
+ * the arguments Node actually runs, not the whole source text, where a
+ * comment or an unrelated string could satisfy it by accident.
+ */
+function gateSpawnArgs(source: string): string | undefined {
+  return source.match(/spawn\(\s*process\.execPath\s*,\s*\[([^\]]*)\]/)?.[1];
 }
 
 /**
@@ -210,13 +230,18 @@ test("the per-test ceiling is pinned in npm and in the CI gate", () => {
     path.resolve("scripts", "check-test-plan.mjs"),
     "utf8",
   );
+  const gateArgs = gateSpawnArgs(gate);
+  assert.ok(
+    gateArgs !== undefined,
+    "the gate's test spawn call was not found; re-pin the ceiling to the new invocation",
+  );
   assert.equal(
-    timeoutFlagMentions(gate),
+    timeoutFlagMentions(gateArgs),
     1,
     "the gate should set the ceiling once; a second flag would win",
   );
   assert.equal(
-    effectiveTimeout(gate),
+    effectiveTimeout(gateArgs),
     30000,
     "the CI gate's effective ceiling is not 30 seconds",
   );
@@ -232,15 +257,18 @@ test("the pin sees a space-separated timeout flag", () => {
     600000,
     "a later space-separated flag wins in Node and must win in the pin",
   );
-  assert.equal(timeoutFlags(withLaterSpaceFlag).length, 2);
+  assert.equal(timeoutFlagValues(withLaterSpaceFlag).length, 2);
   assert.equal(timeoutFlagMentions(withLaterSpaceFlag), 2);
   assert.equal(effectiveTimeout("tsx --test --test-timeout 30000"), 30000);
 
-  // Node rejects a malformed value, but the "set once" assertion must still
-  // see the duplicate flag rather than silently narrowing its own claim.
+  // Measured on Node v24.14.1: a malformed value does not fail the run and
+  // does not fall back — the malformed flag wins and the ceiling is gone,
+  // so a hanging test holds the runner forever. The pin must treat such a
+  // config as broken, not approve the earlier value.
   const malformed = "tsx --test --test-timeout=30000 --test-timeout=abc";
   assert.equal(timeoutFlagMentions(malformed), 2);
-  assert.equal(effectiveTimeout(malformed), 30000);
+  assert.equal(effectiveTimeout(malformed), undefined);
+  assert.equal(effectiveTimeout("tsx --test --test-timeout=abc"), undefined);
 });
 
 test("the pin sees Node's underscore alias for the timeout flag", () => {
