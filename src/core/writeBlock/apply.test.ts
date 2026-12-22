@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
 // SPDX-License-Identifier: GPL-3.0-only
 
+// TODO: Remove the `applyWriteBlocks as applyDiffs` alias and update all `applyDiffs` calls and test titles in this file to `applyWriteBlocks`.
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -158,7 +159,7 @@ test.after(() => {
   (Module as any)._load = originalLoad;
 });
 
-const { applyDiffs, applySnapshot } =
+const { applyWriteBlocks: applyDiffs, applySnapshot } =
   require("./index") as typeof import("./index");
 
 test("applyDiffs replaces an exact match without fuzzy fallback", async () => {

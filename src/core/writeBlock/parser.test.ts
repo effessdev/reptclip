@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
 // SPDX-License-Identifier: GPL-3.0-only
 
+// TODO: Remove the `parseWriteBlocks as parseDiffBlocks` alias and update all `parseDiffBlocks` calls, docstrings, and test names in this file to `parseWriteBlocks`.
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -129,7 +130,8 @@ test.after(() => {
   (Module as any)._load = originalLoad;
 });
 
-const { parseDiffBlocks } = require("./index") as typeof import("./index");
+const { parseWriteBlocks: parseDiffBlocks } =
+  require("./index") as typeof import("./index");
 
 test("parseDiffBlocks parses a valid fenced Search/Replace block", () => {
   const text = [

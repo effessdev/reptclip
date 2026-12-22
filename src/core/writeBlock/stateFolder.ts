@@ -9,7 +9,7 @@ import { resolveFile } from "./paths";
 
 const ENTRY_COMMENT = [
   "# ReptClip (VS Code extension) saves per-project data in this folder: the",
-  "# panel's checkboxes and file patterns, and the hash of the last applied diff.",
+  "# panel's checkboxes and file patterns, and the hash of the last applied write block.",
   "# It is specific to your machine, so git should not track it.",
   "# ReptClip added this entry automatically. Remove it to track the folder, or",
   "# turn off the reptclip.storeProjectState setting to stop using the folder.",

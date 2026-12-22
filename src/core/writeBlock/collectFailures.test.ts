@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
 // SPDX-License-Identifier: GPL-3.0-only
 
+// TODO: Remove the `applyWriteBlocks as applyDiffs` and `formatWriteBlock as formatDiffBlock` aliases and update all `applyDiffs` / `formatDiffBlock` calls and test names in this file to `applyWriteBlocks` / `formatWriteBlock`.
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -142,8 +143,10 @@ test.after(() => {
   (Module as any)._load = originalLoad;
 });
 
-const { applyDiffs } = require("./index") as typeof import("./index");
-const { formatDiffBlock } = require("./parser") as typeof import("./parser");
+const { applyWriteBlocks: applyDiffs } =
+  require("./index") as typeof import("./index");
+const { formatWriteBlock: formatDiffBlock } =
+  require("./parser") as typeof import("./parser");
 
 test("a bad SEARCH block is skipped and reported while other blocks still apply", async () => {
   const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "reptclip-cf-mix-"));

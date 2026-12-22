@@ -11,7 +11,7 @@ import {
   stripAdsSuffix,
 } from "./paths";
 import { SEPARATOR } from "./parser";
-import type { ApplyOptions, DiffBlock, ResolvedPath } from "./types";
+import type { ApplyOptions, ResolvedPath, WriteBlock } from "./types";
 
 /**
  * Detects REPLACE blocks containing a separator line.
@@ -20,7 +20,7 @@ import type { ApplyOptions, DiffBlock, ResolvedPath } from "./types";
  * separator, so the host must explicitly confirm the operation.
  */
 export async function validateSuspiciousReplacements(
-  blocks: DiffBlock[],
+  blocks: WriteBlock[],
   options: ApplyOptions,
 ): Promise<void> {
   const suspiciousReplace = [
@@ -64,7 +64,7 @@ export async function validateSuspiciousReplacements(
  */
 export async function resolveAndValidatePaths(
   rootDir: string,
-  blocks: DiffBlock[],
+  blocks: WriteBlock[],
 ): Promise<{
   targets: ResolvedPath[];
   destinations: (ResolvedPath | undefined)[];
@@ -124,7 +124,7 @@ export async function resolveAndValidatePaths(
 
     throw new Error(
       `Refusing to write paths .gitignore excludes from context: ${details}. ` +
-        "Diffs can only touch tracked files — untrack them in .gitignore first if you want ReptClip to manage them.",
+        "Write blocks can only touch tracked files — untrack them in .gitignore first if you want ReptClip to manage them.",
     );
   }
 
@@ -137,7 +137,7 @@ export async function resolveAndValidatePaths(
  * destructive-file confirmation does not ask about the same block twice.
  */
 export async function validateGitignoreEdits(
-  blocks: DiffBlock[],
+  blocks: WriteBlock[],
   targets: ResolvedPath[],
   destinations: (ResolvedPath | undefined)[],
   options: ApplyOptions,

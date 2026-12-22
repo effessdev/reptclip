@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
 // SPDX-License-Identifier: GPL-3.0-only
 
+// TODO: Remove the `applyWriteBlocks as applyDiffs` alias and update all `applyDiffs` calls in this file to `applyWriteBlocks`.
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -120,7 +121,8 @@ test.after(() => {
   (Module as any)._load = originalLoad;
 });
 
-const { applyDiffs } = require("./index") as typeof import("./index");
+const { applyWriteBlocks: applyDiffs } =
+  require("./index") as typeof import("./index");
 const { createEmbeddingGuard } =
   require("../gitignoreScanner") as typeof import("../gitignoreScanner");
 

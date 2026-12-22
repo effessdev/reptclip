@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
 // SPDX-License-Identifier: GPL-3.0-only
 
-export interface DiffBlock {
+export interface WriteBlock {
   file: string;
   search: string;
   replace: string;
@@ -16,7 +16,7 @@ export interface DiffBlock {
  * information to show the user and to let it be retried.
  */
 export interface FailedCommand {
-  /** The file path as written in the diff. */
+  /** The file path as written in the write block. */
   file: string;
   /** Why the command could not be applied. */
   message: string;
@@ -56,7 +56,7 @@ export interface FileSnapshot {
   diskAtFailure?: string | undefined;
 }
 
-/** One applied diff's worth of undo/redo information. */
+/** One applied write block's worth of undo/redo information. */
 export interface Checkpoint {
   files: FileSnapshot[];
 }
@@ -72,7 +72,7 @@ export interface ApplyResult extends ApplySummary {
   failed: FailedCommand[];
   /**
    * Workspace-relative paths the user edited in the preview before approving
-   * it. Their edited text is what was written, not the diff's own REPLACE
+   * it. Their edited text is what was written, not the block's own REPLACE
    * text. Omitted when no preview ran or nothing was edited there.
    */
   editedInPreview?: string[];
@@ -95,8 +95,8 @@ export interface ApplyOptions {
   /**
    * Called right before anything is written, with the absolute paths this
    * operation will touch. The host uses it to abort if a document changed or
-   * a dirty buffer was closed (and its edits discarded) while the diff was
-   * being resolved or previewed (TOCTOU).
+   * a dirty buffer was closed (and its edits discarded) while the write block
+   * was being resolved or previewed (TOCTOU).
    */
   assertBuffersCurrent?: (paths: readonly string[]) => void | Promise<void>;
 
@@ -203,7 +203,7 @@ export interface FilePlan {
   diskOriginal?: string | undefined;
 }
 
-/** A diff path resolved against the workspace root. */
+/** A write-block path resolved against the workspace root. */
 export interface ResolvedPath {
   /** The lexical absolute path used for the edit. */
   absPath: string;

@@ -121,7 +121,7 @@ test.after(() => {
   (Module as any)._load = originalLoad;
 });
 
-const { applyDiffs } =
+const { applyWriteBlocks } =
   require("../writeBlock") as typeof import("../writeBlock");
 const { collectNonIgnoredFiles, createEmbeddingGuard } =
   require("./index") as typeof import("./index");
@@ -202,7 +202,7 @@ test("E14 honours .git/info/exclude exactly like git", async (t) => {
   }
 
   await assert.rejects(
-    () => applyDiffs(root, block("secrets.local", "TOKEN=1", "TOKEN=2")),
+    () => applyWriteBlocks(root, block("secrets.local", "TOKEN=1", "TOKEN=2")),
     /gitignore/i,
   );
   assert.equal(

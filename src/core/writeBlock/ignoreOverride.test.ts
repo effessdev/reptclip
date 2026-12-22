@@ -76,8 +76,7 @@ test.after(() => {
 
 const { createEmbeddingGuard } =
   require("../gitignoreScanner") as typeof import("../gitignoreScanner");
-const { applyDiffs } =
-  require("./index") as typeof import("./index");
+const { applyWriteBlocks } = require("./index") as typeof import("./index");
 
 const ON = { overrideGitignore: true };
 
@@ -115,7 +114,7 @@ test("O7 the override is reads only: a diff still cannot write a git-ignored fil
   // …but the apply path builds its guard without the option, so nothing is
   // written and the call rejects.
   await assert.rejects(
-    () => applyDiffs(root, block(".env", "", "TOKEN=1")),
+    () => applyWriteBlocks(root, block(".env", "", "TOKEN=1")),
     /\.gitignore|ignored/i,
   );
 });

@@ -19,7 +19,7 @@ import {
   MISSING_HEADER_MESSAGE,
   parseExecuteBlock,
 } from "../../core/executeParser";
-import { parseDiffBlocks } from "../../core/writeBlock";
+import { parseWriteBlocks } from "../../core/writeBlock";
 import { resolveFile } from "../../core/writeBlock/paths";
 import { runReadCommands } from "../../core/readBlock";
 import { rememberOutlineHash } from "../../core/readBlock/outlineHashes";
@@ -227,7 +227,7 @@ function wholeFileRewrites(body: string): string[] {
     path.posix.normalize(file.replace(/\\/g, "/")).replace(/^\.\//, "");
   const emptied = new Set<string>();
   const rewritten = new Map<string, string>();
-  for (const block of parseDiffBlocks(body)) {
+  for (const block of parseWriteBlocks(body)) {
     const id = key(block.file);
     if (block.kind === "clear" || block.kind === "delete") {
       emptied.add(id);
@@ -272,7 +272,7 @@ async function refuseAutoRunFiles(
   rootDir: string,
   body: string,
 ): Promise<void> {
-  for (const block of parseDiffBlocks(body)) {
+  for (const block of parseWriteBlocks(body)) {
     for (const file of [block.file, block.destination]) {
       if (file === undefined) {
         continue;

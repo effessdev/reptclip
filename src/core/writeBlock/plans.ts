@@ -5,14 +5,14 @@
 import * as path from "path";
 import { isSameFile, readCurrentContent } from "./files";
 import { findMatch } from "./matcher";
-import { formatDiffBlock } from "./parser";
+import { formatWriteBlock } from "./parser";
 import type {
   ApplyOptions,
-  DiffBlock,
   FailedCommand,
   FilePlan,
   FileSnapshot,
   ResolvedPath,
+  WriteBlock,
 } from "./types";
 
 /**
@@ -62,7 +62,7 @@ async function getOrCreatePlan(
 /**
  * Applies a standalone delete operation to a file plan.
  */
-function applyDeleteBlock(block: DiffBlock, plan: FilePlan): void {
+function applyDeleteBlock(block: WriteBlock, plan: FilePlan): void {
   if (!plan.existed) {
     throw new Error(`Cannot delete ${block.file}: the file does not exist.`);
   }
@@ -75,7 +75,7 @@ function applyDeleteBlock(block: DiffBlock, plan: FilePlan): void {
  * in place instead of deleting and recreating the file, so an editor's
  * Undo/Redo stack stays intact across the operation.
  */
-function applyClearBlock(block: DiffBlock, plan: FilePlan): void {
+function applyClearBlock(block: WriteBlock, plan: FilePlan): void {
   if (!plan.existed) {
     throw new Error(`Cannot clear ${block.file}: the file does not exist.`);
   }
@@ -87,7 +87,7 @@ function applyClearBlock(block: DiffBlock, plan: FilePlan): void {
  * Applies a standalone move operation to the source and destination plans.
  */
 async function applyMoveBlock(
-  block: DiffBlock,
+  block: WriteBlock,
   plan: FilePlan,
   destination: ResolvedPath,
   plans: Map<string, FilePlan>,
@@ -142,7 +142,7 @@ async function applyMoveBlock(
 /**
  * Applies a SEARCH/REPLACE block to an existing file plan.
  */
-function applyReplaceBlock(block: DiffBlock, plan: FilePlan): boolean {
+function applyReplaceBlock(block: WriteBlock, plan: FilePlan): boolean {
   if (block.search === "") {
     // Empty SEARCH: create a new file or append to a file being created.
     if (plan.existed && plan.content.trim() !== "") {
@@ -185,7 +185,7 @@ function applyReplaceBlock(block: DiffBlock, plan: FilePlan): boolean {
  */
 export async function buildFilePlans(
   rootDir: string,
-  blocks: DiffBlock[],
+  blocks: WriteBlock[],
   targets: ResolvedPath[],
   destinations: (ResolvedPath | undefined)[],
   options: ApplyOptions,
@@ -259,7 +259,7 @@ export async function buildFilePlans(
         index: blockIndex,
         file: block.file,
         message: err instanceof Error ? err.message : String(err),
-        raw: formatDiffBlock(block),
+        raw: formatWriteBlock(block),
       });
     }
   }

@@ -7,10 +7,10 @@ import { withLock } from "../../core/util/applyQueue";
 import { copyToClipboard } from "../clipboard";
 import {
   ApplyFailure,
-  applyDiffs,
+  applyWriteBlocks,
   type ApplyOptions,
   type ApplyResult,
-  fingerprintDiff,
+  fingerprintWriteBlocks,
   formatDestructiveOperation,
   type FailedCommand,
 } from "../../core/writeBlock";
@@ -168,7 +168,7 @@ export async function commitWriteBlock(
         "The block has no changes. Add file operations below the header (Search/Replace, create, move, delete).",
       );
     }
-    const fingerprint = fingerprintDiff(body);
+    const fingerprint = fingerprintWriteBlocks(body);
     // The "already applied" guard is persisted per project (only the most
     // recent diff), so it still holds after a restart. When it trips we don't
     // silently skip: the host decides whether to apply the diff again.
@@ -182,7 +182,7 @@ export async function commitWriteBlock(
     const captured = captureBuffers();
     let result: ApplyResult;
     try {
-      result = await applyDiffs(rootDir, body, {
+      result = await applyWriteBlocks(rootDir, body, {
         ...prompts,
         bufferOverrides: captured.buffers,
         assertBuffersCurrent: async (paths) => {

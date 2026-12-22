@@ -5,7 +5,7 @@
 import { commitPlans } from "./commit";
 import { ApplyFailure } from "./errors";
 import { assertWritableTarget, readCurrentContent } from "./files";
-import { parseDiffBlocks } from "./parser";
+import { parseWriteBlocks } from "./parser";
 import { isProtectionFile, resolveFile } from "./paths";
 import { buildFilePlans, createCheckpoint } from "./plans";
 
@@ -14,13 +14,13 @@ import type {
   ApplyResult,
   ApplySummary,
   DestructiveOperation,
-  DiffBlock,
   FilePlan,
   FileSnapshot,
   PreviewOutcome,
   PreviewRequest,
   ResolvedPath,
   SnapshotOptions,
+  WriteBlock,
 } from "./types";
 import {
   resolveAndValidatePaths,
@@ -48,10 +48,10 @@ export type {
 
 export { ApplyFailure, type ApplyFailurePhase } from "./errors";
 export { findBufferOverride, isFileDocument, isSameFile } from "./files";
-export { fingerprintDiff, parseDiffBlocks } from "./parser";
+export { fingerprintWriteBlocks, parseWriteBlocks } from "./parser";
 
 // ============================================================================
-// Public API: applying diffs
+// Public API: applying write blocks
 // ============================================================================
 
 /**
@@ -65,7 +65,7 @@ export { fingerprintDiff, parseDiffBlocks } from "./parser";
  * documentation promises. `includeProtectionFiles` serves that caller only.
  */
 function collectDestructiveOperations(
-  blocks: DiffBlock[],
+  blocks: WriteBlock[],
   targets: ResolvedPath[],
   destinations: (ResolvedPath | undefined)[],
   protectedBlocks: Set<number>,
@@ -143,7 +143,7 @@ function planChanges(plan: FilePlan): boolean {
 }
 
 /**
- * Applies Search/Replace diff blocks copied from an LLM chat.
+ * Applies write blocks (Search/Replace and standalone file operations).
  *
  * Supported operations:
  *
@@ -157,17 +157,17 @@ function planChanges(plan: FilePlan): boolean {
  * An empty SEARCH creates a new file. An empty REPLACE removes the matched
  * text and leaves the file present, including when it becomes empty.
  */
-export async function applyDiffs(
+export async function applyWriteBlocks(
   rootDir: string,
   text: string,
   options: ApplyOptions = {},
 ): Promise<ApplyResult> {
-  // 1. Parse and validate the incoming diff.
-  const blocks = parseDiffBlocks(text);
+  // 1. Parse and validate the incoming write block.
+  const blocks = parseWriteBlocks(text);
 
   if (blocks.length === 0) {
     throw new Error(
-      "Clipboard does not contain any supported diff operations.",
+      "Input does not contain any supported write block operations.",
     );
   }
 
@@ -250,7 +250,7 @@ export async function applyDiffs(
   if (wantsPreview) {
     // Taken before the preview runs, so an edit the user makes to the
     // proposed text (which mutates `plan.content` directly — see
-    // `showPreview`) can be told apart from the diff's own REPLACE text.
+    // `showPreview`) can be told apart from the block's own REPLACE text.
     const beforePreview = new Map(
       changes.map((plan) => [plan.relPath, plan.content]),
     );
@@ -453,7 +453,7 @@ export async function applySnapshot(
 
     if (!options.confirmConflict) {
       throw new Error(
-        `Files changed since this diff was recorded: ${conflicts.join(", ")}. ` +
+        `Files changed since this write block was recorded: ${conflicts.join(", ")}. ` +
           `${action} cancelled; revert those files by hand first.`,
       );
     }
@@ -462,7 +462,7 @@ export async function applySnapshot(
 
     if (!confirmed) {
       throw new Error(
-        `${action} cancelled: ${conflicts.join(", ")} changed since the diff was applied.`,
+        `${action} cancelled: ${conflicts.join(", ")} changed since the write block was applied.`,
       );
     }
   }

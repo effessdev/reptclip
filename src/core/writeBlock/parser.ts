@@ -3,14 +3,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import * as crypto from "crypto";
-import type { DiffBlock } from "./types";
+import type { WriteBlock } from "./types";
 
 const SEARCH_MARKER = "<<<<<<< SEARCH";
 export const SEPARATOR = "=======";
 const REPLACE_MARKER = ">>>>>>> REPLACE";
 
 /**
- * Parses Search/Replace blocks and standalone move/delete operations.
+ * Parses Search/Replace blocks and standalone move/delete/clear operations.
  *
  * Outside a block, every non-empty line is treated as a candidate file path.
  * The line immediately preceding a SEARCH marker identifies the target.
@@ -19,8 +19,8 @@ const REPLACE_MARKER = ">>>>>>> REPLACE";
  * Standalone moves use the source path, then `to`, then the destination path.
  * Standalone deletes use the source path, then `delete`.
  */
-export function parseDiffBlocks(text: string): DiffBlock[] {
-  const blocks: DiffBlock[] = [];
+export function parseWriteBlocks(text: string): WriteBlock[] {
+  const blocks: WriteBlock[] = [];
   const lines = text.split(/\r?\n/);
 
   let state: "outside" | "search" | "replace" | "moveDestination" = "outside";
@@ -133,11 +133,13 @@ export function parseDiffBlocks(text: string): DiffBlock[] {
   }
 
   if (state === "moveDestination") {
-    throw new Error("Truncated diff: move destination is missing.");
+    throw new Error("Truncated write block: move destination is missing.");
   }
 
   if (state !== "outside") {
-    throw new Error("Truncated diff: a SEARCH/REPLACE block is not closed.");
+    throw new Error(
+      "Truncated write block: a SEARCH/REPLACE block is not closed.",
+    );
   }
 
   return blocks;
@@ -147,7 +149,7 @@ export function parseDiffBlocks(text: string): DiffBlock[] {
  * Reconstructs a single parsed block's original command text, so a block
  * that failed during planning can be reported back verbatim for a retry.
  */
-export function formatDiffBlock(block: DiffBlock): string {
+export function formatWriteBlock(block: WriteBlock): string {
   if (block.kind === "delete") {
     return `${block.file}\ndelete`;
   }
@@ -171,15 +173,16 @@ export function formatDiffBlock(block: DiffBlock): string {
 }
 
 /**
- * Stable content hash derived from parsed blocks rather than raw clipboard
- * text. This makes line-ending and surrounding-fence differences irrelevant.
+ * Stable content hash derived from parsed write blocks rather than raw
+ * block text. This makes line-ending and surrounding-fence differences
+ * irrelevant.
  */
-export function fingerprintDiff(text: string): string {
-  const blocks = parseDiffBlocks(text);
+export function fingerprintWriteBlocks(text: string): string {
+  const blocks = parseWriteBlocks(text);
 
   if (blocks.length === 0) {
     throw new Error(
-      "Clipboard does not contain any supported diff operations.",
+      "Input does not contain any supported write block operations.",
     );
   }
 
