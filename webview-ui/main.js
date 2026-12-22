@@ -903,11 +903,11 @@
       refreshActions();
       if (previewPending) {
         setStatus(
-          'Click "Apply" to accept the changes. Close the preview to discard.',
+          'Click "Apply" to accept the changes. Close the preview to discard. Set "reptclip.previewBeforeApply" to "never" in settings to stop showing this.',
         );
       } else if (
         els.status.textContent ===
-        'Click "Apply" to accept the changes. Close the preview to discard.'
+        'Click "Apply" to accept the changes. Close the preview to discard. Set "reptclip.previewBeforeApply" to "never" in settings to stop showing this.'
       ) {
         // The decision is over; the result message that follows owns the text.
         setStatus("");

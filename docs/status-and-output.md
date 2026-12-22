@@ -42,7 +42,7 @@ and its **output sinks**.
   - Status: the `runProgress` text verbatim (transient)
   - Output: None
 - **A preview is opened and waits for a decision**
-  - Status: `Click "Apply" to accept the changes. Close the preview to discard.`
+  - Status: `Click "Apply" to accept the changes. Close the preview to discard. Set "reptclip.previewBeforeApply" to "never" in settings to stop showing this.`
   - Output: None
 - **Preview decision ends and the status still shows the line above**
   - Status: `""` (cleared; the result message that follows owns the text)

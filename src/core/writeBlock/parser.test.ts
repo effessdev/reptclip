@@ -275,7 +275,10 @@ test("parseDiffBlocks throws a clear error for truncated diff text", () => {
     "=======",
   ].join("\n");
 
-  assert.throws(() => parseDiffBlocks(text), /Truncated diff/);
+  assert.throws(
+    () => parseDiffBlocks(text),
+    /Truncated write block: a SEARCH\/REPLACE block is not closed\./,
+  );
 });
 
 test("parseDiffBlocks rejects a SEARCH block with no file path before it", () => {
