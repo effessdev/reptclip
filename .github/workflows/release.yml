@@ -1,16 +1,20 @@
-
 name: Publish VS Code Extension
 
 on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Actually publish to the marketplaces (unchecked = build and test only)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
-
   # ------------------------------------------
   # JOB 0: Tests — a release cannot ship red
   # ------------------------------------------
@@ -89,6 +93,7 @@ jobs:
 
           const expectedPublisher = 'effessdev';
           const expectedName = 'reptclip-for-vscode';
+          const isTag = process.env.GITHUB_REF_TYPE === 'tag';
           const tag = process.env.GITHUB_REF_NAME;
           const tagVersion = tag.replace(/^v/, '');
 
@@ -104,7 +109,7 @@ jobs:
             throw new Error(`Invalid stable version: ${p.version}`);
           }
 
-          if (p.version !== tagVersion) {
+          if (isTag && p.version !== tagVersion) {
             throw new Error(
               `Version mismatch: package.json=${p.version}, tag=${tag}`
             );
@@ -141,13 +146,14 @@ jobs:
           retention-days: 7
 
   # ------------------------------------------
-  # JOB 2: Publish to both marketplaces
+  # JOB 2a: Publish to Visual Studio Marketplace
   # ------------------------------------------
-  publish:
-    name: Publish Extensions
+  publish-vscode:
+    name: Publish to Visual Studio Marketplace
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [build, test]
+    if: github.event_name == 'push' || inputs.publish
 
     permissions:
       contents: read
@@ -172,6 +178,27 @@ jobs:
           npx --yes @vscode/vsce@4.1.1 publish \
             --packagePath "$VSIX" \
             --oidc
+
+  # ------------------------------------------
+  # JOB 2b: Publish to Open VSX
+  # ------------------------------------------
+  publish-openvsx:
+    name: Publish to Open VSX
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [build, test]
+    if: github.event_name == 'push' || inputs.publish
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Download VSIX artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: extension-vsix
+          path: dist
 
       - name: Publish to Open VSX
         run: |

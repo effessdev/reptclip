@@ -15,6 +15,17 @@ on:
         description: Preview without creating a pull request
         type: boolean
         default: true
+      audience:
+        description: Changelog audience
+        type: choice
+        default: user
+        options:
+          - user
+          - all
+      use_ai:
+        description: Enable AI-generated changelog content
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -32,16 +43,22 @@ jobs:
           ref: main
           fetch-depth: 0
           persist-credentials: false
-      - uses: necoz-oss/changelog-bot@efe221418b57b6a1c527c0c3d7299390dfe10920 # v0.13.0
+      - uses: necoz-oss/changelog-bot@fe97d2f1a2108f5ba135266ee88477a2a48faf69 # v0.14.0
         with:
-          npm-version: '0.13.0'
+          npm-version: '0.14.0'
           release-tag: ${{ inputs.release_tag }}
           release-name: ${{ inputs.release_name }}
           dry-run: 'true'
-          no-ai: 'true'
-          audience: user
+          audience: ${{ inputs.audience }}
+          heading-link-style: inline
+          full-changelog: 'false'
+          no-ai: ${{ !inputs.use_ai }}
+          provider: openai
+          require-provider: ${{ inputs.use_ai }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Configure OPENAI_API_KEY in repository Settings > Secrets and variables > Actions.
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
 
   pull-request:
     if: ${{ !inputs.dry_run }}
@@ -59,14 +76,20 @@ jobs:
           persist-credentials: true
       # If PR creation fails after a push, inspect chore/changelog-v<version>.
       # Remove it only after confirming no PR or other work needs it, then retry.
-      - uses: necoz-oss/changelog-bot@efe221418b57b6a1c527c0c3d7299390dfe10920 # v0.13.0
+      - uses: necoz-oss/changelog-bot@fe97d2f1a2108f5ba135266ee88477a2a48faf69 # v0.14.0
         with:
-          npm-version: '0.13.0'
+          npm-version: '0.14.0'
           base-branch: main
           release-tag: ${{ inputs.release_tag }}
           release-name: ${{ inputs.release_name }}
           dry-run: 'false'
-          no-ai: 'true'
-          audience: user
+          audience: ${{ inputs.audience }}
+          heading-link-style: inline
+          full-changelog: 'false'
+          no-ai: ${{ !inputs.use_ai }}
+          provider: openai
+          require-provider: ${{ inputs.use_ai }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Configure OPENAI_API_KEY in repository Settings > Secrets and variables > Actions.
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}

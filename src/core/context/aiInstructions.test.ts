@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
 // SPDX-License-Identifier: GPL-3.0-only
 
 import "../../testing/registerMd";
@@ -52,29 +52,8 @@ test("the instructions document every read command", () => {
 test("the section is substantial, starts with its heading, has no HTML comments", () => {
   const instructions = generateAIInstructions();
   assert.ok(instructions.length > 2000, `only ${instructions.length} bytes`);
-  assert.match(instructions, /^# AI instructions/);
+  assert.match(instructions, /^## AI instructions/);
   assert.doesNotMatch(instructions, /<!--[\s\S]*?-->/);
-});
-
-test("generateAIInstructions replaces the built-in line threshold", () => {
-  const instructions = generateAIInstructions(250);
-  assert.match(instructions, /larger than about 250 lines/);
-  assert.match(instructions, /about 250 lines or fewer/);
-  assert.doesNotMatch(instructions, /500 lines/);
-});
-
-test("generateAIInstructions floors fractional thresholds", () => {
-  assert.match(generateAIInstructions(250.9), /about 250 lines or fewer/);
-});
-
-test("generateAIInstructions falls back to 500 for invalid thresholds", () => {
-  for (const value of [0, -5, Number.NaN, Number.POSITIVE_INFINITY]) {
-    assert.match(
-      generateAIInstructions(value),
-      /about 500 lines or fewer/,
-      `threshold ${value} did not fall back to 500`,
-    );
-  }
 });
 
 test("generateAdditionalAIInstructions returns an empty string when not required", () => {
@@ -84,14 +63,26 @@ test("generateAdditionalAIInstructions returns an empty string when not required
 });
 
 test("generateAIInstructions appends non-empty user instructions", () => {
-  const instructions = generateAIInstructions(500, "Always use tabs.");
+  const instructions = generateAIInstructions("Always use tabs.");
   assert.match(instructions, /## AI instructions from the user/);
   assert.match(instructions, /Always use tabs\./);
 });
 
+test("the built-in instructions always explain skills and project structure", () => {
+  const instructions = generateAIInstructions();
+  assert.match(instructions, /^#### Using skills$/m);
+  assert.match(
+    instructions,
+    /^#### Understanding Project Structure Listings$/m,
+  );
+  // The listing is explained in prose: line counts and the collapsed form.
+  assert.match(instructions, /line count/i);
+  assert.match(instructions, /collapsed/i);
+});
+
 test("generateAIInstructions adds nothing for comment-only user instructions", () => {
   assert.equal(
-    generateAIInstructions(500, "<!-- note -->"),
-    generateAIInstructions(500),
+    generateAIInstructions("<!-- note -->"),
+    generateAIInstructions(),
   );
 });

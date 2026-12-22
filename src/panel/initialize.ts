@@ -1,10 +1,10 @@
-// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
 // SPDX-License-Identifier: GPL-3.0-only
 
 import * as fs from "fs/promises";
 import * as path from "path";
 import * as vscode from "vscode";
-import { addStateIgnoreEntry } from "../core/diffApplier/stateFolder";
+import { addStateIgnoreEntry } from "../core/writeBlock/stateFolder";
 import { STATE_DIR_NAME } from "../core/gitignoreScanner/types";
 import { prepareStateFolder } from "./projectState";
 import { chooseRootDir } from "./rootDir";

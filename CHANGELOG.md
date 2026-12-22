@@ -2,6 +2,293 @@
 
 Selected highlights; dates are the tagged commits' dates. Directly linked commits are by [EffessDev](https://github.com/effessdev); PR authors are named below.
 
+## [v7.0.0](https://github.com/effessdev/reptclip-vscode/compare/v6.1.0...026a1a87816905919f5f9b29360f4615cb7f4bb8) - 2026-12-22
+
+### Added
+
+- add language identifier in instructions
+- use separate clipboard headers for initial context and block output
+- add tip
+- add tip
+- add output truncaton statemetn
+- initial context doesn't start with reptclip output (complete)
+- initial context doesn't start with reptclip output
+- add output truncation in ai instructions
+- start watching automatically on clicking initial context
+- add output header
+- add 3 traling newlines after each output
+
+### Fixed
+
+- execute existing blocks immediately on start
+- Treat a closed write-block preview as a cancellation, not an error, and copy a discard notice to the clipboard so the chatbot knows
+- wrap clipboard calls in Promise.resolve
+- fix spacing in prompt tail
+
+### Changed
+
+- migrate call sites and annotate remaining test aliases
+- rename more context to read block
+- adjust runmode values
+
+### Docs
+
+- update README
+
+### Test
+
+- update erro message and tests
+
+### Chore
+
+- rename diffApplier module to writeBlock
+- update emoji
+- apply through browser extension
+- Merge branch 'main' of https://github.com/effessdev/reptclip-vscode
+- upate emoji
+- update preview
+- update icon
+- Merge branch 'main' of https://github.com/effessdev/reptclip-vscode
+- update preview
+- clear clipboard when a valid block is obtained
+- update REPTCLIP.md
+- update ai instructions
+- update ai instructions
+- add space between workflow
+- remove missing count
+- reduce level of ai instructions
+- update UI
+- fix tests
+- remove redundant prompt section
+- remove border
+- update breakpoints and button widths
+- move mcp to the status bar
+- start button
+- end with prompt
+- auto apply watcher
+- reduce 3 newlines to 2
+
+### Reverted
+
+- Revert "apply through browser extension"
+- Revert "initial context doesn't start with reptclip output"
+
+## [v6.1.0](https://github.com/effessdev/reptclip-vscode/compare/v6.0.0...acc4d9858adc8ac0ba24c129b4145471349fa350) - 2026-12-20
+
+### Added
+
+- add confirmation on reset access token
+- add warning
+- create MCP menu
+- optional MCP server so AI tools can work on the project directly by @hanzlabaig-dev in [#60](https://github.com/effessdev/reptclip/pull/60)
+
+### Fixed
+
+- fix breakpoint value
+
+### Changed
+
+- MCP button
+- update MCP dropdown
+
+### Docs
+
+- comment out Cursor app
+
+### Chore
+
+- change to modal
+- move connect action to dropdown
+- update connect prompt
+- update prompt
+- fix tests
+- update UI for sidebar and narrow panel
+- remove notification
+- re-organize CSS
+- update mcp button style
+- fix test
+- put html in .html file instead of getHtml.ts
+
+## [v6.0.0](https://github.com/effessdev/reptclip-vscode/compare/v5.1.1...1d143353b869d8546acb11d4543b62c31bd2147e) - 2026-12-19
+
+### Added
+
+- store run mode and add vs code settings
+- add strict, normal, and lazy modes
+- create status-and-output.md
+- collect content-level command failures instead of aborting the whole block
+
+### Fixed
+
+- fix licence identifier
+
+### Changed
+
+- simplify layout
+
+### Docs
+
+- document context detail modes in README
+
+### Test
+
+- update tests
+
+### Chore
+
+- update preview
+- update ai instructions
+- show turned off in project structure
+- show no skills found isntead of omitting full section
+- move skill-related and project structure related info to ai-instructions section
+- update tip heading to workflow
+- update ai instructions for mode
+- document partial apply feature
+- rename modes
+- make mode scrollbar thinner
+- update css
+- dropdown to select mode
+- update ai-instructions.md
+- add setting to turn on fail whole block on at least one wrong command
+- fix readme ai-instructions.md link
+- add workflow dispatch
+- split jobs
+- remove templates
+
+## [v5.1.1](https://github.com/effessdev/reptclip-vscode/compare/v5.1.0...e943e0d3db6cd0072a6ffe5d6e8b5a5635dde6f3) - 2026-12-17
+
+### Chore
+
+- update ai instructions and refactor ai instructions parsing
+
+## [v5.1.0](https://github.com/effessdev/reptclip-vscode/compare/v5.0.0...6438537563965eb7c299323191b1296d7ac035dd) - 2026-12-17
+
+### Added
+
+- support @syntax in REPTCLIP.md
+
+## [v5.0.0](https://github.com/effessdev/reptclip-vscode/compare/v4.3.4...6dce88349f22a3affbc6ce487832aaa2efd9853c) - 2026-12-17
+
+### Added
+
+- Add command to create REPTCLIP.md
+- Add command to create placeholder skills
+
+### Docs
+
+- update README
+
+### Chore
+
+- update ignore warning
+- remove artefact
+- remove example from the skills section
+- Merge branch 'main' of https://github.com/effessdev/reptclip-vscode
+- Update AI instructions and project structure context sections
+- replace GiffyPy link with GiffyPlus
+- update preview
+- resize heading image
+- add icon in readme heading
+
+## [v4.3.4](https://github.com/effessdev/reptclip-vscode/compare/v4.3.3...v4.3.4) - 2026-12-15
+
+### Chore
+
+- update ReptClip main icon
+- update changelog-bot to v0.14.0 by @nyaomaru in [#59](https://github.com/effessdev/reptclip/pull/59)
+
+## [v4.3.3](https://github.com/effessdev/reptclip/compare/v4.3.2...v4.3.3) - 2026-12-15
+
+### Docs
+
+- add grep pattern safety rule to AI instructions
+
+## [v4.3.2](https://github.com/effessdev/reptclip/compare/v4.3.1...v4.3.2) - 2026-12-13
+
+- Remove duplicate file-system provider stub from the provider-scope test mock
+
+## [v4.3.1](https://github.com/effessdev/reptclip/compare/v4.3.0...v4.3.1) - 2026-12-13
+
+- Update REAMDE
+
+## [v4.3.0](https://github.com/effessdev/reptclip/compare/v4.2.0...v4.3.0) - 2026-12-13
+
+### Added
+
+- Allow editing proposed changes directly in the diff preview, then apply the live edited text instead of the original preview content
+- Report files that were edited in the preview in apply summaries
+
+### Fixed
+
+- Close standalone temporary preview tabs automatically when a preview is applied or cancelled
+
+### Chore
+
+- add test coverage for preview editing and provider scope
+
+## [v4.2.0](https://github.com/effessdev/reptclip/compare/v4.1.1...v4.2.0) - 2026-12-11
+
+### Added
+
+- add `ls` command to Read Blocks
+
+### Chore
+
+- Merge branch 'main' of https://github.com/effessdev/reptclip-vscode
+- changelog-bot local setup
+- update preview
+- add read and write block examples in README
+- show only the root files and folders when there are a lot of files
+- update REPTCLIP.md
+- add email to SPDX copyright headers
+- remove AGENTS.md
+- update CONTRIBUTING.md
+
+## [v4.1.1](https://github.com/effessdev/reptclip/compare/v4.1.0...v4.1.1) - 2026-12-08
+
+### Added
+
+- add tip for ai
+
+### Fixed
+
+- collect nested markdown headings instead of dropping them
+- don't embed full file content on outline fallback
+
+## [v4.1.0](https://github.com/effessdev/reptclip/compare/v4.0.0...v4.1.0) - 2026-12-07
+
+### Added
+
+- list .agent/skills in initial context
+- Add `clear` command to Write Blocks
+
+### Docs
+
+- update headings in README
+- document the ReptClip status line feature
+
+### Chore
+
+- Replace grepts dependency with project-owned grep implementation
+- Remove aiInstructionsLineThreshold setting
+- show root dir name in project information
+- update ai-instructions
+- Merge branch 'main' of https://github.com/effessdev/reptclip-vscode
+- make changelog audience and AI generation configurable by @nyaomaru in [#54](https://github.com/effessdev/reptclip/pull/54)
+- convert settings to list instead of table
+
+## [v4.0.0](https://github.com/effessdev/reptclip/compare/v3.2.0...v4.0.0) - 2026-12-06
+
+- **BREAKING:** Move per-project state out of VS Code's global storage into a hidden `.reptclip` folder in the project itself (panel UI state, the last-applied fingerprint, and undo/redo checkpoint stacks), with a new `reptclip.storeProjectState` setting and an explicit "ReptClip: Initialize Project" command that creates the folder and adds it to `.gitignore`. ([source](https://github.com/effessdev/reptclip/commit/ac1afbd))
+- Preview write blocks as a read-only before/after diff before applying, via a new `reptclip.previewBeforeApply` setting, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/49))
+- Require a trusted workspace, bound the outline fingerprint cache, and stop retrying a language server that keeps timing out, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/41))
+- Keep generated context output files inside the workspace, refusing writes that escape it via `../`, absolute paths, symlinks, or junctions, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/47))
+- Clear the applied-diff fingerprint when an edit is undone, so reapplying the same block no longer warns that it was already applied, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/46))
+- Add configurable custom AI instructions and a project-specific `REPTCLIP.md` file, included in the generated context and checked against the same embedding guard as any other file. ([source](https://github.com/effessdev/reptclip/commit/e9e1ba3))
+- Pressing Enter in the "Files to include" / "Files to exclude" boxes now copies only the matched files instead of running full context generation. ([source](https://github.com/effessdev/reptclip/commit/779addf))
+- Reorganize the panel's bottom action bar and hide the file-pattern fields by default. ([reorder](https://github.com/effessdev/reptclip/commit/673a1d4), [hide fields](https://github.com/effessdev/reptclip/commit/d6906c5))
+- Change the defaults for `reptclip.confirmDestructiveOperations` and `reptclip.defaultFiles` to false. ([source](https://github.com/effessdev/reptclip/commit/73196b6))
+
 ## [v3.2.0](https://github.com/effessdev/reptclip/compare/v3.1.0...v3.2.0) - 2026-12-03
 
 - Retry the last block when the clipboard holds ReptClip output, and accurately report when a write succeeded but its summary or bookkeeping failed, by [@ManSio](https://github.com/ManSio). ([source](https://github.com/effessdev/reptclip/pull/44))

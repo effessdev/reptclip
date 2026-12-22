@@ -1,8 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
 // SPDX-License-Identifier: GPL-3.0-only
 
 import * as vscode from "vscode";
-import type { PreviewOutcome, PreviewRequest } from "../../core/diffApplier";
+import type {
+  FilePlan,
+  PreviewOutcome,
+  PreviewRequest,
+} from "../../core/writeBlock";
 
 /**
  * Shows a prepared write block as a before/after diff without touching disk.
@@ -23,9 +28,6 @@ import type { PreviewOutcome, PreviewRequest } from "../../core/diffApplier";
  */
 const SCHEME = "reptclip-preview";
 
-/** How long an unanswered preview may hold the write lock. */
-export const PREVIEW_TIMEOUT_MS = 5 * 60 * 1000;
-
 /** How long to wait for the editor to accept the diff before giving up. */
 export const OPEN_TIMEOUT_MS = 10 * 1000;
 
@@ -40,10 +42,11 @@ const VISIBLE_TIMEOUT_MS = 500;
 
 type Pending = {
   resolve: (apply: boolean) => void;
-  timer: ReturnType<typeof setTimeout>;
   item: vscode.StatusBarItem;
   session: number;
   title: string;
+  /** The plans this preview showed, so an approval can pull edits from them. */
+  changes: FilePlan[];
 };
 
 /** session -> (uri string -> proposed text) */
@@ -72,25 +75,51 @@ function settle(rootDir: string, apply: boolean): void {
     return;
   }
   pendings.delete(rootDir);
-  clearTimeout(decision.timer);
   decision.item.dispose();
   outcomes.set(decision.session, apply);
-  closePreviewTab(decision.title, decision.session);
+  if (apply) {
+    // Pull back whatever the user typed into the "after" documents now,
+    // before they are saved and closed below.
+    applyEditedContent(decision.session, decision.changes);
+  }
+  // Editing an "after" document makes it dirty; closing a dirty document
+  // would otherwise pop VS Code's native "Save your changes?" prompt right
+  // over our own Apply/Cancel confirmation. `save()` only calls `previewFs`'s
+  // `writeFile`, which just rewrites the in-memory proposal — it never
+  // touches the real file — so this silently clears the dirty flag whether
+  // the edit is being kept (apply) or thrown away (cancel): either way the
+  // real file stays untouched until `applyDiffs` commits it, and on cancel
+  // the in-memory proposal itself is dropped right after by `releaseSession`.
+  void closeAfterSaving(decision.title, decision.session, decision.changes);
   decision.resolve(apply);
   notifyPending(rootDir);
 }
 
-function armTimeout(
-  rootDir: string,
+/**
+ * Clears the dirty flag on every "after" document this session opened, then
+ * closes the tab. The save must finish before the close is requested, not
+ * merely be started before it: closing a still-dirty document is exactly
+ * what triggers the native prompt.
+ */
+async function closeAfterSaving(
+  title: string,
   session: number,
-): ReturnType<typeof setTimeout> {
-  const timer = setTimeout(() => {
-    if (lastSession.get(rootDir) === session) {
-      settle(rootDir, false);
-    }
-  }, PREVIEW_TIMEOUT_MS);
-  timer.unref?.();
-  return timer;
+  changes: FilePlan[],
+): Promise<void> {
+  const saves = changes
+    .filter((plan) => !plan.deleted)
+    .map((plan) => {
+      const uriString = virtualUri(session, "after", plan.relPath).toString();
+      return vscode.workspace.textDocuments.find(
+        (candidate) => candidate.uri.toString() === uriString,
+      );
+    })
+    .filter((doc): doc is vscode.TextDocument => doc?.isDirty === true)
+    .map((doc) => doc.save());
+  if (saves.length > 0) {
+    await Promise.allSettled(saves);
+  }
+  closePreviewTab(title, session);
 }
 
 function solePendingRoot(): string | undefined {
@@ -107,11 +136,19 @@ function lateAnswerMessage(session: number): string {
     : "This preview was already cancelled.";
 }
 
-/** The input shape of a single diff and of a text multi-diff tab. */
+/**
+ * The input shape of a single diff, a text multi-diff tab, and a plain
+ * text editor (`TabInputText`). Editing the "after" side can leave it open
+ * as its own standalone tab, separate from the diff tab; without matching
+ * `uri` here, that tab survives `closePreviewTab` and is left pointing at a
+ * session whose virtual content is about to be released, which VS Code then
+ * shows as the file having been deleted.
+ */
 type PreviewTabInput = {
   original?: vscode.Uri;
   modified?: vscode.Uri;
   textDiffs?: Array<{ original?: vscode.Uri; modified?: vscode.Uri }>;
+  uri?: vscode.Uri;
 };
 
 /** Whether the running host is at least 1.<minor>. */
@@ -153,7 +190,8 @@ function tabShowsSession(
   }
   if (
     uriIsSession(input?.original, session) ||
-    uriIsSession(input?.modified, session)
+    uriIsSession(input?.modified, session) ||
+    uriIsSession(input?.uri, session)
   ) {
     return true;
   }
@@ -250,12 +288,76 @@ function releaseSession(session: number): void {
   seenTabs.delete(session);
 }
 
+/** Fires when a proposal's text changes, i.e. when `writeFile` runs. */
+const fsChangeEmitter = new vscode.EventEmitter<vscode.FileChangeEvent[]>();
+
+/**
+ * Serves the proposed "before"/"after" text as an editable virtual file. A
+ * `TextDocumentContentProvider` (the previous bridge) is always read-only, so
+ * the diff editor's modified side refused typing; a `FileSystemProvider` with
+ * a working `writeFile` is what makes it editable. Nothing here touches disk:
+ * `writeFile` only updates the in-memory proposal, and `showPreview` reads the
+ * edited text back out of the open "after" document once the user approves.
+ * The "before" side stays read-only (`FilePermission.Readonly`), since it is
+ * the original being compared against, not something to edit.
+ */
+const previewFs: vscode.FileSystemProvider = {
+  onDidChangeFile: fsChangeEmitter.event,
+  watch(): vscode.Disposable {
+    return new vscode.Disposable(() => undefined);
+  },
+  stat(uri: vscode.Uri): vscode.FileStat {
+    const text = contents.get(Number(uri.authority))?.get(uri.toString());
+    if (text === undefined) {
+      throw vscode.FileSystemError.FileNotFound(uri);
+    }
+    const now = Date.now();
+    return {
+      type: vscode.FileType.File,
+      ctime: now,
+      mtime: now,
+      size: Buffer.byteLength(text, "utf8"),
+      permissions: uri.path.startsWith("/before/")
+        ? vscode.FilePermission.Readonly
+        : undefined,
+    };
+  },
+  readDirectory(): [string, vscode.FileType][] {
+    return [];
+  },
+  createDirectory(): void {
+    throw vscode.FileSystemError.NoPermissions();
+  },
+  readFile(uri: vscode.Uri): Uint8Array {
+    const text = contents.get(Number(uri.authority))?.get(uri.toString());
+    if (text === undefined) {
+      throw vscode.FileSystemError.FileNotFound(uri);
+    }
+    return Buffer.from(text, "utf8");
+  },
+  writeFile(uri: vscode.Uri, content: Uint8Array): void {
+    if (uri.path.startsWith("/before/")) {
+      throw vscode.FileSystemError.NoPermissions(uri);
+    }
+    const map = contents.get(Number(uri.authority));
+    if (map === undefined) {
+      throw vscode.FileSystemError.FileNotFound(uri);
+    }
+    map.set(uri.toString(), Buffer.from(content).toString("utf8"));
+    fsChangeEmitter.fire([{ type: vscode.FileChangeType.Changed, uri }]);
+  },
+  delete(): void {
+    throw vscode.FileSystemError.NoPermissions();
+  },
+  rename(): void {
+    throw vscode.FileSystemError.NoPermissions();
+  },
+};
+
 function ensureBridge(): void {
   if (provider === undefined) {
-    provider = vscode.workspace.registerTextDocumentContentProvider(SCHEME, {
-      provideTextDocumentContent(uri: vscode.Uri): string {
-        return contents.get(Number(uri.authority))?.get(uri.toString()) ?? "";
-      },
+    provider = vscode.workspace.registerFileSystemProvider(SCHEME, previewFs, {
+      isCaseSensitive: true,
     });
   }
 
@@ -286,8 +388,7 @@ function ensureBridge(): void {
     statusCommand = vscode.commands.registerCommand(
       "reptclip.applyPendingPreview",
       async (rootArg?: unknown, sessionArg?: unknown) => {
-        const root =
-          typeof rootArg === "string" ? rootArg : solePendingRoot();
+        const root = typeof rootArg === "string" ? rootArg : solePendingRoot();
         if (root === undefined || !pendings.has(root)) {
           return;
         }
@@ -336,6 +437,33 @@ function virtualUri(
   });
 }
 
+/**
+ * Pulls each plan's content back from its "after" document, for whichever
+ * plans the user actually edited there. Mutates `plan.content` in place: the
+ * plans passed in are the same objects `applyDiffs` will commit, so an edited
+ * file is written exactly as the user left it, not as the diff's own REPLACE
+ * text. A deleted file's "after" side is an intentionally empty document, not
+ * something to resurrect edits from, so deletions are skipped.
+ */
+function applyEditedContent(session: number, changes: FilePlan[]): void {
+  for (const plan of changes) {
+    if (plan.deleted) {
+      continue;
+    }
+    const uriString = virtualUri(session, "after", plan.relPath).toString();
+    const doc = vscode.workspace.textDocuments.find(
+      (candidate) => candidate.uri.toString() === uriString,
+    );
+    if (doc === undefined) {
+      continue;
+    }
+    const edited = doc.getText();
+    if (edited !== plan.content) {
+      plan.content = edited;
+    }
+  }
+}
+
 type Opened = "all" | "first" | "none";
 
 async function openFirst(
@@ -381,22 +509,50 @@ export function hasPendingPreview(rootDir: string): boolean {
   return pendings.has(rootDir);
 }
 
-/** Applies the pending preview here, exactly as the Apply button does. */
-export function approvePendingPreview(rootDir: string): boolean {
-  if (!pendings.has(rootDir)) {
+/** The session of this folder's pending preview, if one is waiting. */
+export function pendingPreviewSession(rootDir: string): number | undefined {
+  return pendings.get(rootDir)?.session;
+}
+
+/**
+ * Applies the pending preview here, exactly as the panel's Apply action does.
+ * A caller that holds an older notification passes the `session` it was shown
+ * for, so a stale click cannot decide a later preview.
+ */
+export function approvePendingPreview(
+  rootDir: string,
+  session?: number,
+): boolean {
+  const pending = pendings.get(rootDir);
+  if (
+    pending === undefined ||
+    (session !== undefined && pending.session !== session)
+  ) {
     return false;
   }
   settle(rootDir, true);
   return true;
 }
 
+/**
+ * Cancels the pending preview, e.g. when the caller that asked for it left.
+ * With `session`, only that preview is cancelled.
+ */
+export function cancelPendingPreview(rootDir: string, session?: number): void {
+  const pending = pendings.get(rootDir);
+  if (session !== undefined && pending?.session !== session) {
+    return;
+  }
+  settle(rootDir, false);
+}
+
 type PendingListener = (rootDir: string, pending: boolean) => void;
 const pendingListeners = new Set<PendingListener>();
 
 /** Tells the host UI when a preview opens or settles. */
-export function onPendingPreviewChange(
-  listener: PendingListener,
-): { dispose(): void } {
+export function onPendingPreviewChange(listener: PendingListener): {
+  dispose(): void;
+} {
   pendingListeners.add(listener);
   return {
     dispose: () => {
@@ -438,8 +594,11 @@ export async function showPreview(
   rootDir: string,
   request: PreviewRequest,
 ): Promise<PreviewOutcome> {
-  // A copy, so the host can only read what the core plans to write.
-  const changes = request.changes.map((plan) => ({ ...plan }));
+  // The actual plans, not a copy: an approval pulls edited text from their
+  // "after" documents straight into `plan.content` (see `settle`), which is
+  // what `applyDiffs` commits, so a file the user adjusted in the diff editor
+  // is applied exactly as left.
+  const changes = request.changes;
   if (changes.length === 0) {
     return "cancel";
   }
@@ -484,6 +643,7 @@ export async function showPreview(
 
   const count = changes.length;
   const label = `${count} changed file${count === 1 ? "" : "s"}`;
+  const failedCount = request.failed.length;
   const title = `ReptClip: ${label} (#${session})`;
   titles.set(session, title);
   const openPromise = openChanges(title, entries);
@@ -536,8 +696,15 @@ export async function showPreview(
       vscode.StatusBarAlignment.Left,
       100,
     );
-    item.text = `$(diff) ReptClip: review ${label}`;
-    item.tooltip = "Review the diff, then click to apply or cancel";
+    const failureSuffix =
+      failedCount > 0
+        ? ` — ${failedCount} command${failedCount === 1 ? "" : "s"} failed`
+        : "";
+    item.text = `$(diff) ReptClip: review ${label}${failureSuffix}`;
+    item.tooltip =
+      failedCount > 0
+        ? `Review the diff, then click to apply or cancel. ${failedCount} command${failedCount === 1 ? "" : "s"} failed and will be copied to the clipboard after applying.`
+        : "Review the diff, then click to apply or cancel";
     item.command = {
       title: "Apply or cancel the preview",
       command: "reptclip.applyPendingPreview",
@@ -547,10 +714,10 @@ export async function showPreview(
 
     pendings.set(rootDir, {
       resolve,
-      timer: armTimeout(rootDir, session),
       item,
       session,
       title,
+      changes,
     });
     notifyPending(rootDir);
   });
@@ -562,7 +729,7 @@ export async function showPreview(
   }
 
   // The panel and the status bar are the decision surfaces; a toast would
-  // duplicate the Apply button the webview already shows.
+  // duplicate the Apply action the webview already shows.
   const approved = await decision;
   if (!approved) {
     return "cancel";

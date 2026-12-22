@@ -19,6 +19,15 @@ import Module from "node:module";
 
 const clipboardQueue: string[] = [];
 const clipboardWrites: string[] = [];
+function copiedContent(text: string): string {
+  const withoutTip = text.startsWith(TIP) ? text.slice(TIP.length) : text;
+  for (const header of [BLOCK_OUTPUT_HEADER, INITIAL_CONTEXT_HEADER]) {
+    if (withoutTip.startsWith(header)) {
+      return withoutTip.slice(header.length);
+    }
+  }
+  return withoutTip;
+}
 let clipboardReadError: string | undefined;
 let clipboardWriteError: string | undefined;
 const events: string[] = [];
@@ -123,6 +132,7 @@ const fakeVscode: any = {
     onDidCloseTextDocument: () => ({ dispose: () => undefined }),
     onDidOpenTextDocument: () => ({ dispose: () => undefined }),
     registerTextDocumentContentProvider: () => ({ dispose: () => undefined }),
+    registerFileSystemProvider: () => ({ dispose: () => undefined }),
     async applyEdit(edit: { operations: any[] }) {
       events.push("edit");
       if (failApplyEdit) {
@@ -210,6 +220,24 @@ const fakeVscode: any = {
     registerCommand: () => ({ dispose: () => undefined }),
   },
   StatusBarAlignment: { Left: 1, Right: 2 },
+  EventEmitter: class {
+    listeners: Array<(e: any) => void> = [];
+    event = (listener: (e: any) => void) => {
+      this.listeners.push(listener);
+      return { dispose: () => undefined };
+    };
+    fire(e: any) {
+      this.listeners.forEach((listener) => listener(e));
+    }
+  },
+  FileSystemError: {
+    FileNotFound: (uri?: any) =>
+      new Error(`FileNotFound: ${uri?.toString?.() ?? ""}`),
+    NoPermissions: (uri?: any) =>
+      new Error(`NoPermissions: ${uri?.toString?.() ?? ""}`),
+  },
+  FilePermission: { Readonly: 1 },
+  FileType: { Unknown: 0, File: 1, Directory: 2, SymbolicLink: 64 },
   window: {
     activeTextEditor: undefined,
     get tabGroups() {
@@ -289,6 +317,8 @@ test.after(() => {
   (Module as any)._load = originalLoad;
 });
 
+const { TIP, BLOCK_OUTPUT_HEADER, INITIAL_CONTEXT_HEADER } =
+  require("./clipboard") as typeof import("./clipboard");
 const { ReptclipViewProvider } =
   require("./ReptClipViewProvider") as typeof import("./ReptClipViewProvider");
 const { createWriteCounter } = require("./ReptClipViewProvider") as {
@@ -311,17 +341,17 @@ const block = (file: string, search: string, replace: string) =>
 
 const state = { pattern: "*.ts", gitignore: true, diffFormat: true };
 
-/** Clipboard content for the Execute button: a write block with its header. */
+/** Clipboard content for a write-block request, including its header. */
 const writeBlock = (file: string, search: string, replace: string) =>
   `block-type: write\n${block(file, search, replace)}`;
 
-/** One click on the Execute button. */
+/** One execute message from the webview. */
 const execute = () => handler!({ type: "execute", state });
 
 const { hasPendingPreview } =
   require("./ReptClipViewProvider/preview") as typeof import("./ReptClipViewProvider/preview");
 
-/** Waits until the preview is registered, i.e. the diff and the Apply button. */
+/** Waits until the preview is registered, i.e. the diff and its Apply action. */
 async function waitForPreview(root: string): Promise<void> {
   for (let i = 0; i < 100 && !hasPendingPreview(root); i += 1) {
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -340,7 +370,7 @@ async function closePreviewTabs(): Promise<void> {
 /** One click on Execute; the fake config mock always falls back to copyToClipboard's default (true) and outputFile's default (""), matching a read block's needs. */
 const executeRead = () => handler!({ type: "execute", state });
 
-function mount(rootDir: string): void {
+function mount(rootDir: string) {
   clipboardQueue.length = 0;
   clipboardWrites.length = 0;
   clipboardReadError = undefined;
@@ -385,6 +415,7 @@ function mount(rootDir: string): void {
     onDidDispose: () => ({ dispose: () => undefined }),
   };
   provider.resolveWebviewView(view as any);
+  return provider;
 }
 
 async function makeRoot(prefix: string): Promise<string> {
@@ -421,9 +452,9 @@ test("an Apply queued behind another reads the file after the first write", asyn
   );
   // The status shows the full reason too; it is also copied to the clipboard.
   const failureText = clipboardWrites.find((text) =>
-    text.startsWith("Not applied."),
+    copiedContent(text).startsWith("Not applied."),
   );
-  assert.match(failureText ?? "", /no match/i);
+  assert.match(copiedContent(failureText ?? ""), /no match/i);
 });
 
 test("an Undo after an Execute sees that Execute's checkpoint", async () => {
@@ -619,6 +650,66 @@ test("a write block is previewed by default", async () => {
   assert.equal(await fs.readFile(file, "utf8"), "default-one\n");
 });
 
+test("clipboard-watched writes follow the always preview setting", async () => {
+  const root = await makeRoot("reptclip-watch-preview-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+
+  const provider = mount(root);
+  configOverrides.set("previewBeforeApply", "always");
+  const running = provider.executeClipboardBlock(
+    writeBlock("a.txt", "one", "two"),
+  );
+  await waitForPreview(root);
+
+  assert.equal(await fs.readFile(file, "utf8"), "one\n");
+  await handler!({ type: "applyPreview" });
+  await running;
+  assert.equal(await fs.readFile(file, "utf8"), "two\n");
+});
+
+test("clipboard-watched writes follow the never preview setting", async () => {
+  const root = await makeRoot("reptclip-watch-no-preview-");
+  const file = path.join(root, "a.txt");
+  await fs.writeFile(file, "one\n", "utf8");
+
+  const provider = mount(root);
+  await provider.executeClipboardBlock(writeBlock("a.txt", "one", "two"));
+  assert.equal(hasPendingPreview(root), false);
+  assert.equal(await fs.readFile(file, "utf8"), "two\n");
+});
+
+test("clipboard-watched writes use the auto preview conditions", async () => {
+  const root = await makeRoot("reptclip-watch-auto-preview-");
+  const file = path.join(root, "a.js");
+  const original = "if (value) {\n    run(value);\n}\n";
+  await fs.writeFile(file, original, "utf8");
+
+  const provider = mount(root);
+  configOverrides.set("previewBeforeApply", "auto");
+  const running = provider.executeClipboardBlock(
+    writeBlock(
+      "a.js",
+      "if (value) {\nrun(value);\n}",
+      "if (value) {\n    stop(value);\n}",
+    ),
+  );
+  await waitForPreview(root);
+
+  await closePreviewTabs();
+  await running;
+  assert.equal(await fs.readFile(file, "utf8"), original);
+});
+
+test("clipboard-watched read blocks execute through the normal read pipeline", async () => {
+  const root = await makeRoot("reptclip-watch-read-");
+  await fs.writeFile(path.join(root, "a.txt"), "watch-read\n", "utf8");
+
+  const provider = mount(root);
+  await provider.executeClipboardBlock("block-type: read\ncat a.txt\n");
+  assert.match(clipboardWrites.at(-1) ?? "", /watch-read/);
+});
+
 test("the ready handshake sends init with the preview state", async () => {
   const root = await makeRoot("reptclip-ready-init-");
   await fs.writeFile(path.join(root, "a.txt"), "ready-one\n", "utf8");
@@ -738,7 +829,7 @@ test("Apply without a pending preview resynchronises the panel", async () => {
   assert.match(result?.status ?? "", /no preview to apply/i);
 });
 
-test("cancelling a preview does not overwrite the clipboard", async () => {
+test("cancelling a preview copies a discard notice to the clipboard", async () => {
   const root = await makeRoot("reptclip-preview-cancel-");
   await fs.writeFile(path.join(root, "a.txt"), "cancel-one\n", "utf8");
 
@@ -751,8 +842,17 @@ test("cancelling a preview does not overwrite the clipboard", async () => {
   await running;
 
   const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, false, JSON.stringify(result));
   assert.match(result?.status ?? "", /^Cancelled: /);
-  assert.equal(clipboardWrites.length, 0, "a cancel is not an error to paste");
+  assert.equal(
+    clipboardWrites.length,
+    1,
+    "the chatbot is told the user discarded",
+  );
+  assert.match(
+    clipboardWrites[0],
+    /the user closed the preview without applying/,
+  );
   assert.equal(
     await fs.readFile(path.join(root, "a.txt"), "utf8"),
     "cancel-one\n",
@@ -1119,7 +1219,7 @@ test("a write block that fails to apply copies the error to the clipboard", asyn
   );
   assert.equal(clipboardWrites.length, 1, clipboardWrites.join(" | "));
   assert.match(
-    clipboardWrites[0],
+    copiedContent(clipboardWrites[0]),
     /^Not applied\. No files were changed\. [\s\S]*no match/i,
   );
 });
@@ -1134,8 +1234,8 @@ test("an empty write block copies the error to the clipboard", async () => {
 
   const result = posts.find((post) => post.type === "executeResult");
   assert.equal(result?.isError, true, JSON.stringify(result));
-  assert.deepEqual(clipboardWrites, [
-    "Not applied. No files were changed. The block has no changes. Add file operations below the header (Search/Replace, create, move, delete).",
+  assert.deepEqual(clipboardWrites.map(copiedContent), [
+    "Not applied. No files were changed. The block has no changes. Add file operations below the header (Search/Replace, create, move, delete).\n\n# Prompt\n\n",
   ]);
 });
 
@@ -1155,8 +1255,8 @@ test("an empty read block copies the error to the clipboard", async () => {
   );
   // Read failures copy the bare message, without the "Not applied." prefix
   // that write failures use.
-  assert.deepEqual(clipboardWrites, [
-    "The block has no commands. Add cat/outline/grep/read-lines lines below the header.",
+  assert.deepEqual(clipboardWrites.map(copiedContent), [
+    "The block has no commands. Add cat/outline/grep/read-lines lines below the header.\n\n# Prompt\n\n",
   ]);
 });
 
@@ -1174,8 +1274,8 @@ test("a clipboard without a block-type header copies the error to the clipboard"
     result.status,
     'Error copied to clipboard. Clipboard must start with "block-type: read" or "block-type: write".',
   );
-  assert.deepEqual(clipboardWrites, [
-    'Clipboard must start with "block-type: read" or "block-type: write".',
+  assert.deepEqual(clipboardWrites.map(copiedContent), [
+    'Clipboard must start with "block-type: read" or "block-type: write".\n\n# Prompt\n\n',
   ]);
 });
 
@@ -1198,8 +1298,8 @@ test("two blocks pasted together are refused before anything runs", async () => 
     "Error copied to clipboard. Clipboard contains more than one block. Paste one block-type block at a time.",
   );
   assert.equal(await fs.readFile(file, "utf8"), "one\n");
-  assert.deepEqual(clipboardWrites, [
-    "Clipboard contains more than one block. Paste one block-type block at a time.",
+  assert.deepEqual(clipboardWrites.map(copiedContent), [
+    "Clipboard contains more than one block. Paste one block-type block at a time.\n\n# Prompt\n\n",
   ]);
 });
 
@@ -1251,7 +1351,7 @@ test("a write block that deletes applies after the confirmation", async () => {
     false,
   );
   assert.match(
-    clipboardWrites[0],
+    copiedContent(clipboardWrites[0]),
     /^Applied: 0 modified, 0 created, 1 deleted\./,
   );
 });
@@ -1354,7 +1454,7 @@ test("a move into a protection file names the source in the ignore dialog", asyn
   const original = fakeVscode.window.showWarningMessage;
   fakeVscode.window.showWarningMessage = async (message: string) => {
     posts.push({ type: "warning", message });
-    return "Apply anyway";
+    return "Verify and apply";
   };
   try {
     clipboardQueue.push("block-type: write\na.txt\nto\n.gitignore\n");
@@ -1366,7 +1466,7 @@ test("a move into a protection file names the source in the ignore dialog", asyn
   const warning = posts.find((post) => post.type === "warning");
   assert.match(
     warning?.message ?? "",
-    /modifies an ignore file \(\.gitignore\)[\s\S]*moves a\.txt -> \.gitignore/,
+    /modifies an ignore file \(\.gitignore\)[\s\S]*moves a\.txt -> \.gitignore[\s\S]*Verify the diff before applying/,
   );
   assert.equal(
     await fs.readFile(path.join(root, ".gitignore"), "utf8"),
@@ -1636,7 +1736,7 @@ test("an untouched failed creation stays undoable without a warning", async () =
 
   // The host keeps the applied text in the dirty buffer.
   const { resolveFile } =
-    require("../core/diffApplier/paths") as typeof import("../core/diffApplier/paths");
+    require("../core/writeBlock/paths") as typeof import("../core/writeBlock/paths");
   const applied = await resolveFile(root, "new.txt");
   fakeVscode.workspace.textDocuments = [
     {
@@ -2104,7 +2204,7 @@ test("an outline block copies the symbol map instead of the file", async () => {
   );
 });
 
-test("an outline block without a language server copies the whole file", async () => {
+test("an outline block without a language server returns just a note", async () => {
   const root = await makeRoot("reptclip-outline-fallback-");
   await fs.writeFile(path.join(root, "notes.txt"), "plain text\n", "utf8");
 
@@ -2115,7 +2215,7 @@ test("an outline block without a language server copies the whole file", async (
 
   const copied = clipboardWrites.at(-1) ?? "";
   assert.match(copied, /No symbol outline is available for this file/);
-  assert.match(copied, /plain text/);
+  assert.doesNotMatch(copied, /plain text/);
 });
 
 test("a read-lines in a later click notices the file moved since its outline", async () => {
@@ -2155,7 +2255,10 @@ test("a second Execute click retries the block after an error", async () => {
   const failed = posts.filter((post) => post.type === "executeResult").at(-1);
   assert.equal(failed?.isError, true, JSON.stringify(failed));
   const errorText = clipboardWrites.at(-1) ?? "";
-  assert.match(errorText, /^Not applied\. No files were changed\./);
+  assert.match(
+    copiedContent(errorText),
+    /^Not applied\. No files were changed\./,
+  );
 
   // The user fixes the file and clicks Execute again without touching the
   // clipboard: the remembered block runs instead of the error being parsed.
@@ -2641,7 +2744,7 @@ test("an auto preview opens a diff and Cancel writes nothing", async () => {
   await running;
 
   const result = posts.find((post) => post.type === "executeResult");
-  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.equal(result?.isError, false, JSON.stringify(result));
   assert.match(result.status, /Cancelled: nothing was applied\./);
   assert.equal(
     await fs.readFile(file, "utf8"),
@@ -2672,10 +2775,60 @@ test("an auto preview applies after Apply", async () => {
 
   const result = posts.find((post) => post.type === "executeResult");
   assert.equal(result?.isError, false, JSON.stringify(result));
-  assert.match(clipboardWrites[0], /^Applied: 1 modified/);
+  assert.match(copiedContent(clipboardWrites[0]), /^Applied: 1 modified/);
   assert.equal(
     await fs.readFile(file, "utf8"),
     "if (value) {\n    stop(value);\n}\n",
+  );
+});
+
+test("an auto preview applies hand-edited text from the diff editor", async () => {
+  const root = await makeRoot("reptclip-preview-edit-apply-");
+  const file = path.join(root, "a.js");
+  await fs.writeFile(file, "if (value) {\n    run(value);\n}\n", "utf8");
+
+  mount(root);
+  configOverrides.set("previewBeforeApply", "auto");
+  clipboardQueue.push(
+    writeBlock(
+      "a.js",
+      "if (value) {\nrun(value);\n}",
+      "if (value) {\n    stop(value);\n}",
+    ),
+  );
+
+  const running = execute();
+  await waitForPreview(root);
+  assert.ok(events.includes("vscode.changes"), events.join(","));
+
+  // Stand in for the user typing into the diff editor's "after" document.
+  const after = previewTabs[0].input.textDiffs[0].modified;
+  fakeVscode.workspace.textDocuments = [
+    {
+      uri: after,
+      getText: () => "if (value) {\n    stop(value); // hand-edited\n}\n",
+      isDirty: true,
+      save: async () => true,
+    },
+  ];
+
+  try {
+    await handler!({ type: "applyPreview" });
+    await running;
+  } finally {
+    fakeVscode.workspace.textDocuments = [];
+  }
+
+  const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, false, JSON.stringify(result));
+  // The hand-edited text was written, not the diff's own REPLACE text.
+  assert.equal(
+    await fs.readFile(file, "utf8"),
+    "if (value) {\n    stop(value); // hand-edited\n}\n",
+  );
+  assert.match(
+    clipboardWrites.at(-1) ?? "",
+    /Edited in the preview before applying: a\.js/,
   );
 });
 
@@ -2783,7 +2936,7 @@ test("runFiles copies only the matched files, without scaffolding", async () => 
   assert.match(copied, /export const a = 1;/);
   assert.doesNotMatch(copied, /NOT-MATCHED/);
   assert.doesNotMatch(copied, /AI instructions/);
-  assert.doesNotMatch(copied, /Project info/);
+  assert.doesNotMatch(copied, /Project struct/);
   assert.match(copied, /# Prompt\s*$/);
 
   const result = posts.find((post) => post.type === "runResult");

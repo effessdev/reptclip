@@ -1,12 +1,12 @@
-// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
 // SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
 // SPDX-License-Identifier: GPL-3.0-only
 
 import * as vscode from "vscode";
 import * as path from "path";
 import { withLock } from "../../core/util/applyQueue";
-import { applySnapshot } from "../../core/diffApplier";
-import type { Checkpoint } from "../../core/diffApplier";
+import { applySnapshot } from "../../core/writeBlock";
+import type { Checkpoint } from "../../core/writeBlock";
 import {
   captureBuffers,
   confirmDiscard,

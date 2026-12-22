@@ -72,6 +72,10 @@ function unwrapCodeBlock(text: string): string {
   return inner.slice(0, closingStart);
 }
 
+/** The error for text that does not start with a `block-type:` line. */
+export const MISSING_HEADER_MESSAGE =
+  'Clipboard must start with "block-type: read" or "block-type: write".';
+
 /**
  * A second block header outside a SEARCH/REPLACE span means two blocks were
  * pasted together. The state machine mirrors the diff applier: a SEARCH span
@@ -118,9 +122,7 @@ export function parseExecuteBlock(text: string): ParsedExecuteBlock {
   const lineMatch = FIRST_LINE.exec(content)!;
   const headerMatch = NORMALIZED_HEADER.exec(normalizeHeaderLine(lineMatch[1]));
   if (!headerMatch) {
-    throw new Error(
-      'Clipboard must start with "block-type: read" or "block-type: write".',
-    );
+    throw new Error(MISSING_HEADER_MESSAGE);
   }
   const body = content.slice(lineMatch[0].length);
   // Running only the first block would silently ignore the rest, so refuse.

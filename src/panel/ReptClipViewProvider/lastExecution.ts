@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
 // SPDX-License-Identifier: GPL-3.0-only
 
+import { TIP } from "../clipboard";
 import { projectKey } from "../projectKey";
 
 /**
@@ -36,9 +37,21 @@ export function peekExecution(rootDir: string): LastExecution | undefined {
  * Windows puts text on the clipboard with CRLF line endings, so what is read
  * back is not byte-identical to what was written even when the text is the
  * same. Read output is multi-line, which makes this the normal case there.
+ *
+ * The remembered `output` is the raw text handed to `copyToClipboard`, before
+ * it normalizes trailing newlines onto the clipboard; what is actually read
+ * back from the clipboard carries that normalization. Trailing newlines are
+ * stripped here too so that difference never breaks the retry match.
  */
 function normalizeClipboardText(text: string): string {
-  return text.replace(/\r\n/g, "\n");
+  const normalized = text.replace(/\r\n/g, "\n");
+  const withoutTip = normalized.startsWith(TIP)
+    ? normalized.slice(TIP.length)
+    : normalized;
+  return withoutTip
+    .replace(/^# (?:Block output|Initial context)\n\n/, "")
+    .replace(/\n*# Prompt\n*$/, "")
+    .replace(/\n+$/, "");
 }
 
 /** Remembers the block and the output of the click that just finished. */

@@ -1,8 +1,9 @@
 {
+  "copyright": "Copyright (c) 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)",
   "name": "reptclip-for-vscode",
   "displayName": "ReptClip - Copy Context, Apply Diffs",
   "description": "Paste your project as clean Markdown context into any free Chatbot, and apply the generated diffs in one click!",
-  "version": "3.2.0",
+  "version": "7.0.0",
   "icon": "media/icon.png",
   "publisher": "effessdev",
   "private": true,
@@ -39,7 +40,9 @@
     "Programming Languages",
     "Other"
   ],
-  "activationEvents": [],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "main": "./dist/extension.js",
   "contributes": {
     "viewsContainers": {
@@ -66,12 +69,75 @@
         "command": "reptclip.initialize",
         "title": "Initialize Project",
         "category": "ReptClip"
+      },
+      {
+        "command": "reptclip.createSkill",
+        "title": "Create Skill",
+        "category": "ReptClip"
+      },
+      {
+        "command": "reptclip.createReptclip",
+        "title": "Create REPTCLIP.md",
+        "category": "ReptClip"
+      },
+      {
+        "command": "reptclip.mcp.start",
+        "title": "Start MCP Server",
+        "category": "ReptClip"
+      },
+      {
+        "command": "reptclip.mcp.stop",
+        "title": "Stop MCP Server",
+        "category": "ReptClip"
+      },
+      {
+        "command": "reptclip.mcp.connect",
+        "title": "Connect AI Tool (MCP)",
+        "category": "ReptClip"
+      },
+      {
+        "command": "reptclip.mcp.copyConfig",
+        "title": "Copy MCP Client Config",
+        "category": "ReptClip"
+      },
+      {
+        "command": "reptclip.mcp.resetToken",
+        "title": "Reset MCP Access Token",
+        "category": "ReptClip"
       }
     ],
     "menus": {
       "commandPalette": [
         {
           "command": "reptclip.initialize",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
+          "command": "reptclip.createSkill",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
+          "command": "reptclip.createReptclip",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
+          "command": "reptclip.mcp.start",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
+          "command": "reptclip.mcp.stop",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
+          "command": "reptclip.mcp.connect",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
+          "command": "reptclip.mcp.copyConfig",
+          "when": "workspaceFolderCount != 0"
+        },
+        {
+          "command": "reptclip.mcp.resetToken",
           "when": "workspaceFolderCount != 0"
         }
       ]
@@ -97,7 +163,7 @@
         "reptclip.defaultProjectStructure": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Whether the **Project info** section is checked by default on a project that has no saved ReptClip state yet."
+          "markdownDescription": "Whether the **Project struct** section is checked by default on a project that has no saved ReptClip state yet."
         },
         "reptclip.defaultDiffFormat": {
           "type": "boolean",
@@ -109,21 +175,37 @@
           "default": false,
           "markdownDescription": "Whether the **Files** section is checked by default on a project that has no saved ReptClip state yet."
         },
+        "reptclip.defaultRunMode": {
+          "type": "string",
+          "enum": [
+            "strict",
+            "normal",
+            "lazy"
+          ],
+          "enumDescriptions": [
+            "Minimal Read Blocks. Higher accuracy, more copy-paste rounds.",
+            "Standard Read Blocks. Balances accuracy and copy-paste rounds.",
+            "Broader Read Blocks. Fewer copy-paste rounds, may lose focus."
+          ],
+          "default": "normal",
+          "markdownDescription": "Context detail mode selected next to **Initial Context** on a project that has no saved ReptClip state yet. It changes the **Workflow** thresholds in the built-in **AI instructions**, and **Lazy** also uses `#reptclip.lazyModeFileListTokenLimit#` for the file listing."
+        },
         "reptclip.storeProjectState": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Remember the panel's checkboxes, **Files to attach** and **Files to exclude**, the hash of the last applied diff, and the undo/redo checkpoint stacks, per project, in a `.reptclip` folder in the project root. Run **ReptClip: Initialize Project** from the Command Palette to create the folder and add a `.reptclip/` entry to the project's `.gitignore`. When turned off, nothing is saved or read: the state lasts only until VS Code reloads."
+          "markdownDescription": "Remember the panel's checkboxes, context detail mode, **Files to attach** and **Files to exclude**, the hash of the last applied diff, and the undo/redo checkpoint stacks, per project, in a `.reptclip` folder in the project root. Run **ReptClip: Initialize Project** from the Command Palette to create the folder and add a `.reptclip/` entry to the project's `.gitignore`. When turned off, nothing is saved or read: the state lasts only until VS Code reloads."
         },
         "reptclip.includeProjectInstructions": {
           "type": "boolean",
           "default": true,
           "scope": "resource",
-          "markdownDescription": "Include project-specific instructions from `REPTCLIP.md` in the project root when **Project info** is enabled."
+          "markdownDescription": "Include project-specific instructions from `REPTCLIP.md` in the project root when **AI instructions** is enabled."
         },
-        "reptclip.includePromptSection": {
+        "reptclip.includeSkills": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Append an empty `# Prompt` section at the end of the generated context, ready for you to type your prompt."
+          "scope": "resource",
+          "markdownDescription": "List the skills found in `.agent/skills/<name>/SKILL.md` (name, description and path) when **AI instructions** is enabled. The chatbot reads a skill's `SKILL.md` with a normal Read Block when the task matches it. Skills excluded by `.gitignore` or `.reptclipignore` are never listed."
         },
         "reptclip.copyToClipboard": {
           "type": "boolean",
@@ -138,7 +220,21 @@
         "reptclip.showLineCounts": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show each file's raw line count in parentheses next to it in the **Project info** section, e.g. `main.py (120)`. Binary or unreadable files are listed without one."
+          "markdownDescription": "Show each file's raw line count in parentheses next to it in the **Project struct** section, e.g. `main.py (120)`. Binary or unreadable files are listed without one."
+        },
+        "reptclip.fileListTokenLimit": {
+          "type": "number",
+          "default": 1000,
+          "minimum": 0,
+          "scope": "resource",
+          "markdownDescription": "Maximum estimated token count (via the same rough estimate used for the status line) for the **Un-ignored files in the project** listing before it collapses to just the files and folders directly in the project root, with folders shown as `<name>/ (<file count>)`."
+        },
+        "reptclip.lazyModeFileListTokenLimit": {
+          "type": "number",
+          "default": 5000,
+          "minimum": 0,
+          "scope": "resource",
+          "markdownDescription": "Same as `#reptclip.fileListTokenLimit#`, but used instead of it when the context detail mode next to **Initial Context** is set to **Lazy**."
         },
         "reptclip.warnOnSecrets": {
           "type": "boolean",
@@ -156,13 +252,6 @@
           "default": "",
           "editPresentation": "multilineText",
           "markdownDescription": "Optional Markdown shown under **## AI instructions from the user** inside **AI instructions**; empty omits the subsection."
-        },
-        "reptclip.aiInstructionsLineThreshold": {
-          "type": "number",
-          "default": 500,
-          "minimum": 1,
-          "scope": "resource",
-          "markdownDescription": "The line-count threshold used by the built-in AI instructions when recommending `outline` instead of `cat`. Default: 500 lines."
         },
         "reptclip.searchBatchSize": {
           "type": "number",
@@ -188,6 +277,12 @@
           "scope": "resource",
           "markdownDescription": "Ask for confirmation before write diffs delete or move/rename files. Set to `false` to apply ordinary destructive file operations without a confirmation warning. This setting controls only that dialog: the preview below is a separate gate and still runs. Moves into or out of `.gitignore` and `.reptclipignore` remain protected by their own confirmation."
         },
+        "reptclip.collectFailedCommands": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "markdownDescription": "When a write block has a command that cannot be applied (a SEARCH block that does not match, or a delete/move/clear on a file that does not exist or conflicts), apply every other command in the block and copy the failed ones back to the clipboard with their reason, instead of applying nothing. Set to `false` to require every command in a block to succeed, as before: one bad command then cancels the whole block."
+        },
         "reptclip.previewBeforeApply": {
           "type": "string",
           "enum": [
@@ -203,6 +298,56 @@
           "default": "always",
           "scope": "resource",
           "markdownDescription": "Whether to show a write block's changes as a before/after diff before applying them. **always** (the default) shows every write block first; **auto** shows it only when the result is not predictable (a fuzzy match, a delete or move, or more than three files); **never** applies immediately. Approving the diff does not replace the destructive-operation confirmation: a delete or move is still confirmed."
+        },
+        "reptclip.mcp.autoStart": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Start the MCP server when VS Code opens a folder, so AI tools can connect without running **ReptClip: Start MCP Server**.",
+          "scope": "machine"
+        },
+        "reptclip.mcp.port": {
+          "type": "integer",
+          "default": 39277,
+          "minimum": 1024,
+          "maximum": 65535,
+          "markdownDescription": "Port of the MCP server on `127.0.0.1`. Only one VS Code window can use a port at a time.",
+          "scope": "machine"
+        },
+        "reptclip.mcp.allowWrites": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Let MCP clients change files through the `apply_changes` tool. Off means read-only.",
+          "scope": "machine"
+        },
+        "reptclip.mcp.requireApproval": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show every MCP change as a diff that you must approve. Turning this off makes MCP writes follow `#reptclip.previewBeforeApply#`, and refuses changes to files that can run commands (`.vscode/`, `.github/`, `.husky/`, `.devcontainer`, `*.code-workspace`).",
+          "scope": "machine"
+        },
+        "reptclip.mcp.allowedHosts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "Extra `Host` header values the MCP server accepts, for example the hostname of a tunnel you run.",
+          "scope": "machine"
+        },
+        "reptclip.mcp.allowedOrigins": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "Browser origins allowed to call the MCP server, for example `http://localhost:6274`. Requests from other web pages are refused.",
+          "scope": "machine"
+        },
+        "reptclip.mcp.allowTokenInUrl": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Also accept the token as part of the URL (`/mcp/<token>`), for web apps that cannot send headers. URLs are often logged, so enable only when needed.",
+          "scope": "machine"
         }
       }
     }
@@ -212,10 +357,13 @@
     "build": "node esbuild.js --production",
     "watch": "node esbuild.js --watch",
     "compile": "tsc --noEmit -p ./",
-    "test": "tsx --test --test-timeout=30000",
-    "package": "vsce package"
+    "test": "tsx --test",
+    "package": "vsce package",
+    "changelog": "changelog-bot --no-ai --output file --heading-link-style inline --no-full-changelog"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.5.0",
+    "@nyaomaru/changelog-bot": "0.14.0",
     "@types/micromatch": "^4.0.9",
     "@types/node": "^20.19.43",
     "@types/vscode": "^1.85.0",
@@ -224,7 +372,6 @@
     "typescript": "^5.5.0"
   },
   "dependencies": {
-    "grepts": "^0.0.1",
     "ignore": "^5.3.1",
     "micromatch": "^4.0.8"
   }

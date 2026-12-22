@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
 // SPDX-License-Identifier: GPL-3.0-only
 
 /**
@@ -12,6 +12,11 @@ export interface UiState {
   projectStructure: boolean;
   diffFormat: boolean;
   files: boolean;
+  /**
+   * Context detail mode chosen next to "Initial Context". Optional so that
+   * state saved before the mode existed still loads.
+   */
+  runMode?: RunMode;
 }
 
 export function defaultUiState(): UiState {
@@ -21,6 +26,7 @@ export function defaultUiState(): UiState {
     projectStructure: true,
     diffFormat: true,
     files: false,
+    runMode: "normal",
   };
 }
 
@@ -83,8 +89,12 @@ export type HostToWebviewMessage =
       attach: boolean[];
       exclude: boolean[];
     }
-  | { type: "moreContextProgress"; percent: number }
-  | { type: "runProgress"; text: string };
+  | { type: "readBlockProgress"; percent: number }
+  | { type: "runProgress"; text: string }
+  | { type: "clipboardState"; running: boolean };
+
+/** Context detail level chosen next to the "Initial Context" button. */
+export type RunMode = "strict" | "normal" | "lazy";
 
 /** Messages sent from the webview to the extension host. */
 export type WebviewToHostMessage =
@@ -97,4 +107,5 @@ export type WebviewToHostMessage =
   | { type: "redo" }
   | { type: "suggest"; requestId: number; prefix: string }
   | { type: "highlight"; requestId: number; attach: string; exclude: string }
+  | { type: "toggleClipboardWatcher" }
   | { type: "ready" };

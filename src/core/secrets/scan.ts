@@ -12,7 +12,7 @@
  */
 
 export interface SecretFinding {
-  /** Nearest `##` heading: a file path, a command line, or "" for prologue. */
+  /** Nearest file/command heading: a path, a command line, or "" for prologue. */
   section: string;
   kind: string;
   count: number;
@@ -114,8 +114,7 @@ const KINDS: SecretKind[] = [
   {
     id: "connection-string",
     label: "URL with credentials",
-    test: (line) =>
-      /\b[a-z][a-z0-9+.-]*:\/\/[^/\s:@]+:[^/\s:@]+@/i.test(line),
+    test: (line) => /\b[a-z][a-z0-9+.-]*:\/\/[^/\s:@]+:[^/\s:@]+@/i.test(line),
   },
   {
     id: "credential-assignment",
@@ -146,7 +145,10 @@ const LABELS = new Map(KINDS.map((kind) => [kind.id, kind.label]));
  */
 const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})(?:[^`~]*)$/;
 const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
-const SECTION_HEADING = /^## (.+)$/;
+// A file or command heading. Sections that group several files (`## Attached
+// files`) sit one level above the per-file heading (`### <path>`), so the
+// deepest heading seen is the one that names the content.
+const SECTION_HEADING = /^(#{2,3}) (.+)$/;
 
 /** A section whose own name matches a pattern: printing it would leak. */
 const HIDDEN_SECTION = "(section name contains a match)";
@@ -166,6 +168,7 @@ const HIDDEN_SECTION = "(section name contains a match)";
 export function scanSections(markdown: string): SecretFinding[] {
   const found = new Map<string, Map<string, number>>();
   let section = "";
+  let sectionLevel = 0;
   let fence: { char: string; length: number } | undefined;
 
   for (const line of markdown.split(/\r?\n/)) {
@@ -177,10 +180,19 @@ export function scanSections(markdown: string): SecretFinding[] {
       }
       const heading = SECTION_HEADING.exec(line);
       if (heading !== null) {
-        const name = heading[1].trim();
-        // A command heading is printed in the dialog, so a heading that itself
-        // contains a match must not be quoted there.
-        section = KINDS.some((kind) => kind.test(name)) ? HIDDEN_SECTION : name;
+        const level = heading[1].length;
+        // A deeper heading names the content more specifically; only a heading
+        // at the same or shallower level replaces the section, so a
+        // `## Attached files` container does not reset a `### <path>` name.
+        if (level >= sectionLevel) {
+          sectionLevel = level;
+          const name = heading[2].trim();
+          // A command heading is printed in the dialog, so a heading that
+          // itself contains a match must not be quoted there.
+          section = KINDS.some((kind) => kind.test(name))
+            ? HIDDEN_SECTION
+            : name;
+        }
         continue;
       }
     } else {
@@ -215,7 +227,8 @@ export function scanSections(markdown: string): SecretFinding[] {
     }
   }
   return findings.sort(
-    (a, b) => a.section.localeCompare(b.section) || a.kind.localeCompare(b.kind),
+    (a, b) =>
+      a.section.localeCompare(b.section) || a.kind.localeCompare(b.kind),
   );
 }
 

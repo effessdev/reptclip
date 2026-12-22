@@ -1,9 +1,9 @@
 <!--
-SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
 SPDX-License-Identifier: GPL-3.0-only
 -->
 
-# Contributing guidelines
+# Contributing
 
 Thanks for your interest in contributing to ReptClip!
 
@@ -11,7 +11,7 @@ Thanks for your interest in contributing to ReptClip!
 
 Please keep each PR focused on a single issue or bug fix, and try to minimize the number of files changed. Smaller, focused PRs are much easier to review and merge quickly.
 
-When adding a new feature, document it under the Features section of the README (or under Safety Features if it is a safety-related addition). Bug fixes do not need to be added. However, if your changes make any existing README content outdated, update it to match the current behavior.
+When adding a new feature, document it in the README. Bug fixes do not need to be added. However, if your changes make any existing README content outdated, update it to match the current behavior.
 
 ## Reporting and fixing bugs
 
@@ -21,25 +21,7 @@ Found a bug? You can open a PR directly — no need to file an issue first. Plea
 
 For anything beyond a bug fix, please open an issue first to discuss the approach. Once there's agreement, go ahead and open a PR, referencing the issue.
 
-## Writing a PR description
-
-The diff is not the explanation. Start with the three-line opener, then expand
-in the sections below:
-
-**What** — the behaviour before and after, one sentence.
-**Where** — `file:line` for each claim; the reading order, not the whole file.
-**How to check** — copy-paste commands or UI steps and the expected output.
-
-1. **What and why** (at most five lines): the user-visible behaviour before and after.
-2. **Where to look**: a table with file -> what changed -> the test that pins it.
-3. **How to verify**: copy-paste commands or UI steps, with expected output.
-4. **Compatibility and risks**: the VS Code floor and behaviour not covered by tests.
-5. **Follow-ups**: what was left out and why.
-
-One topic per PR. Quote hunks instead of whole files. Every claim has a
-`file:line` or a test name. UI changes carry a screenshot or a short recording.
-
-# Setup instructions
+## Setup instructions
 
 ```bash
 npm install
@@ -60,6 +42,17 @@ blocked child, on Node 24+ the timer lives in the same process and cannot fire,
 and a ref'ed handle can hold the run on either version. For a legitimately slow
 file, raise the ceiling locally with `npm test -- --test-timeout=120000`.
 
+## Finding your way around
+
+| Folder             | Contents                                                                                                                                                                   |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/extension.ts` | Activation: registers the panel and commands                                                                                                                               |
+| `src/core/`        | Logic with no `vscode` import: context generation, Read Blocks (`moreContext`), Write Blocks (`writeBlock`), ignore rules, secret scan, MCP protocol and transport (`mcp`) |
+| `src/panel/`       | Everything that talks to VS Code: the webview provider, preview, Undo, project state, MCP commands (`mcp`)                                                                 |
+| `webview-ui/`      | The panel's browser-side script and styles                                                                                                                                 |
+
+Every read goes through the ignore-file guard (`core/gitignoreScanner/guard.ts`) and every write through `commitWriteBlock` (`panel/ReptClipViewProvider/apply.ts`). New features should reuse both. The MCP server is described in [docs/mcp.md](./docs/mcp.md#for-contributors).
+
 ## Producing an installable `.vsix`
 
 1. Update the version number in `package.json`.
@@ -70,3 +63,7 @@ file, raise the ceiling locally with `npm test -- --test-timeout=120000`.
 npm run build
 npx vsce package
 ```
+
+## License
+
+All contributions to ReptClip are licensed under the GNU General Public License v3.0 (`GPL-3.0-only`), the same license that covers the project.

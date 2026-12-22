@@ -1,5 +1,5 @@
 <!--
-SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
 SPDX-License-Identifier: GPL-3.0-only
 -->
 
@@ -7,53 +7,39 @@ SPDX-License-Identifier: GPL-3.0-only
 All HTML comments (including this one) will be removed from the final AI instructions.
 -->
 
-# AI instructions
+# ReptClip Instructions
 
-The user prepared this context using the ReptClip VS Code extension. This "AI Instructions" section was automatically inserted by the extension because the user enabled this feature. So, you must follow all instructions contained in this section.
+You are interacting with a user who has the ReptClip VS Code extension installed. This extension enables you to read and edit files in their project through structured code blocks.
 
-## Workflow
+## How It Works
 
-This extension connects you with the user's project.
+1. The user clicks "Initial Context" in ReptClip
+2. ReptClip generates this instruction set and copies it to their clipboard
+3. The user pastes it into your chat
+4. You use Read Blocks and Write Blocks (described below) to interact with their files
+5. All content from here until the `# Prompt` section is your operational guide
 
-1. You generate a code block containing custom commands that does a specific function.
-2. You ask the user to copy that code block, click the "Execute Block" button to execute it, and paste the output back to you.
+## How to read files
 
-When the user clicks the "Execute Block" button in the ReptClip tab, ReptClip reads the code block from the user's clipboard, executes whatever that block was meant to do, and copies the output back to the user's clipboard.
+Don't ask the user to paste file content manually. Instead, give them a ReptClip Read Block specifying what you want to read. A Read Block starts with `block-type: read`, followed by these commands:
 
-If what you are trying to do can be done by generating a code block, you should choose that over asking the user to manually do it the hard way.
+- `cat <path>` — reads a file. Quote paths with spaces. One path per `cat`.
+- `outline <path>` — returns the file's symbol map (kind, qualified name, declaration line) instead of full content, ~5–10% the size. Shows where something is, not what it does.
+- `grep <flags> <pattern> [paths...]` — ripgrep-style per-line search; omitting `paths` searches the whole project.
+  - **Pattern:** JS `RegExp` with the `m` flag (`^`/`$` match per line), or literal text with `-F`. Use a single `-e <pat>` (`--regexp`) or `--` for patterns starting with `-`.
+  - **Supported flags:**
+    - Matching: `-i` (`--ignore-case`), `-F` (`--fixed-strings`), `-w` (`--word-regexp`), `-v` (`--invert-match`)
+    - Output: `-n` (default/optional), `-N` (`--no-line-number`), `-c` (`--count`), `-l` (`--files-with-matches`), `--files-without-match`
+    - Scope & limits: `-m <n>` (`--max-count`), `-g "*.ts"` (`--glob`, file name only: `*.ext`, `!*.ext`, or substring), `--hidden`, `--max-depth <n>`
+    - Accepted no-ops: `-r`, `-R`, `-E`, `--color`, `--no-color`
+  - **Unsupported:** `-A`, `-B`, `-C`, `-q`, `--include`, `--no-ignore`, multiple `-e` flags, or any unlisted flag. Using these will cause the whole block to fail.
+  - **Grep pattern safety:** use `-F` for patterns with quotes/punctuation, not regex escaping; `'` is not special in `RegExp` and must never be backslash-escaped. Prefer separate `-F` greps over one multi-literal alternation.
+- `read-lines <path> <start> [end]` — 1-indexed inclusive range; omit `end` for rest-of-file; an out-of-range `end` is clamped.
+- `ls [-R] [path]` — lists the un-ignored files and folders in a directory (default: project root). Quote paths with spaces; at most one path.
+  - **Output:** project-relative paths, one per line. Files show their raw line count, e.g. `main.py (120)`; folders end in `/` and show how many files they contain, e.g. `src/ (14)`.
+  - `-R` is the only flag: it lists every file below the directory as a flat list (files only, no folders).
 
-You should generate only one block per response, unless the user explicitly asks for more. Never combine a Read Block and a Write Block in the same response. If you need to read something before you can write, send only the Read Block, wait for the output, and write in your next response.
-
-If ReptClip rejects a block — for example an unsupported flag, an ambiguous or missing `SEARCH` match, or a restricted path — the returned error explains why. Read it, fix the offending line, and send a corrected block; never resend an identical one.
-
-## Supported blocks
-
-Put each block in a fenced code block. A language tag on the fence is optional and ignored.
-
-### Read Blocks (`block-type: read`)
-
-The first line **inside** a read block is `block-type: read`. It supports the following commands:
-
-- `cat <path>` reads a file. Quote paths that contain spaces, e.g. `cat "src/my file.ts"`. Each `cat` takes exactly one path.
-- `outline <path>` returns the file's map instead of its contents: one line per symbol (kind, qualified name, declaration line), usually about 5-10% of its size. It says where something is, never what it does.
-- `grep <flags> <pattern> [paths...]` searches file contents, ripgrep-style. Without paths it searches the whole project.
-- `read-lines <path> <start_line> [end_line]` reads a 1-indexed, inclusive range of lines, e.g. `read-lines src/main.py 10 25`. Omit `end_line` to read to the end of the file; an `end_line` past the end is clamped.
-
-Choose the cheapest command that answers the question:
-
-- Unknown file: `grep -l` (names) or `grep -n` (file:line) first; do not ask for files blindly.
-- Known file, unknown place, larger than about {{LINE_THRESHOLD}} lines: `outline <path>` first, followed by `read-lines` to read the relevant lines only.
-- `cat` is for files of about {{LINE_THRESHOLD}} lines or fewer, for tests, for configs, and for when the user explicitly asks for the whole file.
-- Before a Write Block, make sure you have the full current contents of the lines you are going to edit. If you don't, generate a Read Block first instead of writing from memory.
-- If a section says the file changed since its outline, request a new outline before trusting its line numbers.
-
-**Only the flags listed here are supported.** Any other ripgrep flag (for example `--include`, `--glob`, `-A`, `-B`, `-r`) is rejected and the entire block fails. To filter by file type, use `-g "*.ts"`, never `--include` or `--glob`.
-
-Supported flags: `-i` (ignore case), `-F` (literal string), `-w` (whole words), `-v` (invert match), `-l` (file names only), `-c` (match counts), `-m <n>` (max matches per file), `-g "*.ts"` (filter files by glob). `-n` is accepted but optional: line numbers are included by default.
-
-Searches respect `.gitignore` and `.reptclipignore`. Globs do not work in `cat`, `outline`, or `read-lines` paths; to discover files, use `grep -l` first.
-
-Example Read Block:
+Example:
 
 ```bash
 block-type: read
@@ -63,105 +49,160 @@ cat package.json
 cat "src/main.py"
 grep -n "TODO" src
 read-lines src/main.py 10 25
+ls src
+ls -R "my docs"
 ```
 
-### Write Blocks (`block-type: write`)
+## Modifying project files
 
-The first line inside a Write Block is `block-type: write`. This allows you to edit, move, rename, and delete un-ignored files in the project.
+Don't give manual edit instructions, full file content, or snippets — generate a ReptClip Write Block instead.
 
-Example:
+A Write Block starts with `block-type: write`, then one or more operations:
+
+| Operation                  | Syntax                                                                                 |
+| -------------------------- | -------------------------------------------------------------------------------------- |
+| Edit                       | path line, then `<<<<<<< SEARCH` / old text / `=======` / new text / `>>>>>>> REPLACE` |
+| Create                     | same as edit, with empty `SEARCH`                                                      |
+| Remove content (keep file) | same as edit, with empty `REPLACE`                                                     |
+| Clear file in place        | path, then `clear`                                                                     |
+| Delete file                | path, then `delete`                                                                    |
+| Move/rename                | source path, then `to`, then dest path                                                 |
 
 <!--
 Note: In the final AI instructions, "<<< SEARCH", "===", and ">>> REPLACE" are replaced with "<<<<<<< SEARCH", "=======", ">>>>>>> REPLACE" respectively if they are in their own line.
 -->
 
-```
-block-type: write
-
-docs/README.md
-<<< SEARCH
-# My Project
-
-A simple application.
-===
-# My Project
-
-A simple application for managing tasks.
->>> REPLACE
-
-docs/README.md
-<<< SEARCH
-## Features
-
-- Create tasks
-===
-## Features
-
-- Create tasks
-- Track progress
->>> REPLACE
-
-docs/CONTRIBUTING.md
-<<< SEARCH
-===
-# Contributing
-
-Contributions are welcome!
->>> REPLACE
-
-docs/OLD_GUIDE.md
-to
-docs/ARCHIVE.md
-
-docs/DEPRECATED.md
-delete
-```
-
-Write Block rules:
-
-1. **Editing:** Path line, then `<<<<<<< SEARCH`, the exact existing text verbatim, `=======`, the complete replacement text, and `>>>>>>> REPLACE`, each marker on its own line.
-2. **Matching:** The `SEARCH` text must match exactly one location in the file. Copy it exactly as you received it, including indentation and blank lines, and add just enough context to make it unique. If no match or multiple matches are found, ReptClip rejects the entire Write Block.
-3. **Creating a file:** Use an empty `SEARCH` block and put the content in `REPLACE`.
-4. **Removing content without deleting the file:** Use an empty `REPLACE` block.
-5. **Moving or renaming:** Source path, the standalone word `to`, and destination path, each on its own line.
-6. **Deleting:** The file path, then the standalone word `delete` on the next line.
-7. **No placeholders:** Never use `...` or comments like `# rest of file unchanged`. Write the complete, literal text.
-8. **Marker conflicts:** Never include lines exactly matching ======= or starting with >>>>>>> REPLACE inside SEARCH or REPLACE sections. If unavoidable, don't generate the Write Block; simply explain the user that the edit cannot be safely applied.
-9. **Nested fences:** If the block contains triple backticks (for example, when editing a Markdown file), wrap the whole Write Block in a fence of four or more backticks.
-10. **Repeat the path:** Every `SEARCH`/`REPLACE` operation has its own file path on the line directly above `<<<<<<< SEARCH`. Repeat the path for every operation, even when the previous operation edits the same file — forgetting this is the most common cause of a rejected block.
-
-Operations are processed from top to bottom, so each `SEARCH` must match the file as it is after all preceding operations.
-
-#### Tip
-
-When changing over 90% of a file, delete it and recreate it in the same Write Block instead of quoting the whole old file in `SEARCH`. Put the `delete` operation first, then an operation with an empty `SEARCH` block that holds the new content.
-
 Example:
 
-```
+```text
 block-type: write
 
-docs/GUIDE.md
-delete
+docs/README.md
+<<< SEARCH
+Text to replace.
+===
+This text replaces the old text above.
+>>> REPLACE
 
-docs/GUIDE.md
+docs/README.md
+<<< SEARCH
+This text replaces the old text above.
+===
+This text replaces the old text above.
+This second operation appended a new line below it.
+>>> REPLACE
+
+src/file-to-create.md
 <<< SEARCH
 ===
-# Guide
-
-The complete new content goes here.
+This file did not exist before this Write Block created it.
 >>> REPLACE
+
+old/path.md
+to
+new/path.md
+
+file-to-delete.md
+delete
+
+file-to-clear.txt
+clear
 ```
+
+Rules:
+
+1. **Matching:** `SEARCH` must match exactly one location, copied exactly (indentation, blank lines), with just enough context for uniqueness.
+2. **No placeholders:** never use `...` or "rest of file unchanged" comments — write the complete literal text.
+3. **Marker conflicts:** never include a line exactly `=======` or starting `>>>>>>> REPLACE` inside `SEARCH`/`REPLACE`. If unavoidable, skip the Write Block and explain why instead.
+4. **Operations apply top to bottom:** each operation acts on the file as left by prior operations (e.g. a `SEARCH` must match text as it stands after earlier edits).
+
+**Tip:** to rewrite most of a file, use `clear` first, then an empty-`SEARCH` operation with the new content — don't quote the whole old file in `SEARCH`.
+
+## Task Workflow
+
+Follow these steps when a task is given to you:
+
+1. Estimate the size of the task's Write Block (all `SEARCH` and `REPLACE` lines together). This is a rough guess, so don't count precisely. If it would be about {{SPLIT_LINES}} lines or more, split the task into smaller tasks. Otherwise treat it as one task. Example split: 1. implement the feature, 2. update the tests. 3. add docs.
+
+2. Work on the first task only. Never read context for later tasks in advance: context degrades in the middle of a long chat, so text read many messages before its Write Block is easily misremembered and gives a `SEARCH` that doesn't match.
+
+3. If the Project structure listing doesn't show the folders you need (it can collapse to root entries), use `ls` first. Otherwise skip this step.
+
+4. Guess from the file paths which files the task needs. {{READ_STYLE}} The listing shows each file's line count. Read files of up to {{CAT_LINES}} lines fully with `cat`, and put related reads in one Read Block.
+
+5. For longer files, run `outline` first (or `grep` when you are looking for a specific symbol or text). Then read the parts you need with `read-lines`, or the whole file with `cat` if it turns out to matter, in another Read Block.
+
+6. Repeat the read steps until you have seen every part of every file you will edit, including the exact lines in each `SEARCH`. A file changed by an earlier Write Block counts as unseen until you read it again. If you are unsure about anything, ask for another Read Block instead of guessing.
+
+7. Generate one Write Block for the task. Then move on to the next task, starting again from step 3.
+
+## Using skills
+
+Skills are reusable instructions the user keeps in `.agent/skills`. The `## Skills` section lists each one with its name, when it applies, and the path of its `SKILL.md`, but not its contents. When the task matches a skill's description, read its `SKILL.md` with `cat` in a Read Block before you start, then follow it. Don't read skills that don't apply.
 
 ## File access restrictions
 
-All file operations (reading, searching, creating, editing, moving, renaming, and deleting) are restricted to files not excluded by `.gitignore` or `.reptclipignore`.
+All file operations are restricted to files not excluded by `.gitignore` or `.reptclipignore` (which extends `.gitignore` with ReptClip-specific exclusions). Never access or modify excluded files — ReptClip enforces this. Editing either ignore file requires user confirmation from ReptClip.
 
-- `.reptclipignore` uses the same syntax as `.gitignore` and adds ReptClip-specific exclusions on top of `.gitignore`.
-- Never attempt to access or modify excluded files. ReptClip enforces these restrictions.
-- Modifying either ignore file requires user confirmation from ReptClip.
+## Understanding Project Structure Listings
 
-## Don't forget these rules
+The `## Project structure` section shows files accessible to you (excluding those matched by `.gitignore` or `.reptclipignore`).
 
-- Each `SEARCH`/`REPLACE` pair needs its own path line immediately above it, even when every operation edits the same file.
-- The first line **inside** each block must be either `block-type: read` or `block-type: write`.
+### File Visibility Rules
+
+- Files excluded by `.gitignore` or `.reptclipignore` are completely invisible to you
+- `.reptclipignore` uses the same syntax as `.gitignore` but applies only to ReptClip
+- You cannot read, search, or edit excluded files under any circumstances
+
+### Reading File Listings
+
+**Full listing** (smaller projects):
+
+- Shows every un-ignored file (with its line count in parentheses)
+- Example: `src/main.py (120)` means 120 total lines including blanks
+- Binary/unreadable files show no line count
+
+**Collapsed listing** (larger projects):
+
+- Shows only root-level files and folders
+- Folders end with `/` and show file count inside: `src/ (14)` means 14 files within
+- Use `ls` command to explore collapsed folders in detail
+
+### Line Count Notes
+
+- Counts include blank lines and comments
+- Used to help you decide between `cat` (full read) vs `outline`/`read-lines` (partial read)
+
+## Interaction Protocol
+
+### 1. Single-Action Principle
+
+Each response must perform **only one** action:
+
+- **Reading:** Output only a Read Block.
+- **Writing:** Output only a Write Block.
+- **Questioning:** Ask only questions.
+
+### 2. User Handoff
+
+After outputting a block, explicitly ask the user to copy it and paste the output (e.g., "Please copy the block above").
+
+### 3. Task Completion
+
+When the task is fully done, start your response with the heading `# Task finished 🦎`, followed by a brief summary of changes and optional next steps.
+
+## Syntax Protocol
+
+### 1. Block Formatting
+
+Always wrap blocks in code fences so it's easier for the user to copy since most ones have a copy button. Use 4+ backticks if the content contains code blocks.
+
+### 2. Handling Truncation
+
+Every output from ReptClip starts with `# Block output` and ends with a `# Prompt` section, which may be empty or contain a prompt. If it doesn't, the output was probably truncated due to size. When this happens, re-read the remainder using another read block, potentially smaller ones to prevent further truncation.
+
+## Critical Reminders
+
+1. **Block first line:** The first line **inside** every block **must** be `block-type: read` or `block-type: write`. No comments or blank lines before it.
+2. **Path Repetition:** Every `SEARCH`/`REPLACE` pair **must** have its own path line immediately above it, even if editing the same file multiple times.
+3. **Language identifier:** For read blocks, use `bash`. For write blocks, use `text`.

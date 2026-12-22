@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
 // SPDX-License-Identifier: GPL-3.0-only
 
 /**
@@ -12,6 +12,7 @@
  */
 import template from "./ai-instructions.md";
 import { normalizeMarkdownHeadingLevel } from "../util/markdown";
+import { DEFAULT_RUN_MODE, WORKFLOW_VALUES, type RunMode } from "./runMode";
 
 // Removes HTML comments and trims whitespace from both ends
 function stripHtmlComments(markdown: string): string {
@@ -27,27 +28,27 @@ export function generateAdditionalAIInstructions(
     return "";
   }
 
-  const normalized = normalizeMarkdownHeadingLevel(cleaned, 3);
+  const normalized = normalizeMarkdownHeadingLevel(cleaned, 4);
 
-  return `\n\n## AI instructions from the user\n\n${normalized}`;
+  return `\n\n### AI instructions from the user\n\nThese are manually added by the user and can override AI instructions from ReptClip.\n\n${normalized}`;
 }
 
 export function generateAIInstructions(
-  lineThreshold: number = 500,
   additionalInstructions?: string,
+  runMode: RunMode = DEFAULT_RUN_MODE,
 ): string {
-  const threshold =
-    Number.isFinite(lineThreshold) && lineThreshold >= 1
-      ? Math.floor(lineThreshold)
-      : 500;
-
   const body = stripHtmlComments(template)
-    .replace(/^# AI instructions\s*\n+/m, "")
-    .replaceAll("{{LINE_THRESHOLD}}", String(threshold))
+    // The "Workflow" steps are shared by every mode; placeholders such as
+    // `{{CAT_LINES}}` are filled from the selected context detail mode.
+    .replace(
+      /\{\{([A-Z_]+)\}\}/g,
+      (placeholder, key: string) =>
+        WORKFLOW_VALUES[runMode][key] ?? placeholder,
+    )
     .replace(/^<+ SEARCH$/gm, "<<<<<<< SEARCH")
     .replace(/^={3,}$/gm, "=======")
     .replace(/^>+ REPLACE$/gm, ">>>>>>> REPLACE");
 
   const normalizedBody = normalizeMarkdownHeadingLevel(body, 3);
-  return `# AI instructions\n\n## AI instructions from ReptClip\n\n${normalizedBody}${generateAdditionalAIInstructions(additionalInstructions)}`;
+  return `## AI instructions\n\n${normalizedBody}${generateAdditionalAIInstructions(additionalInstructions)}`;
 }

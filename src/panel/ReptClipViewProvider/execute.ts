@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
 // SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -17,8 +17,12 @@ import {
 } from "./lastExecution";
 import type { CheckpointHistory, Post } from "./history";
 
+export interface ExecuteOptions {
+  clipboardText?: string;
+}
+
 /**
- * Handles the single "Execute" button. The clipboard is exactly one block:
+ * Handles one clipboard block:
  * a `block-type: read` or `block-type: write` header decides which existing
  * pipeline the rest of the clipboard runs through (cat/outline/grep/read-lines, or
  * Search/Replace diffs) — never both at once.
@@ -30,11 +34,15 @@ export async function handleExecute(
 
   history: CheckpointHistory,
   onWriteState?: (writing: boolean) => void,
+  options: ExecuteOptions = {},
 ): Promise<void> {
   // Read the clipboard in this same tick, before queueing anything: a click
   // must act on what was on the clipboard when it was made, not on what a
   // later confirmation dialog left behind.
-  const clipboardTextPromise = readClipboard();
+  const clipboardTextPromise =
+    options.clipboardText === undefined
+      ? readClipboard()
+      : Promise.resolve(options.clipboardText);
   clipboardTextPromise.catch(() => undefined);
 
   if (!rootDir) {
@@ -95,7 +103,6 @@ export async function handleExecute(
     });
     return;
   }
-
   if (parsed.blockType === "read") {
     let outcome: Awaited<ReturnType<typeof runReadBlock>>;
     try {

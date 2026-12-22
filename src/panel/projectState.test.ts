@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
 // SPDX-License-Identifier: GPL-3.0-only
 
 import test from "node:test";
@@ -46,7 +46,7 @@ test.after(() => {
 const projectState =
   require("./projectState") as typeof import("./projectState");
 const { addStateIgnoreEntry } =
-  require("../core/diffApplier/stateFolder") as typeof import("../core/diffApplier/stateFolder");
+  require("../core/writeBlock/stateFolder") as typeof import("../core/writeBlock/stateFolder");
 const { defaultUiState } =
   require("../core/types") as typeof import("../core/types");
 
@@ -64,7 +64,29 @@ const sample = {
   projectStructure: false,
   diffFormat: false,
   files: true,
+  runMode: "lazy" as const,
 };
+
+test("the context detail mode is read from ui-state.json, and an unknown one is ignored", async () => {
+  const lazyRoot = await makeRoot("reptclip-ps-mode-lazy-");
+  await fs.mkdir(path.join(lazyRoot, ".reptclip"));
+  await fs.writeFile(
+    path.join(lazyRoot, ".reptclip", "ui-state.json"),
+    JSON.stringify({ attach: "a", runMode: "lazy" }),
+  );
+  assert.equal((await projectState.loadProjectState(lazyRoot)).runMode, "lazy");
+
+  const badRoot = await makeRoot("reptclip-ps-mode-bad-");
+  await fs.mkdir(path.join(badRoot, ".reptclip"));
+  await fs.writeFile(
+    path.join(badRoot, ".reptclip", "ui-state.json"),
+    JSON.stringify({ attach: "a", runMode: "fast" }),
+  );
+  assert.equal(
+    (await projectState.loadProjectState(badRoot)).runMode,
+    defaultUiState().runMode,
+  );
+});
 
 test("a corrupt ui-state.json falls back to the defaults", async () => {
   const root = await makeRoot("reptclip-ps-corrupt-");

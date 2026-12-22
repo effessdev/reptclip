@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
 // SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -10,8 +10,9 @@ import {
   getConfiguredDefaultUiState,
   hasSavedProjectState,
 } from "../projectState";
-import type { WebviewToHostMessage } from "../../core/types";
+import type { UiState, WebviewToHostMessage } from "../../core/types";
 import { handleExecute } from "./execute";
+import type { ExecuteOptions } from "./execute";
 import { FileIndex } from "./fileIndex";
 import { handleRun } from "./generate";
 import { CheckpointHistory, type Post } from "./history";
@@ -22,14 +23,21 @@ import {
   hasPendingPreview,
   onPendingPreviewChange,
 } from "./preview";
+import type { PanelLink } from "../mcp/backend";
+
+export interface ClipboardWatcherToggle {
+  isRunning(): boolean;
+  toggle(): void;
+  onChange(listener: (running: boolean) => void): () => void;
+}
 
 /** Shown when a panel action is refused because a preview waits for a decision. */
 const PREVIEW_OPEN = "A preview is open: click Apply or Cancel first.";
 
 /**
- * Counts write blocks in flight. A counter, not a flag: two Execute clicks are
- * allowed and queue on the apply lock, so the first completion must not clear
- * the busy state for the second.
+ * Counts write blocks in flight. A counter, not a flag: overlapping requests
+ * queue on the apply lock, so the first completion must not clear the busy
+ * state for the second.
  */
 export function createWriteCounter(): {
   enter(): void;
@@ -67,7 +75,106 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
    */
   private readonly writes = createWriteCounter();
 
+  /** Clipboard monitoring is opt-in and outlives the panel view. */
+  private clipboardWatcher: ClipboardWatcherToggle | undefined;
+
+  /** Refreshes the open panel's Undo/Redo and context-action buttons. */
+  private refreshPanel: ((rootDir: string) => void) | undefined;
+
+  /** Receives status updates from background clipboard executions when open. */
+  private currentPost: Post | undefined;
+
+  /** Latest panel controls, keyed by the project whose view supplied them. */
+  private currentUiState: { rootDir: string; state: UiState } | undefined;
+
   constructor(private readonly extensionUri: vscode.Uri) {}
+
+  /** What MCP writes share with the panel: one history and one busy state. */
+  panelLink(): PanelLink {
+    return {
+      history: this.history,
+      writeStarted: () => this.writes.enter(),
+      writeFinished: (rootDir) => {
+        this.writes.leave();
+        this.refreshPanel?.(rootDir);
+      },
+    };
+  }
+
+  attachClipboardWatcher(watcher: ClipboardWatcherToggle): void {
+    this.clipboardWatcher = watcher;
+  }
+
+  async executeClipboardBlock(text: string): Promise<void> {
+    const rootDir = this.getRootDir();
+    if (!rootDir || this.writes.busy() || hasPendingPreview(rootDir)) {
+      return;
+    }
+
+    const state =
+      this.currentUiState?.rootDir === rootDir
+        ? this.currentUiState.state
+        : await loadProjectState(rootDir);
+    if (this.writes.busy() || hasPendingPreview(rootDir)) {
+      return;
+    }
+
+    await this.executeBlock(
+      { type: "execute", state },
+      rootDir,
+      this.currentPost ?? (() => undefined),
+      { clipboardText: text },
+      true,
+    );
+  }
+
+  private async executeBlock(
+    message: Extract<WebviewToHostMessage, { type: "execute" }>,
+    rootDir: string | undefined,
+    post: Post,
+    options?: ExecuteOptions,
+    deferWhenBusy = false,
+  ): Promise<boolean> {
+    if (rootDir && hasPendingPreview(rootDir)) {
+      post({
+        type: "executeResult",
+        status: PREVIEW_OPEN,
+        isError: true,
+      });
+      return false;
+    }
+    if (rootDir) {
+      await this.history.ensureHydrated(rootDir);
+    }
+    if (
+      deferWhenBusy &&
+      rootDir &&
+      (this.writes.busy() || hasPendingPreview(rootDir))
+    ) {
+      return false;
+    }
+    await handleExecute(
+      message,
+      rootDir,
+      post,
+      this.history,
+      (active) => {
+        if (active) {
+          this.writes.enter();
+        } else {
+          this.writes.leave();
+        }
+      },
+      options,
+    );
+    if (rootDir) {
+      post({
+        type: "previewState",
+        pending: hasPendingPreview(rootDir),
+      });
+    }
+    return true;
+  }
 
   resolveWebviewView(webviewView: vscode.WebviewView): void {
     // NOTE: the view's context is kept alive across panel-tab switches via
@@ -81,8 +188,29 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
     webviewView.webview.html = getHtml(webviewView.webview, this.extensionUri);
 
     const post: Post = (message) => webviewView.webview.postMessage(message);
+    this.currentPost = post;
 
     const rootDir = this.getRootDir();
+
+    this.refreshPanel = (changedRoot) => {
+      if (changedRoot === rootDir) {
+        this.history.sendState(changedRoot, post);
+        post({
+          type: "previewState",
+          pending: hasPendingPreview(changedRoot),
+        });
+      }
+    };
+    const clipboardListener = this.clipboardWatcher?.onChange((running) =>
+      post({ type: "clipboardState", running }),
+    );
+    webviewView.onDidDispose(() => {
+      clipboardListener?.();
+      if (this.currentPost === post) {
+        this.currentPost = undefined;
+      }
+      this.refreshPanel = undefined;
+    });
 
     // "A preview waits" is not the whole busy state: the diff tab takes up to
     // ten seconds to appear, and the panel can click again meanwhile. `writes`
@@ -119,6 +247,7 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
       const state = rootDir
         ? await loadProjectState(rootDir)
         : getConfiguredDefaultUiState();
+      this.currentUiState = rootDir ? { rootDir, state } : undefined;
       post({
         type: "init",
         state,
@@ -140,9 +269,9 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
     // side. Waiting for this handshake instead of posting "init" immediately
     // here closes that race.
 
-    // The panel is the decision surface: while a preview waits, Execute turns
-    // into Apply and the status line says so, so a notification that the host
-    // hides cannot leave the write undecidable.
+    // The panel is the decision surface: while a preview waits, Initial Context
+    // turns into Apply and the status line says so, so a notification that the
+    // host hides cannot leave the write undecidable.
     const previewListener = onPendingPreviewChange((root, pending) => {
       // The panel's captured folder is the one its actions act on; comparing
       // with a re-resolved root loses the notification as soon as the user
@@ -168,9 +297,11 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
             !(await hasSavedProjectState(rootDir))
           ) {
             await this.history.ensureHydrated(rootDir);
+            const state = getConfiguredDefaultUiState();
+            this.currentUiState = { rootDir, state };
             post({
               type: "init",
-              state: getConfiguredDefaultUiState(),
+              state,
               hasWorkspace: true,
               canUndo: this.history.canUndo(rootDir),
               canRedo: this.history.canRedo(rootDir),
@@ -193,11 +324,18 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
         switch (message.type) {
           case "ready": {
             await sendInit();
+            if (this.clipboardWatcher) {
+              post({
+                type: "clipboardState",
+                running: this.clipboardWatcher.isRunning(),
+              });
+            }
             return;
           }
 
           case "stateChanged": {
             if (rootDir) {
+              this.currentUiState = { rootDir, state: message.state };
               try {
                 await saveProjectState(rootDir, message.state);
               } catch (err) {
@@ -208,6 +346,11 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
                 });
               }
             }
+            return;
+          }
+
+          case "toggleClipboardWatcher": {
+            this.clipboardWatcher?.toggle();
             return;
           }
 
@@ -276,38 +419,7 @@ export class ReptclipViewProvider implements vscode.WebviewViewProvider {
           case "execute": {
             // A second Execute is deliberate: the apply queue serialises it and
             // the write re-enters the preview gate (see applyQueue).
-            if (rootDir && hasPendingPreview(rootDir)) {
-              post({
-                type: "executeResult",
-                status: PREVIEW_OPEN,
-                isError: true,
-              });
-              return;
-            }
-            if (rootDir) {
-              await this.history.ensureHydrated(rootDir);
-            }
-            await handleExecute(
-              message,
-              rootDir,
-              post,
-              this.history,
-              (active) => {
-                if (active) {
-                  writes.enter();
-                } else {
-                  writes.leave();
-                }
-              },
-            );
-            // The write is finished by now; make sure the panel's Apply/Execute
-            // state reflects the host, not the moment the decision settled.
-            if (rootDir) {
-              post({
-                type: "previewState",
-                pending: hasPendingPreview(rootDir),
-              });
-            }
+            await this.executeBlock(message, rootDir, post);
             return;
           }
 

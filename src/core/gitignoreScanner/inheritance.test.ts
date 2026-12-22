@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
 // SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -14,7 +14,7 @@ import { execFileSync } from "node:child_process";
  * Rules inherited from above the workspace, including through links.
  * Split out of security-fixes.test.ts.
  *
- * The `vscode` module is faked so the real `diffApplier` code runs
+ * The `vscode` module is faked so the real `writeBlock` code runs
  * against real files in temp directories.
  */
 
@@ -121,8 +121,8 @@ test.after(() => {
   (Module as any)._load = originalLoad;
 });
 
-const { applyDiffs } =
-  require("../diffApplier") as typeof import("../diffApplier");
+const { applyWriteBlocks } =
+  require("../writeBlock") as typeof import("../writeBlock");
 const { collectNonIgnoredFiles, createEmbeddingGuard } =
   require("./index") as typeof import("./index");
 
@@ -191,7 +191,7 @@ test("E22 inherits .gitignore files from above a subdirectory workspace", async 
     false,
   );
   await assert.rejects(
-    () => applyDiffs(root, block("secret.txt", "TOKEN=1", "TOKEN=2")),
+    () => applyWriteBlocks(root, block("secret.txt", "TOKEN=1", "TOKEN=2")),
     /gitignore/i,
   );
 
@@ -233,7 +233,7 @@ test("E28 inherits rules when the workspace is reached through a link", async (t
     false,
   );
   await assert.rejects(
-    () => applyDiffs(workspace, block(".env", "TOKEN=1", "TOKEN=2")),
+    () => applyWriteBlocks(workspace, block(".env", "TOKEN=1", "TOKEN=2")),
     /gitignore/i,
   );
 });

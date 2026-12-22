@@ -1,9 +1,9 @@
-// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
 // SPDX-FileCopyrightText: 2026 Mikhail (github.com/ManSio)
 // SPDX-License-Identifier: GPL-3.0-only
 
 import * as vscode from "vscode";
-import { copyToClipboard } from "../clipboard";
+import { copyToClipboard, INITIAL_CONTEXT_HEADER } from "../clipboard";
 import {
   generateContext,
   generateFilesContext,
@@ -12,6 +12,11 @@ import {
   outputWritePolicy,
   writeOutputFile,
 } from "../../core/context/outputWriter";
+import {
+  DEFAULT_RUN_MODE,
+  parseRunMode,
+  pickFileListTokenLimit,
+} from "../../core/context/runMode";
 import { saveProjectState } from "../projectState";
 import { confirmCopy } from "./secrets";
 import { createOutlineProvider } from "./outline";
@@ -36,7 +41,7 @@ function inspectOutputFile(config: vscode.WorkspaceConfiguration) {
  */
 const outlineHashes = new Map<string, string>();
 
-/** LSP-backed symbol source for `outline`; `moreContext` falls back to text. */
+/** LSP-backed symbol source for `outline`; `readBlock` falls back to text. */
 const outlineProvider = createOutlineProvider();
 
 /** Mirrors the webview's former formatTokenCount, now needed on the host
@@ -79,37 +84,39 @@ export async function handleRun(
   }
 
   try {
-    const showLineCounts = vscode.workspace
-      .getConfiguration("reptclip")
-      .get<boolean>("showLineCounts", true);
-    const aiInstructions = vscode.workspace
-      .getConfiguration("reptclip")
-      .get<string>("aiInstructions", "");
-    const aiInstructionsLineThreshold = vscode.workspace
-      .getConfiguration("reptclip")
-      .get<number>("aiInstructionsLineThreshold", 500);
-    const additionalAiInstructions = vscode.workspace
-      .getConfiguration("reptclip")
-      .get<string>("additionalAiInstructions", "");
-    const overrideGitignore = vscode.workspace
-      .getConfiguration("reptclip")
-      .get<boolean>("overrideGitignore", false);
-    const copyToClipboardEnabled = vscode.workspace
-      .getConfiguration("reptclip")
-      .get<boolean>("copyToClipboard", true);
-    const outputFileSetting = vscode.workspace
-      .getConfiguration("reptclip")
-      .get<string>("outputFile", "");
+    // Scoped to the folder: several settings are per-folder ("resource") ones,
+    // which an unscoped read would silently ignore in a multi-root window.
+    const config = vscode.workspace.getConfiguration(
+      "reptclip",
+      vscode.Uri.file(rootDir),
+    );
+    const showLineCounts = config.get<boolean>("showLineCounts", true);
+    const aiInstructions = config.get<string>("aiInstructions", "");
+    const additionalAiInstructions = config.get<string>(
+      "additionalAiInstructions",
+      "",
+    );
+    const overrideGitignore = config.get<boolean>("overrideGitignore", false);
+    const copyToClipboardEnabled = config.get<boolean>("copyToClipboard", true);
+    const outputFileSetting = config.get<string>("outputFile", "");
+    const includeProjectInstructions = config.get<boolean>(
+      "includeProjectInstructions",
+      true,
+    );
+    const includeSkills = config.get<boolean>("includeSkills", true);
     const outputPolicy = outputWritePolicy(
       outputFileSetting,
-      inspectOutputFile(vscode.workspace.getConfiguration("reptclip")),
+      inspectOutputFile(config),
     );
-    const includePromptSection = vscode.workspace
-      .getConfiguration("reptclip")
-      .get<boolean>("includePromptSection", true);
-    const includeProjectInstructions = vscode.workspace
-      .getConfiguration("reptclip")
-      .get<boolean>("includeProjectInstructions", true);
+    const runMode =
+      message.type === "run"
+        ? parseRunMode(message.state.runMode)
+        : DEFAULT_RUN_MODE;
+    const fileListTokenLimit = pickFileListTokenLimit(
+      runMode,
+      config.get<number>("fileListTokenLimit", 1000),
+      config.get<number>("lazyModeFileListTokenLimit", 5000),
+    );
     const result =
       message.type === "runFiles"
         ? await generateFilesContext(
@@ -117,7 +124,6 @@ export async function handleRun(
             message.state,
             { overrideGitignore },
             (text) => post({ type: "runProgress", text }),
-            includePromptSection,
           )
         : await generateContext(
             rootDir,
@@ -126,10 +132,11 @@ export async function handleRun(
             aiInstructions,
             { overrideGitignore },
             (text) => post({ type: "runProgress", text }),
-            includePromptSection,
             includeProjectInstructions,
-            aiInstructionsLineThreshold,
             additionalAiInstructions,
+            includeSkills,
+            fileListTokenLimit,
+            runMode,
           );
 
     // The secret gate covers every sink, not just the clipboard: a file write
@@ -154,7 +161,7 @@ export async function handleRun(
       }
     }
     if (copyToClipboardEnabled) {
-      await copyToClipboard(result.markdown);
+      await copyToClipboard(result.markdown, INITIAL_CONTEXT_HEADER);
     }
     if (outputFileSetting.trim()) {
       try {
@@ -218,13 +225,16 @@ export async function runReadBlock(
       );
     }
 
-    const config = vscode.workspace.getConfiguration("reptclip");
+    const config = vscode.workspace.getConfiguration(
+      "reptclip",
+      vscode.Uri.file(rootDir),
+    );
     // Loaded on first use, not at extension activation: `grepts` and the rest
-    // of the `moreContext` module graph are otherwise required eagerly via a
+    // of the `readBlock` module graph are otherwise required eagerly via a
     // static import, which blocks `resolveWebviewView` from rendering the
     // panel until that whole chain finishes loading.
-    const { moreContext } = await import("../../core/moreContext/index.js");
-    const result = await moreContext(rootDir, body, {
+    const { readBlock } = await import("../../core/readBlock/index.js");
+    const result = await readBlock(rootDir, body, {
       grepBatchBytes: config.get<number>("searchBatchSize", 4 * 1024 * 1024),
       grepTimeoutMs: config.get<number>("searchTimeout", 15_000),
       overrideGitignore: config.get<boolean>("overrideGitignore", false),
@@ -234,7 +244,7 @@ export async function runReadBlock(
       outlineHashes,
       outlineProvider,
       onSearchProgress: (percent) => {
-        post({ type: "moreContextProgress", percent });
+        post({ type: "readBlockProgress", percent });
       },
       confirmContinueSearch: async ({ line }) => {
         const choice = await vscode.window.showWarningMessage(
@@ -298,9 +308,9 @@ export async function runReadBlock(
           ? "Context copied to clipboard"
           : wroteFile
             ? "Context written to file"
-            : "Context generated but not written anywhere (please enable Copy to clipboard or specify Ouput file path)";
+            : "Context generated but not written anywhere (please enable Copy to clipboard or specify Output file path)";
 
-    // `moreContext` keys attachments by resolved path (`./a.ts` and `a.ts`
+    // `readBlock` keys attachments by resolved path (`./a.ts` and `a.ts`
     // are one file, and case is folded on Windows), so the length is already
     // the number of files, not of sections.
     const statusText =

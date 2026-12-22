@@ -1,24 +1,6 @@
-# About this project (ReptClip)
+## Note
 
-ReptClip is a Visual Studio Code extension that helps users share project context with chatbots and apply chatbot-generated changes to their workspace. It generates clean Markdown context from project files and supports executing structured read and edit blocks directly from the clipboard.
-
-Installing the extension adds a **ReptClip** tab to the bottom panel in VS Code. When the user clicks the "Initial Context" button, ReptClip copies the initial context to the clipboard. By default, it contains:
-
-1. **AI instructions**: Rules the chatbot must follow.
-2. **Project info**: A list of the relative paths to all unignored files, along with a raw line count.
-
-Then, the user pastes this initial context into their chatbot, types the prompt, and hits Send. The chatbot will output a single code block and ask the user to copy that block and click the "Execute Block" button. The chatbot knows it should do this because the AI instructions section (defined in `ai-instructions.md`) explicitly asks it to.
-
-Then, the user can copy the code block and click **Execute Block**. There are two types of blocks:
-
-1. **Read Blocks (start with `block-type: read`)**: Read files fully or partially and perform searches.
-2. **Edit Blocks (start with `block-type: write`)**: Edit, create, delete, move, or rename files.
-
-Clicking Execute will execute whatever that block was meant to do and write the output back to the clipboard. The user can paste it back into the chatbot to continue to the next task.
-
-## Important note
-
-This is the source code for ReptClip, and I'm using ReptClip to develop ReptClip itself. Therefore, you should follow the AI instructions provided by ReptClip rather than those in this project, as the latter may not reflect the latest version.
+This is the source code for ReptClip, and I'm using ReptClip to develop ReptClip itself. Therefore, you should follow the AI instructions attached to your context rather than the one present in the project, as the version of the extension I am using may be older.
 
 ## Rules you should follow while working on this project
 
@@ -34,3 +16,18 @@ The chatbot should NOT be able to:
 ### Embedding guard rule
 
 Every file whose contents are embedded into generated context — including this `REPTCLIP.md` — must first pass through the embedding guard (`createEmbeddingGuard` in `src/core/gitignoreScanner/guard.ts`). No read path may skip it, and no new feature may embed a file by reading it directly. If a file is rejected by the guard (because `.gitignore` or `.reptclipignore` excludes it, because it resolves outside the project, or because it lives in `.git` or `.reptclip`), its contents must not appear in the output; at most a placeholder note may be emitted.
+
+### No CHANGELOG updates
+
+CHANGELOG.md is automatically generated.
+
+### ReptClip Paste Assist browser extension
+
+This extension watches the clipboard. Whenever the clipboard content starts with the `TIP` defined in [clipboard.ts](./src/panel/clipboard.ts), it removes that tip, automatically pastes it into the chat box, and clears the clipboard.
+
+Two benefits:
+
+1. A user not using the browser extension sees the tip, while a user using the browser extension doesn't.
+2. When the user copies or cuts the current message, the browser extension doesn't fill it back into the chat box, since it doesn't start with the tip.
+
+There is another option called "Auto-send", which automatically sends the message as well when enabled. But it doesn't send if the final message (after removing the `TIP`) starts with "# Initial context\n\n" even with that option enabled.

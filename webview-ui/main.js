@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
 // SPDX-License-Identifier: GPL-3.0-only
 
 // Runs inside the webview sandbox. Talks to the extension host purely via
@@ -15,8 +15,12 @@
     structure: document.getElementById("structure"),
     diffFormat: document.getElementById("diffFormat"),
     files: document.getElementById("files"),
+    runGroup: document.getElementById("runGroup"),
     runBtn: document.getElementById("runBtn"),
-    executeBtn: document.getElementById("executeBtn"),
+    runModeBtn: document.getElementById("runModeBtn"),
+    runModeLetter: document.getElementById("runModeLetter"),
+    runModeMenu: document.getElementById("runModeMenu"),
+    watchBtn: document.getElementById("watchBtn"),
     undoBtn: document.getElementById("undoBtn"),
     redoBtn: document.getElementById("redoBtn"),
     status: document.getElementById("status"),
@@ -153,6 +157,7 @@
       projectStructure: els.structure.checked,
       diffFormat: els.diffFormat.checked,
       files: els.files.checked,
+      runMode,
     };
   }
 
@@ -225,47 +230,179 @@
   // The host reads the clipboard (the webview sandbox has no clipboard
   // access), reads its block-type header, and runs it through the matching
   // pipeline (cat/outline/grep/read-lines, or Search/Replace diffs).
-  // The panel is the decision surface for a preview: Execute becomes Apply,
-  // and the other actions are disabled until the decision is made.
+  // The run button becomes Apply while a write preview is pending. Its fixed
+  // width keeps the action bar layout stable across the label change.
   let previewPending = false;
   let workspaceOpen = false;
+  let clipboardRunning = false;
   let undoAvailable = false;
   let redoAvailable = false;
 
   function refreshActions() {
-    setExecuteLabel(
-      previewPending ? "Apply" : "Execute Block",
-      previewPending ? "Apply" : "Execute",
-    );
-    els.runBtn.disabled = !workspaceOpen || previewPending;
-    els.executeBtn.disabled = !workspaceOpen;
+    els.watchBtn.textContent = clipboardRunning ? "Stop" : "Start";
+    els.watchBtn.title = clipboardRunning
+      ? "Stop watching the clipboard for ReptClip blocks"
+      : "Start watching the clipboard for ReptClip blocks";
+    els.watchBtn.setAttribute("aria-pressed", String(clipboardRunning));
+    els.watchBtn.disabled = !workspaceOpen && !clipboardRunning;
+    els.runBtn.textContent = previewPending ? "Apply" : "Initial Context";
+    els.runBtn.disabled = !workspaceOpen;
+    els.runModeBtn.disabled = !workspaceOpen || previewPending;
+    if (els.runModeBtn.disabled) {
+      closeRunModeMenu();
+    }
     els.undoBtn.disabled = !workspaceOpen || !undoAvailable || previewPending;
     els.redoBtn.disabled = !workspaceOpen || !redoAvailable || previewPending;
   }
 
-  // The button is two spans (long and short label); writing textContent would
-  // delete them and the narrow-panel label would be gone for the session.
-  function setExecuteLabel(full, short) {
-    const fullEl = els.executeBtn.querySelector?.(".label-full");
-    if (fullEl === null || fullEl === undefined) {
-      els.executeBtn.textContent = full;
+  // --- Context detail mode split button ------------------------------------
+  // The selected mode is part of the panel state: it is saved with the other
+  // controls (in `.reptclip/ui-state.json`) and restored from "init". It is
+  // sent along with every "run" message, where the extension host uses it to
+  // pick the Tips in AI instructions and the file list token limit.
+  const RUN_MODES = {
+    strict: { letter: "S", label: "Strict" },
+    normal: { letter: "N", label: "Normal" },
+    lazy: { letter: "L", label: "Lazy" },
+  };
+  let runMode = "normal";
+
+  function runModeTitle(mode) {
+    return `Context detail level: ${RUN_MODES[mode].label}`;
+  }
+
+  function openRunModeMenu() {
+    els.runModeMenu.hidden = false;
+    els.runModeBtn.classList.add("open");
+    els.runModeBtn.setAttribute?.("aria-expanded", "true");
+    positionRunModeMenu();
+  }
+
+  // The menu is position: fixed so the panel's overflow: hidden cannot clip
+  // it. Its coordinates are clamped to the viewport: it opens upward when
+  // there is room, flips downward otherwise, and caps its height to the space
+  // available so the items stay scrollable in a short panel.
+  function positionRunModeMenu() {
+    const menu = els.runModeMenu;
+    const btn = els.runModeBtn;
+    const rect = btn.getBoundingClientRect?.();
+    if (!rect) {
       return;
     }
-    fullEl.textContent = full;
-    const shortEl = els.executeBtn.querySelector?.(".label-short");
-    if (shortEl) {
-      shortEl.textContent = short;
+    const viewportW =
+      window.innerWidth || document.documentElement?.clientWidth || 1024;
+    const viewportH =
+      window.innerHeight || document.documentElement?.clientHeight || 768;
+    const gap = 6;
+    const margin = 8;
+
+    menu.style.maxHeight = "";
+    menu.style.top = "";
+    menu.style.left = "";
+
+    const menuRect = menu.getBoundingClientRect?.();
+    const menuW = menuRect?.width || 240;
+    const menuH = menuRect?.height || 0;
+
+    // Horizontal: align with the button's right edge, clamped to the viewport.
+    let left = rect.right - menuW;
+    if (left < margin) {
+      left = margin;
+    }
+    if (left + menuW > viewportW - margin) {
+      left = Math.max(margin, viewportW - margin - menuW);
+    }
+
+    const spaceAbove = rect.top - gap - margin;
+    const spaceBelow = viewportH - rect.bottom - gap - margin;
+
+    if (spaceAbove >= menuH || spaceAbove >= spaceBelow) {
+      menu.style.left = `${left}px`;
+      menu.style.top = `${Math.max(margin, rect.top - gap - menuH)}px`;
+      if (menuH > spaceAbove) {
+        menu.style.maxHeight = `${Math.max(80, spaceAbove)}px`;
+      }
+    } else {
+      menu.style.left = `${left}px`;
+      menu.style.top = `${rect.bottom + gap}px`;
+      if (menuH > spaceBelow) {
+        menu.style.maxHeight = `${Math.max(80, spaceBelow)}px`;
+      }
     }
   }
 
-  function execute() {
-    if (previewPending) {
-      vscode.postMessage({ type: "applyPreview" });
+  function closeRunModeMenu() {
+    if (els.runModeMenu.hidden) {
       return;
     }
-    setStatus("Working…");
-    vscode.postMessage({ type: "execute", state: currentState() });
+    els.runModeMenu.hidden = true;
+    els.runModeBtn.classList.remove("open");
+    els.runModeBtn.setAttribute?.("aria-expanded", "false");
   }
+
+  function selectRunMode(mode) {
+    if (!RUN_MODES[mode]) {
+      return;
+    }
+    runMode = mode;
+    els.runModeLetter.textContent = RUN_MODES[mode].letter;
+    els.runModeBtn.title = runModeTitle(mode);
+    els.runModeBtn.setAttribute?.(
+      "aria-label",
+      `${runModeTitle(mode)}. Click to change.`,
+    );
+    const items = els.runModeMenu.querySelectorAll?.(".run-mode-item") ?? [];
+    items.forEach((item) => {
+      item.classList.toggle("selected", item.dataset.mode === mode);
+    });
+  }
+
+  els.runModeBtn.addEventListener("click", (event) => {
+    // Keep the document-level "outside click" listener from seeing this as
+    // a click outside the menu (it would close the menu right after opening).
+    event?.stopPropagation?.();
+    if (els.runModeBtn.disabled) {
+      return;
+    }
+    if (els.runModeMenu.hidden) {
+      openRunModeMenu();
+    } else {
+      closeRunModeMenu();
+    }
+  });
+
+  const runModeItems =
+    els.runModeMenu.querySelectorAll?.(".run-mode-item") ?? [];
+  runModeItems.forEach((item) => {
+    item.addEventListener("click", () => {
+      selectRunMode(item.dataset.mode);
+      persist();
+      closeRunModeMenu();
+    });
+  });
+
+  document.addEventListener("click", (event) => {
+    if (els.runModeMenu.hidden) {
+      return;
+    }
+    const group = els.runGroup;
+    if (group?.contains && event?.target && group.contains(event.target)) {
+      return;
+    }
+    closeRunModeMenu();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event?.key === "Escape") {
+      closeRunModeMenu();
+    }
+  });
+
+  window.addEventListener("resize", () => {
+    if (!els.runModeMenu.hidden) {
+      positionRunModeMenu();
+    }
+  });
 
   function undo() {
     setStatus("Undoing…");
@@ -576,9 +713,6 @@
 
   if (divider) {
     divider.addEventListener("pointerdown", (event) => {
-      if (window.matchMedia("(max-width: 700px)").matches) {
-        return;
-      }
       isResizing = true;
       event.preventDefault();
       divider.setPointerCapture?.(event.pointerId);
@@ -611,11 +745,21 @@
     persist();
   });
 
-  els.runBtn.addEventListener("click", run);
-  els.executeBtn.addEventListener("click", execute);
+  els.runBtn.addEventListener("click", () => {
+    if (previewPending) {
+      vscode.postMessage({ type: "applyPreview" });
+      return;
+    }
+    if (!clipboardRunning) {
+      vscode.postMessage({ type: "toggleClipboardWatcher" });
+    }
+    run();
+  });
+  els.watchBtn.addEventListener("click", () =>
+    vscode.postMessage({ type: "toggleClipboardWatcher" }),
+  );
   els.undoBtn.addEventListener("click", undo);
   els.redoBtn.addEventListener("click", redo);
-
   // Switching to another tab in the bottom panel fires a visibilitychange
   // before dynamic content is suspended — flush any debounced save so edits
   // typed right before the switch are never lost.
@@ -635,6 +779,7 @@
       els.structure.checked = !!s.projectStructure;
       els.diffFormat.checked = !!s.diffFormat;
       els.files.checked = s.files !== undefined ? !!s.files : true;
+      selectRunMode(s.runMode ?? "normal");
       showExcludeField = !!message.showExcludeField;
       updateFileControlsVisibility();
       els.warning.hidden = message.hasWorkspace;
@@ -659,6 +804,12 @@
       return;
     }
 
+    if (message.type === "clipboardState") {
+      clipboardRunning = !!message.running;
+      refreshActions();
+      return;
+    }
+
     if (message.type === "suggestResult") {
       if (message.requestId === completion.requestId) {
         renderSuggestions(message.items);
@@ -666,7 +817,7 @@
       return;
     }
 
-    if (message.type === "moreContextProgress") {
+    if (message.type === "readBlockProgress") {
       setStatus(`Searching… ${message.percent}%`);
       return;
     }
@@ -687,7 +838,7 @@
                 ? "Files written to file"
                 : "Files read but not written anywhere (please enable Copy to clipboard or specify Output file path)";
         setStatus(
-          `${filesDestination} (files only: no AI instructions or project info). ${message.fileCount} file(s), ~${formatTokenCount(message.tokenCount)} token(s).`,
+          `${filesDestination} (files only: no AI instructions or project struct). ${message.fileCount} file(s), ~${formatTokenCount(message.tokenCount)} token(s).`,
         );
         return;
       }
@@ -699,7 +850,7 @@
               ? "Context copied to clipboard"
               : message.writtenToFile
                 ? "Context written to file"
-                : "Context generated but not written anywhere (please enable Copy to clipboard or specify Ouput file path)";
+                : "Context generated but not written anywhere (please enable Copy to clipboard or specify Output file path)";
 
         const tokenSuffix =
           message.tokenCount !== undefined
@@ -708,7 +859,7 @@
 
         const structureSuffix =
           message.structureFileCount !== undefined
-            ? ` ${message.structureFileCount} file(s) in Project info.`
+            ? ` ${message.structureFileCount} file(s) in Project struct.`
             : "";
 
         setStatus(
@@ -752,11 +903,11 @@
       refreshActions();
       if (previewPending) {
         setStatus(
-          'Click "Apply" to accept the changes. Close the preview to discard.',
+          'Click "Apply" to accept the changes. Close the preview to discard. Set "reptclip.previewBeforeApply" to "never" in settings to stop showing this.',
         );
       } else if (
         els.status.textContent ===
-        'Click "Apply" to accept the changes. Close the preview to discard.'
+        'Click "Apply" to accept the changes. Close the preview to discard. Set "reptclip.previewBeforeApply" to "never" in settings to stop showing this.'
       ) {
         // The decision is over; the result message that follows owns the text.
         setStatus("");

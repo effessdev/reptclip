@@ -55,8 +55,8 @@ test.after(() => {
 
 const { collectNonIgnoredFiles, createEmbeddingGuard } =
   require("./index") as typeof import("./index");
-const { applyDiffs } =
-  require("../diffApplier") as typeof import("../diffApplier");
+const { applyWriteBlocks } =
+  require("../writeBlock") as typeof import("../writeBlock");
 
 async function makeRoot(prefix: string): Promise<string> {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), prefix));
@@ -166,9 +166,12 @@ test("R7 editing the ignore file asks for confirmation", async () => {
   await writeFile(root, ".reptclipignore", "*.log\n");
   const diff = block(".reptclipignore", "*.log", "");
 
-  await assert.rejects(() => applyDiffs(root, diff), /reptclipignore/);
+  await assert.rejects(() => applyWriteBlocks(root, diff), /reptclipignore/);
   await assert.rejects(
-    () => applyDiffs(root, diff, { confirmGitignoreEdits: async () => false }),
+    () =>
+      applyWriteBlocks(root, diff, {
+        confirmGitignoreEdits: async () => false,
+      }),
     /not confirmed/,
   );
 });

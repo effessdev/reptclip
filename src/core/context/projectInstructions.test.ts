@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S (github.com/effessdev)
+// SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
 // SPDX-License-Identifier: GPL-3.0-only
 
 import test from "node:test";
@@ -60,6 +60,95 @@ test("project instructions do not lower headings when no real level-one heading 
   );
 
   assert.equal(await loadProjectInstructions(root), "## Rules\n\n- keep this");
+  await fs.rm(root, { recursive: true, force: true });
+});
+
+test("project instructions expand guarded @file references", async () => {
+  const { loadProjectInstructions } = await loadBundledProjectInstructions();
+  const root = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-project-root-"),
+  );
+  await fs.writeFile(
+    path.join(root, "REPTCLIP.md"),
+    "Follow @AGENTS.md for details.",
+    "utf8",
+  );
+  await fs.writeFile(
+    path.join(root, "AGENTS.md"),
+    "Use the project rules.",
+    "utf8",
+  );
+
+  const verdicts: string[] = [];
+  const guard = async (relPath: string) => {
+    verdicts.push(relPath);
+    return { ok: true, absPath: path.join(root, relPath) };
+  };
+
+  assert.equal(
+    await loadProjectInstructions(root, guard),
+    "Follow Use the project rules. for details.",
+  );
+  assert.deepEqual(verdicts, ["REPTCLIP.md", "AGENTS.md"]);
+  await fs.rm(root, { recursive: true, force: true });
+});
+
+test("project instruction references are guarded and left unexpanded when rejected", async () => {
+  const { loadProjectInstructions } = await loadBundledProjectInstructions();
+  const root = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-project-root-"),
+  );
+  await fs.writeFile(path.join(root, "REPTCLIP.md"), "@private.md", "utf8");
+  await fs.writeFile(path.join(root, "private.md"), "secret content", "utf8");
+  await fs.writeFile(path.join(root, ".gitignore"), "private.md\n", "utf8");
+
+  assert.equal(
+    await loadProjectInstructions(root, createEmbeddingGuard(root)),
+    "@private.md",
+  );
+  await fs.rm(root, { recursive: true, force: true });
+});
+
+test("unsafe referenced files are not expanded", async () => {
+  const { loadProjectInstructions } = await loadBundledProjectInstructions();
+  const root = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-project-root-"),
+  );
+  await fs.writeFile(path.join(root, "REPTCLIP.md"), "@binary.md", "utf8");
+  await fs.writeFile(
+    path.join(root, "binary.md"),
+    Buffer.from([0x23, 0x20, 0x41, 0x00, 0x42]),
+  );
+
+  assert.equal(
+    await loadProjectInstructions(root, createEmbeddingGuard(root)),
+    "@binary.md",
+  );
+  await fs.rm(root, { recursive: true, force: true });
+});
+
+test("file references in code are not expanded", async () => {
+  const { loadProjectInstructions } = await loadBundledProjectInstructions();
+  const root = await fs.mkdtemp(
+    path.join(os.tmpdir(), "reptclip-project-root-"),
+  );
+  await fs.writeFile(
+    path.join(root, "REPTCLIP.md"),
+    "Use `@AGENTS.md` literally.\n\n```\n@AGENTS.md\n```",
+    "utf8",
+  );
+
+  const verdicts: string[] = [];
+  const guard = async (relPath: string) => {
+    verdicts.push(relPath);
+    return { ok: true, absPath: path.join(root, relPath) };
+  };
+
+  assert.equal(
+    await loadProjectInstructions(root, guard),
+    "Use `@AGENTS.md` literally.\n\n```\n@AGENTS.md\n```",
+  );
+  assert.deepEqual(verdicts, ["REPTCLIP.md"]);
   await fs.rm(root, { recursive: true, force: true });
 });
 
