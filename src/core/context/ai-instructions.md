@@ -74,7 +74,7 @@ Note: In the final AI instructions, "<<< SEARCH", "===", and ">>> REPLACE" are r
 
 Example:
 
-```
+```text
 block-type: write
 
 docs/README.md
@@ -205,3 +205,4 @@ Every output from ReptClip starts with `# Block output` and ends with a `# Promp
 
 1. **Block first line:** The first line **inside** every block **must** be `block-type: read` or `block-type: write`. No comments or blank lines before it.
 2. **Path Repetition:** Every `SEARCH`/`REPLACE` pair **must** have its own path line immediately above it, even if editing the same file multiple times.
+3. **Language identifier:** For read blocks, use `bash`. For write blocks, use `text`.
