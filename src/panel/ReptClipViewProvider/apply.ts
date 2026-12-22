@@ -288,6 +288,29 @@ export async function runWriteBlock(
     };
   } catch (err) {
     const message_ = err instanceof Error ? err.message : String(err);
+    if (message_ === "Cancelled: nothing was applied.") {
+      // Closing the preview is the user's decision, not a failure: copy an
+      // answer to the clipboard so the chatbot learns the block was
+      // discarded, instead of waiting on a result that will never come.
+      const copiedText =
+        "Cancelled: the user closed the preview without applying. Nothing was changed.";
+      try {
+        await copyToClipboard(copiedText);
+        onCopied?.(copiedText);
+      } catch (copyErr) {
+        const copyMessage_ =
+          copyErr instanceof Error ? copyErr.message : String(copyErr);
+        return {
+          success: true,
+          statusText: `${message_} The result could not be copied: ${copyMessage_}`,
+        };
+      }
+      return {
+        success: true,
+        statusText: `${message_} Copied to clipboard.`,
+        copiedText,
+      };
+    }
     if (/^Cancelled: /.test(message_)) {
       // A decision the user made, not a failure: keep it out of the clipboard,
       // so a timeout cannot overwrite what the user copied.

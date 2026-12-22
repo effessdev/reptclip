@@ -155,7 +155,13 @@ and its **output sinks**.
 - **Applied, but the result could not be recorded (undo may be unavailable)**
   - Status: `Applied: … The result could not be recorded (undo may be unavailable): <msg>`
   - Output: Files changed; clipboard unchanged
-- **Cancelled by the user (preview, destructive, ignore-file or suspicious-separator confirmation)**
+- **Cancelled by closing the preview**
+  - Status: `Cancelled: nothing was applied. Copied to clipboard.` (not error-styled)
+  - Output: Clipboard: `Cancelled: the user closed the preview without applying. Nothing was changed.`
+- **Cancelled by closing the preview, but the discard notice could not be copied**
+  - Status: `Cancelled: nothing was applied. The result could not be copied: <msg>` (not error-styled)
+  - Output: Clipboard unchanged
+- **Cancelled by the user (destructive, ignore-file or suspicious-separator confirmation)**
   - Status: the cancellation message (error)
   - Output: Clipboard unchanged (a user decision never overwrites what was copied)
 - **Failure after the edit already ran (`ApplyFailure` phase `after-edit`)**

@@ -829,7 +829,7 @@ test("Apply without a pending preview resynchronises the panel", async () => {
   assert.match(result?.status ?? "", /no preview to apply/i);
 });
 
-test("cancelling a preview does not overwrite the clipboard", async () => {
+test("cancelling a preview copies a discard notice to the clipboard", async () => {
   const root = await makeRoot("reptclip-preview-cancel-");
   await fs.writeFile(path.join(root, "a.txt"), "cancel-one\n", "utf8");
 
@@ -842,8 +842,17 @@ test("cancelling a preview does not overwrite the clipboard", async () => {
   await running;
 
   const result = posts.find((post) => post.type === "executeResult");
+  assert.equal(result?.isError, false, JSON.stringify(result));
   assert.match(result?.status ?? "", /^Cancelled: /);
-  assert.equal(clipboardWrites.length, 0, "a cancel is not an error to paste");
+  assert.equal(
+    clipboardWrites.length,
+    1,
+    "the chatbot is told the user discarded",
+  );
+  assert.match(
+    clipboardWrites[0],
+    /the user closed the preview without applying/,
+  );
   assert.equal(
     await fs.readFile(path.join(root, "a.txt"), "utf8"),
     "cancel-one\n",
@@ -2735,7 +2744,7 @@ test("an auto preview opens a diff and Cancel writes nothing", async () => {
   await running;
 
   const result = posts.find((post) => post.type === "executeResult");
-  assert.equal(result?.isError, true, JSON.stringify(result));
+  assert.equal(result?.isError, false, JSON.stringify(result));
   assert.match(result.status, /Cancelled: nothing was applied\./);
   assert.equal(
     await fs.readFile(file, "utf8"),
