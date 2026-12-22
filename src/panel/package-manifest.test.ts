@@ -38,12 +38,27 @@ function timeoutFlagMentions(text: string): number {
 }
 
 /**
- * The literal arguments of the gate's test spawn call. The pin must judge
- * the arguments Node actually runs, not the whole source text, where a
- * comment or an unrelated string could satisfy it by accident.
+ * The gate's test spawn arguments as argv tokens. The pin must judge the
+ * arguments Node actually runs, not the whole source text, where a comment
+ * or an unrelated string could satisfy it by accident. String literals are
+ * tokenized, so a flag written `"--test-timeout=30000"` and the split space
+ * form `"--test-timeout", "30000"` read back as the same argv.
  */
-function gateSpawnArgs(source: string): string | undefined {
-  return source.match(/spawn\(\s*process\.execPath\s*,\s*\[([^\]]*)\]/)?.[1];
+function gateSpawnArgs(source: string): string[] | undefined {
+  const literal = source.match(
+    /spawn\(\s*process\.execPath\s*,\s*\[([^\]]*)\]/,
+  )?.[1];
+  if (literal === undefined) {
+    return undefined;
+  }
+  const tokens: string[] = [];
+  for (const element of literal.split(",")) {
+    const token = element.trim().replace(/^"(.*)"$/, "$1");
+    if (token) {
+      tokens.push(token);
+    }
+  }
+  return tokens;
 }
 
 /**
@@ -230,11 +245,12 @@ test("the per-test ceiling is pinned in npm and in the CI gate", () => {
     path.resolve("scripts", "check-test-plan.mjs"),
     "utf8",
   );
-  const gateArgs = gateSpawnArgs(gate);
+  const gateArgv = gateSpawnArgs(gate);
   assert.ok(
-    gateArgs !== undefined,
+    gateArgv !== undefined,
     "the gate's test spawn call was not found; re-pin the ceiling to the new invocation",
   );
+  const gateArgs = gateArgv.join(" ");
   assert.equal(
     timeoutFlagMentions(gateArgs),
     1,
@@ -280,4 +296,23 @@ test("the pin sees Node's underscore alias for the timeout flag", () => {
     ),
     600000,
   );
+});
+
+test("the pin reads the gate's spawn arguments as argv tokens", () => {
+  // The gate may format the space-separated flag as two string literals; the
+  // pin must read the argv Node receives, not the raw source bytes, or it
+  // would reject a valid split-form ceiling as a false negative.
+  const split =
+    'spawn(process.execPath, [cli, "--test", "--test-timeout", "30000"], {});';
+  const argv = gateSpawnArgs(split);
+  assert.ok(argv !== undefined, "the spawn call was not found in the fixture");
+  assert.equal(timeoutFlagMentions(argv.join(" ")), 1);
+  assert.equal(effectiveTimeout(argv.join(" ")), 30000);
+
+  // A malformed split-form value is still rejected end to end.
+  const broken =
+    'spawn(process.execPath, [cli, "--test", "--test-timeout", "abc"], {});';
+  const brokenArgv = gateSpawnArgs(broken);
+  assert.ok(brokenArgv !== undefined);
+  assert.equal(effectiveTimeout(brokenArgv.join(" ")), undefined);
 });
