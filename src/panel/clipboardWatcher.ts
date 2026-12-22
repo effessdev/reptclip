@@ -20,7 +20,6 @@ export class ClipboardWatcher {
   private readonly listeners = new Set<(running: boolean) => void>();
   private running = false;
   private generation = 0;
-  private initialized = false;
   private lastObservedText: string | undefined;
   private lastErrorMessage: string | undefined;
 
@@ -42,7 +41,6 @@ export class ClipboardWatcher {
 
     this.running = running;
     this.generation += 1;
-    this.initialized = false;
     this.lastObservedText = undefined;
     for (const listener of this.listeners) {
       listener(running);
@@ -87,12 +85,6 @@ export class ClipboardWatcher {
       const generation = this.generation;
       const text = await this.options.readClipboard();
       if (!this.running || generation !== this.generation) {
-        return;
-      }
-      if (!this.initialized) {
-        this.initialized = true;
-        this.lastObservedText = text;
-        this.lastErrorMessage = undefined;
         return;
       }
 
