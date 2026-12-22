@@ -8,7 +8,7 @@ SPDX-License-Identifier: GPL-3.0-only
 [![VS Code Marketplace](https://img.shields.io/badge/VS%20Code-Marketplace-blue?logo=visualstudiocode)](https://marketplace.visualstudio.com/items?itemName=effessdev.reptclip-for-vscode)
 [![Open VSX](https://img.shields.io/badge/Open%20VSX-Registry-purple)](https://open-vsx.org/extension/effessdev/reptclip-for-vscode)
 
-A VS Code extension that turns any free chatbot into an AI agent.
+A VS Code extension that turns any free chatbot into an AI agent without API keys or subscriptions.
 
 <img width="1920" alt="Applying changes with ReptClip" src="https://github.com/user-attachments/assets/f21dfb4c-8186-4a14-8de4-68610f0a1f4e" />
 
