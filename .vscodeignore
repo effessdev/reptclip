@@ -9,5 +9,7 @@ tsconfig.json
 **/*.ts
 !dist/**
 !media/**
+mkdocs.yml
+docs/**
 .git/**
 *.vsix

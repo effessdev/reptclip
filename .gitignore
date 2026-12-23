@@ -1,6 +1,7 @@
 node_modules/
 dist/
 out/
+site/
 *.vsix
 .DS_Store
 

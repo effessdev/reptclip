@@ -1,0 +1,46 @@
+site_name: ReptClip
+site_description: Turn free chatbots into agents with structured read/write clipboard blocks.
+repo_url: https://github.com/effessdev/reptclip
+repo_name: effessdev/reptclip
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: green
+      accent: light-green
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: green
+      accent: light-green
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.instant
+    - navigation.sections
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - toc:
+      permalink: true
+
+nav:
+  - Home: index.md
+  - MCP: mcp.md
+  - Status and Output: status-and-output.md
+  - Internal:
+      - Changelog Bot: internal/changelog-bot.md
