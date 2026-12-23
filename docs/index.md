@@ -20,11 +20,11 @@ There are two types of blocks:
 1. **Read Blocks (starts with `block-type: read`)**: Reads files fully or partially and perform searches.
 2. **Write Blocks (starts with `block-type: write`)**: To Edit, create, delete, move, or rename files.
 
-To run it, simply copy it. ReptClip will automatically read it from the clipboard, runs it, and puts the output back to the clipboard. Paste it back to continue chatting.
+Copy the code block to run it. ReptClip will automatically read it from the clipboard, runs it, and puts the output back to the clipboard. Paste it back to continue chatting.
 
 Write Blocks can be reviewed and modified before applying, and Undo and Redo are available for applied changes. Click **Stop** to pause clipboard watching.
 
-## ReptClip Paste Assist (Optional, Highly Recommended)
+## Step 4: ReptClip Paste Assist (Optional, Highly Recommended)
 
 [ReptClip Paste Assist](https://github.com/effessdev/reptclip-paste-assist) browser extension detects ReptClip output on your clipboard and automatically pastes and submits it on supported chatbot sites.
 
