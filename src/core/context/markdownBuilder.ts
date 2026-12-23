@@ -189,7 +189,7 @@ export function buildMarkdown(input: BuildMarkdownInput): string {
           `### Project specific instructions from user\n\nThese are instructions specific to this project only, specified by the user. The content comes from REPTCLIP.md, with headings lowered to preserve the hierarchy.\n\n${normalized}`,
         );
       }
-      const skillsSection = formatSkillsSection(input.skills ?? [], false);
+      const skillsSection = formatSkillsSection(input.skills ?? []);
       if (skillsSection) {
         aiParts.push(skillsSection);
       }

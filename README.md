@@ -149,38 +149,36 @@ Unchecking the **AI instructions** checkbox removes the whole `# AI instructions
 Example generated context when all sections are enabled and only `AGENTS.md` is attached:
 
 ````markdown
-# AI instructions
+## AI instructions
 
-## AI instructions from ReptClip
+### AI instructions from ReptClip
 
 [Skipped here due to large length]
 [It will be included in the actual context]
 [It also explains the Project structure listing, and has a "Using skills" subsection when the project has skills]
 
-## AI instructions from the user
+### AI instructions from the user
 
 [Content of `reptclip.additionalAiInstructions`]
 [Shown only when the setting is not empty]
 
-## Project specific instructions from user
+### Project specific instructions from user
 
 These are instructions specific to this project only, specified by the user. The content comes from REPTCLIP.md, with headings lowered to preserve the hierarchy.
 
 [Content of REPTCLIP.md]
 
-## Skills
-
-These are the skills available in this project. See "Using skills" above for how to use them.
+### Skills
 
 [A list of skills]
 
-# Project structure
+## Project structure
 
-## Project root directory name
+### Project root directory name
 
 reptclip
 
-## Un-ignored files in the project
+### Un-ignored files in the project
 
 ```
 .gitignore (12)
@@ -189,9 +187,9 @@ media/icon.png
 src/main.py (387)
 ```
 
-# Attached files
+## Attached files
 
-## AGENTS.md
+#### AGENTS.md
 
 ```
 Do not make mistakes.
