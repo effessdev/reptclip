@@ -234,8 +234,8 @@ test("the webview boots, asks for its bridge and renders the first state", () =>
   const el = (id: string) => webview.elements.get(id)!;
   assert.equal(el("attach").value, "*.ts");
   assert.equal(el("exclude").value, "vendor");
-  assert.equal(el("structure").checked, true);
-  assert.equal(el("diffFormat").checked, true);
+  // The "structure" and "diffFormat" checkboxes were removed from the panel;
+  // both sections are always on now (verified below via run.state instead).
   assert.equal(el("files").checked, false);
   assert.equal(el("warning").hidden, true, "a workspace is open");
   assert.equal(el("runBtn").disabled, false);
@@ -353,23 +353,20 @@ test("Initial Context starts clipboard watching if it is stopped", () => {
 
   webview.sent.length = 0;
   el("runBtn").dispatch("click");
-  assert.deepEqual(
-    plain(webview.sent.slice(-2)),
-    [
-      { type: "toggleClipboardWatcher" },
-      {
-        type: "run",
-        state: {
-          attach: "*.ts",
-          exclude: "vendor",
-          projectStructure: true,
-          diffFormat: true,
-          files: false,
-          runMode: "normal",
-        },
+  assert.deepEqual(plain(webview.sent.slice(-2)), [
+    { type: "toggleClipboardWatcher" },
+    {
+      type: "run",
+      state: {
+        attach: "*.ts",
+        exclude: "vendor",
+        projectStructure: true,
+        diffFormat: true,
+        files: false,
+        runMode: "normal",
       },
-    ],
-  );
+    },
+  ]);
 
   webview.toWebview({ type: "clipboardState", running: true });
   webview.sent.length = 0;

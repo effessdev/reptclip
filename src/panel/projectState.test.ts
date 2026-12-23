@@ -67,6 +67,12 @@ const sample = {
   runMode: "lazy" as const,
 };
 
+// `loadProjectState` always forces these two on now, regardless of what's
+// saved on disk (their checkboxes were removed from the panel) — so reading
+// `sample` back is expected to differ from what was written in exactly these
+// two fields.
+const loadedSample = { ...sample, projectStructure: true, diffFormat: true };
+
 test("the context detail mode is read from ui-state.json, and an unknown one is ignored", async () => {
   const lazyRoot = await makeRoot("reptclip-ps-mode-lazy-");
   await fs.mkdir(path.join(lazyRoot, ".reptclip"));
@@ -110,7 +116,8 @@ test("a partial ui-state.json keeps valid fields and defaults the rest", async (
 
   const loaded = await projectState.loadProjectState(root);
   assert.equal(loaded.attach, "src/**");
-  assert.equal(loaded.diffFormat, false);
+  // Always forced on now, regardless of the saved `false` value.
+  assert.equal(loaded.diffFormat, true);
   assert.equal(loaded.files, defaultUiState().files);
 });
 
@@ -153,7 +160,7 @@ test("saved state is read back from disk by a fresh session", async () => {
     JSON.stringify({ fingerprint: "from-disk" }),
   );
 
-  assert.deepEqual(await projectState.loadProjectState(root), sample);
+  assert.deepEqual(await projectState.loadProjectState(root), loadedSample);
   assert.equal(await projectState.hasSavedProjectState(root), true);
   assert.equal(
     await projectState.loadLastAppliedFingerprint(root),
@@ -256,7 +263,7 @@ test("with storeProjectState off nothing is read or written", async () => {
   // Changes live in memory for the session only.
   await projectState.saveProjectState(root, sample);
   await projectState.saveLastAppliedFingerprint(root, "memory-only");
-  assert.deepEqual(await projectState.loadProjectState(root), sample);
+  assert.deepEqual(await projectState.loadProjectState(root), loadedSample);
   assert.equal(
     await projectState.loadLastAppliedFingerprint(root),
     "memory-only",

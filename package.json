@@ -160,16 +160,6 @@
           "default": false,
           "markdownDescription": "Show the **Files to exclude** text area in the panel. Hidden by default."
         },
-        "reptclip.defaultProjectStructure": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Whether the **Project struct** section is checked by default on a project that has no saved ReptClip state yet."
-        },
-        "reptclip.defaultDiffFormat": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Whether the **AI Instructions** section is checked by default on a project that has no saved ReptClip state yet."
-        },
         "reptclip.defaultFiles": {
           "type": "boolean",
           "default": false,

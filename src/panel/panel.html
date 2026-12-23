@@ -118,14 +118,11 @@
           </button>
         </span>
         <section class="section checkboxes">
-          <label class="checkbox">
-            <input type="checkbox" id="diffFormat" />
-            <span>AI instructions</span>
-          </label>
-          <label class="checkbox">
-            <input type="checkbox" id="structure" />
-            <span>Project struct</span>
-          </label>
+          <!-- "AI instructions" (diffFormat) and "Project struct" (structure)
+               checkboxes were removed: both sections are always included now,
+               with no UI to turn them off. See webview-ui/main.js and
+               src/panel/projectState.ts for the (intentionally unused)
+               toggle plumbing left behind them. -->
           <label class="checkbox">
             <input type="checkbox" id="files" />
             <span>Files</span>

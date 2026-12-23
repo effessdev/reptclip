@@ -157,6 +157,9 @@ function parseUiState(value: unknown): Partial<UiState> | undefined {
   if (typeof raw.exclude === "string") {
     parsed.exclude = raw.exclude;
   }
+  // Parsed for backward compatibility with old saved state, but unused:
+  // `loadProjectState` below always forces both of these to `true` now that
+  // their checkboxes have been removed from the panel.
   if (typeof raw.projectStructure === "boolean") {
     parsed.projectStructure = raw.projectStructure;
   }
@@ -260,8 +263,11 @@ export async function loadProjectState(rootDir: string): Promise<UiState> {
   return {
     attach: existing.attach ?? defaults.attach,
     exclude: existing.exclude ?? defaults.exclude,
-    projectStructure: existing.projectStructure ?? defaults.projectStructure,
-    diffFormat: existing.diffFormat ?? defaults.diffFormat,
+    // Always on, regardless of what an old saved state may have: the
+    // checkboxes that used to toggle these ("AI instructions", "Project
+    // struct") were removed, with no way to turn either off.
+    projectStructure: true,
+    diffFormat: true,
     files: existing.files ?? defaults.files,
     runMode: existing.runMode ?? defaults.runMode,
   };
@@ -288,11 +294,11 @@ export function getConfiguredDefaultUiState(): UiState {
     ...defaults,
     attach: config.get<string>("defaultAttach", defaults.attach),
     exclude: config.get<string>("defaultExclude", defaults.exclude),
-    projectStructure: config.get<boolean>(
-      "defaultProjectStructure",
-      defaults.projectStructure,
-    ),
-    diffFormat: config.get<boolean>("defaultDiffFormat", defaults.diffFormat),
+    // The `reptclip.defaultProjectStructure` and `reptclip.defaultDiffFormat`
+    // settings were removed along with their checkboxes; both sections are
+    // now always on, so these settings are no longer read.
+    projectStructure: true,
+    diffFormat: true,
     files: config.get<boolean>("defaultFiles", defaults.files),
     runMode: parseRunMode(
       config.get<string>("defaultRunMode", DEFAULT_RUN_MODE),

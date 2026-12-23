@@ -12,8 +12,9 @@
     patternPair: document.getElementById("pattern-pair"),
     attachSection: document.getElementById("attach-section"),
     excludeSection: document.getElementById("exclude-section"),
-    structure: document.getElementById("structure"),
-    diffFormat: document.getElementById("diffFormat"),
+    // "structure" (Project struct) and "diffFormat" (AI instructions)
+    // checkboxes were removed from panel.html; both sections are always
+    // included now (see currentState() and the "init" handler below).
     files: document.getElementById("files"),
     runGroup: document.getElementById("runGroup"),
     runBtn: document.getElementById("runBtn"),
@@ -154,8 +155,9 @@
     return {
       attach: els.attach.value,
       exclude: els.exclude.value,
-      projectStructure: els.structure.checked,
-      diffFormat: els.diffFormat.checked,
+      // Always on: the checkboxes that used to toggle these were removed.
+      projectStructure: true,
+      diffFormat: true,
       files: els.files.checked,
       runMode,
     };
@@ -737,9 +739,7 @@
     isResizing = false;
   });
 
-  [els.structure, els.diffFormat, els.files].forEach((el) => {
-    el.addEventListener("change", persist);
-  });
+  els.files.addEventListener("change", persist);
   els.files.addEventListener("change", () => {
     updateFileControlsVisibility();
     persist();
@@ -776,8 +776,8 @@
       const s = message.state;
       els.attach.value = s.attach ?? "";
       els.exclude.value = s.exclude ?? "";
-      els.structure.checked = !!s.projectStructure;
-      els.diffFormat.checked = !!s.diffFormat;
+      // "structure" and "diffFormat" checkboxes no longer exist; both
+      // sections are always included (see currentState() above).
       els.files.checked = s.files !== undefined ? !!s.files : true;
       selectRunMode(s.runMode ?? "normal");
       showExcludeField = !!message.showExcludeField;
