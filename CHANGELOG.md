@@ -2,6 +2,12 @@
 
 Selected highlights; dates are the tagged commits' dates. Directly linked commits are by [EffessDev](https://github.com/effessdev); PR authors are named below.
 
+## [v8.0.2](https://github.com/effessdev/reptclip-vscode/compare/v8.0.1...c4de7242e841c0a43e05f679d00b7d5443986e73) - 2026-12-23
+
+### Chore
+
+- update ai-instructions
+
 ## [v8.0.1](https://github.com/effessdev/reptclip-vscode/compare/v8.0.0...c722dd840aa4f24adcbf10a67bfb43640c5af56c) - 2026-12-23
 
 ### Chore
