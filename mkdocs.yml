@@ -6,6 +6,8 @@ edit_uri: edit/main/docs/
 
 theme:
   name: material
+  logo: https://github.com/user-attachments/assets/d41b89fc-0330-4b28-8178-3f1bcacb2c11
+  favicon: https://github.com/user-attachments/assets/d41b89fc-0330-4b28-8178-3f1bcacb2c11
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
