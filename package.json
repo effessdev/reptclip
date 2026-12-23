@@ -1,8 +1,8 @@
 {
   "copyright": "Copyright (c) 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)",
   "name": "reptclip-for-vscode",
-  "displayName": "ReptClip - Copy Context, Apply Diffs",
-  "description": "Paste your project as clean Markdown context into any free Chatbot, and apply the generated diffs in one click!",
+  "displayName": "ReptClip - Turn Free Chatbots into Agents",
+  "description": "Paste your project as clean Markdown context into any free Chatbot with your prompt. ReptClip executes its read/write requests when you copy its output!",
   "version": "7.0.0",
   "icon": "media/icon.png",
   "publisher": "effessdev",
