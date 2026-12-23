@@ -205,7 +205,7 @@ test("parseReadBlockCommands throws for cat with wrong number of args", () => {
 test("parseReadBlockCommands throws for grep with unsupported flags", () => {
   assert.throws(
     () => parseReadBlockCommands("grep -C 3 TODO"),
-    /context lines are not supported by grepts yet/,
+    /context lines are not supported yet/,
   );
   assert.throws(
     () => parseReadBlockCommands("grep --no-ignore TODO"),

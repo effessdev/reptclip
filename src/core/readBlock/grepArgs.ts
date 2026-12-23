@@ -31,9 +31,9 @@ const SHORT_VALUE: Record<string, string | undefined> = {
 };
 
 const SHORT_UNSUPPORTED: Record<string, string | undefined> = {
-  C: "context lines are not supported by grepts yet",
-  A: "context lines are not supported by grepts yet",
-  B: "context lines are not supported by grepts yet",
+  C: "context lines are not supported yet",
+  A: "context lines are not supported yet",
+  B: "context lines are not supported yet",
   q: "quiet mode produces no output",
 };
 
@@ -59,9 +59,9 @@ const LONG_VALUE = new Set(["glob", "max-count", "max-depth", "regexp"]);
 
 const LONG_UNSUPPORTED: Record<string, string | undefined> = {
   "no-ignore": "ignored files are never searched",
-  context: "context lines are not supported by grepts yet",
-  "before-context": "context lines are not supported by grepts yet",
-  "after-context": "context lines are not supported by grepts yet",
+  context: "context lines are not supported yet",
+  "before-context": "context lines are not supported yet",
+  "after-context": "context lines are not supported yet",
   quiet: "quiet mode produces no output",
 };
 
@@ -76,12 +76,6 @@ export function parsePositiveInt(value: string, label: string): number {
   return Number(value);
 }
 
-/**
- * Maps grep-style flags onto a GrepRequest. The search itself is grepts';
- * this is only the command-line glue. `-r`/`-R`/`-E`/`--color`/`--no-color`
- * are accepted as no-ops (grepts is always recursive, output is never
- * colored); context flags and --no-ignore are refused explicitly.
- */
 export function parseGrepArgs(args: string[]): GrepRequest {
   const request: GrepRequest = {
     pattern: "",

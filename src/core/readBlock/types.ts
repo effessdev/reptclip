@@ -55,7 +55,6 @@ export type OutlineProvider = (
   absPath: string,
 ) => Promise<OutlineResult | undefined>;
 
-/** The grep flags we support, mapped 1:1 onto grepts' SearchOptions. */
 export interface GrepRequest {
   pattern: string;
   paths: string[];

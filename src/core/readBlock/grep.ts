@@ -28,13 +28,6 @@ export const DEFAULT_GREP_BATCH_BYTES = 4 * 1024 * 1024;
 
 /**
  * Runs a synchronous search under a wall-clock bound.
- *
- * grepts matches with `RegExp.test` inside its own loop, and a catastrophic
- * pattern cannot be interrupted from JavaScript: it is one native call. `vm`
- * runs the call in a context whose execution V8 can terminate, so the search
- * returns either its results or a timeout error, never a frozen extension host.
- * The context is created per search; measured overhead on this project is about
- * 4 ms.
  */
 function searchWithTimeout(
   search: (searchOptions: unknown) => unknown,
@@ -65,20 +58,6 @@ function searchWithTimeout(
   }
 }
 
-/**
- * Resolves grep's validated targets (files and/or directories) into a flat,
- * de-duplicated list of concrete files with their sizes, so the search can
- * be split into batches before anything is searched. A directory is expanded
- * through the same non-ignored file list used elsewhere, filtered to that
- * subtree — this is how grepts' own `respectGitignore` walk gets replicated
- * here. An explicit file bypasses that filter exactly as it does today; the
- * embedding guard still runs on every result either way.
- *
- * Batching replaced grepts' directory walk, so the walk's three filters are
- * re-applied here, relative to the target directory: `hidden`, `maxDepth`,
- * and `glob`. Without this they would be accepted by the parser and ignored,
- * and a plain `grep` would start reading dotfiles that the walk used to skip.
- */
 async function collectSearchFiles(
   rootDir: string,
   request: GrepRequest,
@@ -127,8 +106,6 @@ async function collectSearchFiles(
         ) {
           continue;
         }
-        // grepts counts depth from the target directory: a file directly in it
-        // is depth 0, so `--max-depth 1` still reaches one subdirectory down.
         if (
           request.maxDepth !== undefined &&
           segments.length - 1 > request.maxDepth
@@ -162,14 +139,6 @@ async function collectSearchFiles(
   return out;
 }
 
-/**
- * The glob rule grepts' walker applies while expanding a directory: `*.ext`
- * and `!*.ext` are suffix tests on the file name, anything else is a
- * substring test. Kept in step with the walker so `-g` means the same thing
- * after batching moved collection out of it. The walker split on "/", so on
- * Windows a plain substring pattern matched the whole path; matching the name
- * on every platform is deliberate.
- */
 function matchesGlob(absPath: string, globPattern: string): boolean {
   const fileName = path.basename(absPath);
   if (globPattern.startsWith("*.")) {
@@ -233,15 +202,6 @@ export interface GrepRunOptions {
   }) => Promise<boolean>;
 }
 
-/**
- * Runs one grep via grepts, across as many batches as the target files need.
- * The sync `search()` is deliberate: `searchAsync` spawns a worker pool whose
- * script path is resolved relative to grepts' own module URL, which does not
- * survive esbuild bundling. Safety: grepts lets explicitly passed file paths
- * bypass .gitignore, so every result is re-checked through the embedding
- * guard before any line is embedded, and NUL-containing (binary) matches are
- * dropped.
- */
 export async function runGrep(
   rootDir: string,
   request: GrepRequest,
@@ -286,9 +246,6 @@ export async function runGrep(
 
   const lines: string[] = [];
   let resultCount = 0;
-  // grepts decodes files as UTF-8 without validation, so a legacy-encoded file
-  // would come back as mojibake even though `cat` skips it. Apply the same
-  // text check the context pipeline uses, once per matched file.
   const textFiles = new Map<string, boolean>();
 
   const startTime = Date.now();

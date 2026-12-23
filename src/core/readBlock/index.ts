@@ -44,7 +44,7 @@ import { validateCommands } from "./validation";
  * `cat <path>` embeds a file through the same guard/read pipeline as
  * "Context"; `outline <path>` embeds that file's symbol map instead of its
  * body, falling back to the body when no map is available;
- * `grep <flags> <pattern> [paths...]` searches the project with grepts
+ * `grep <flags> <pattern> [paths...]` searches the project
  * (in-process, no subprocess); `read-lines <path> <start_line> [end_line]`
  * embeds a 1-indexed, inclusive slice of a file through that same pipeline,
  * clamping `end_line` to the file's last line (or defaulting it to the last

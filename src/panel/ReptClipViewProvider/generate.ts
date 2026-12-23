@@ -229,10 +229,6 @@ export async function runReadBlock(
       "reptclip",
       vscode.Uri.file(rootDir),
     );
-    // Loaded on first use, not at extension activation: `grepts` and the rest
-    // of the `readBlock` module graph are otherwise required eagerly via a
-    // static import, which blocks `resolveWebviewView` from rendering the
-    // panel until that whole chain finishes loading.
     const { readBlock } = await import("../../core/readBlock/index.js");
     const result = await readBlock(rootDir, body, {
       grepBatchBytes: config.get<number>("searchBatchSize", 4 * 1024 * 1024),
