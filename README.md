@@ -44,14 +44,14 @@ Write Blocks can be reviewed and modified before applying, and Undo and Redo are
 
 [ReptClip Paste Assist](https://github.com/effessdev/reptclip-paste-assist) browser extension detects ReptClip output on your clipboard and automatically pastes and submits it on supported chatbot sites.
 
-Before:
+**Before:**
 
 1. Copy the code block
 2. Click the message box
 3. Press Ctrl+V
 4. Press Enter
 
-After:
+**After:**
 
 1. Copy the code block
 
