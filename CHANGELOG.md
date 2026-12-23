@@ -2,6 +2,23 @@
 
 Selected highlights; dates are the tagged commits' dates. Directly linked commits are by [EffessDev](https://github.com/effessdev); PR authors are named below.
 
+## [v8.0.0](https://github.com/effessdev/reptclip-vscode/compare/v7.0.0...2ddc8f587960a6b834441d11c85724a0b995de0d) - 2026-12-23
+
+### Fixed
+
+- fail a hung test by name instead of cancelling the job by @ManSio in [#52](https://github.com/effessdev/reptclip/pull/52)
+
+### Test
+
+- update tests
+
+### Chore
+
+- update ai-instructions
+- update styles
+- Merge branch 'main' of https://github.com/effessdev/reptclip-vscode
+- remove ai instructions and file struc checkboxes
+
 ## [v7.0.0](https://github.com/effessdev/reptclip-vscode/compare/v6.1.0...026a1a87816905919f5f9b29360f4615cb7f4bb8) - 2026-12-22
 
 ### Added
