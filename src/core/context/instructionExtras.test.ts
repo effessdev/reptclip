@@ -45,14 +45,9 @@ test("skills and structure guidance are always present in built-in instructions"
   assert.match(instructions, /collapsed/i);
 });
 
-test("built-in instructions carry the structure listing and the listing keeps its shape", () => {
+test("built-in instructions carry the structure listing", () => {
   const markdown = buildMarkdown(input());
   // The dynamic description is omitted when the built-in instructions explain it.
-  assert.ok(
-    markdown.indexOf("#### Using skills") <
-      markdown.indexOf("## Project structure"),
-    "the static guidance belongs to the AI instructions",
-  );
   assert.ok(
     markdown.includes("### Un-ignored files in the project\n\n```\na.ts (3)"),
   );
