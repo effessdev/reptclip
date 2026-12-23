@@ -41,7 +41,27 @@ markdown_extensions:
       permalink: true
 
 nav:
-  - MCP: mcp.md
-  - Status and Output: status-and-output.md
-  - Internal:
-      - Changelog Bot: internal/changelog-bot.md
+  - Getting started: index.md
+  - Features:
+      - Panel: features/panel.md
+      - Status line: features/status.md
+      - Initial context: features/initial-context.md
+      - Custom instructions: features/custom-instructions.md
+      - Context detail modes: features/modes.md
+      - Attaching files: features/attaching-files.md
+      - Running blocks: features/running-blocks.md
+      - Output destinations and token estimate: features/output-destinations.md
+      - Undo and redo: features/undo-redo.md
+      - Project state: features/project-state.md
+      - Opt-in override: features/override-gitignore.md
+      - Zero runtime dependencies: features/zero-runtime-dependencies.md
+      - MCP: features/mcp.md
+  - Safety:
+      - What ReptClip may touch: safety/what-reptclip-may-touch.md
+      - Safe reads and searches: safety/safe-reads.md
+      - Secret detection: safety/secret-detection.md
+      - Safe writes: safety/safe-writes.md
+      - Safe history: safety/safe-history.md
+      - Editor consistency: safety/editor-consistency.md
+  - Settings: settings.md
+  - FAQs: faqs.md

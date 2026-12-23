@@ -41,10 +41,10 @@ def main() -> int:
     mkdocs_text = mkdocs_path.read_text(encoding="utf-8")
     nav_paths = extract_nav_paths(mkdocs_text)
 
-    ordered_files: list[Path] = [docs_dir / "index.md"]
+    ordered_files: list[Path] = []
     for rel_path in nav_paths:
         doc_path = docs_dir / rel_path
-        if doc_path != docs_dir / "index.md" and doc_path not in ordered_files:
+        if doc_path not in ordered_files:
             ordered_files.append(doc_path)
 
     sections: list[str] = []

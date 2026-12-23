@@ -14,22 +14,22 @@ Paste your project as clean Markdown context into any free Chatbot, and let Rept
 
 <!-- START_REPTCLIP_DOCUMENTATION -->
 
-## Getting started
+# Getting started
 
 Installing the extension adds a **ReptClip** tab to the bottom panel in VS Code.
 
-### Step 1: Click the "Initial Context" button
+## Step 1: Click the "Initial Context" button
 
 This copies the initial context to the clipboard, and automatically starts watching the clipboard. By default, the initial context contains:
 
 1. **AI instructions**: Rules the chatbot must follow.
 2. **Project structure**: The project root directory name and relative file paths.
 
-### Step 2: Paste it into your chatbot, type the prompt, and hit Send
+## Step 2: Paste it into your chatbot, type the prompt, and hit Send
 
 The chatbot will give you a single code block.
 
-### Step 3: Run the code block
+## Step 3: Run the code block
 
 There are two types of blocks:
 
@@ -40,49 +40,15 @@ To run it, simply copy it. ReptClip will automatically read it from the clipboar
 
 Write Blocks can be reviewed and modified before applying, and Undo and Redo are available for applied changes. Click **Stop** to pause clipboard watching.
 
-### ReptClip Paste Assist (Optional But Highly Recommended)
+## ReptClip Paste Assist (Optional But Highly Recommended)
 
-A browser extension to automatically send the output to the chatbot.
+With [ReptClip Paste Assist](https://github.com/effessdev/reptclip-paste-assist), all you have to do is simply **copy the code block**. It will detect reptclip output on your clipboard and sends it automatically on supported chatbot websites.
 
-- [GitHub repository](https://github.com/effessdev/reptclip-paste-assist)
-- [Go to latest release](https://github.com/effessdev/reptclip-paste-assist/releases/latest)
-- [Supported chatbot websites](https://github.com/effessdev/reptclip-paste-assist#supported-sites)
+## Official documentation website
 
-## Table of contents
+If you are reading this from the README, please go to [effessdev.github.io/reptclip](https://effessdev.github.io/reptclip/) for a much better experience.
 
-- [Features](#features)
-  - [The panel](#panel)
-  - [The status line](#status-line)
-  - [Generating the initial context](#initial-context)
-  - [Customizing the instructions](#custom-instructions)
-  - [Context detail modes](#run-modes)
-  - [Attaching files](#attaching-files)
-  - [Executing blocks](#executing-blocks)
-  - [Connecting AI tools over MCP](#mcp)
-  - [Output destinations and token estimate](#output)
-  - [Undo and redo](#undo-redo)
-  - [Project state: the .reptclip folder](#project-state)
-  - [Zero runtime dependencies](#no-deps)
-- [Safety](#safety)
-  - [What ReptClip may touch](#file-scope)
-  - [Opt-in: letting .reptclipignore reclaim git-ignored files](#override-gitignore)
-  - [Safe reads and searches](#safe-reads)
-  - [Secret detection](#secret-detection)
-  - [Safe writes](#safe-writes)
-  - [Reviewing changes: the diff preview and confirmations](#review)
-  - [Safe history](#safe-history)
-- [Settings](#settings)
-- [Frequently Asked Questions (FAQs)](#faq)
-- [A little behind-the-scenes](#behind-the-scenes)
-- [License](#license)
-
-<a id="features"></a>
-
-## Features
-
-<a id="panel"></a>
-
-### The panel
+# The panel
 
 Dock the ReptClip tab wherever it suits you: the bottom panel, the sidebar, or right below the Explorer — keeping ReptClip, your files, and the terminal all in view at the same time. The UI adapts to fit its location and takes a very minimal amount of space, especially when **Files** is turned off. To save space in the sidebar, the **Initial Context** button shortens to **Context**.
 
@@ -112,9 +78,7 @@ The panel consists of four kinds of controls:
 
 **Status** — displays status messages and errors beside the buttons, like the number of files attached or in the project info, rough token counts, and more.
 
-<a id="status-line"></a>
-
-### The status line
+# The status line
 
 The status line reports what ReptClip is doing and what it produced:
 
@@ -129,9 +93,7 @@ The status line reports what ReptClip is doing and what it produced:
 
 The status is an activity and result summary; it is not a notification replacement. For example, a copy or write failure is included in the status message, and an open preview is handled from the panel or VS Code status-bar entry rather than by a notification.
 
-<a id="initial-context"></a>
-
-### Generating the initial context
+# Generating the initial context
 
 The generated context has the following sections, each of which can be toggled ON or OFF from the panel:
 
@@ -151,6 +113,8 @@ Unchecking the **AI instructions** checkbox removes the whole `# AI instructions
 Example generated context when all sections are enabled and only `AGENTS.md` is attached:
 
 ````markdown
+# Initial context
+
 ## AI instructions
 
 ### AI instructions from ReptClip
@@ -203,15 +167,11 @@ You can type your prompt in the `# Prompt` section.
 
 To view the full contents of the "AI instructions" section, see [ai-instructions.md](./src/core/context/ai-instructions.md).
 
-<a id="custom-instructions"></a>
-
-### Customizing the instructions
+# Customizing the instructions
 
 Three sources let you feed your own instructions into the context: a `REPTCLIP.md` file, skills, and a VS Code setting.
 
-<a id="reptclip-md"></a>
-
-#### Project instructions via REPTCLIP.md
+## Project instructions via REPTCLIP.md
 
 Create a `REPTCLIP.md` file in the project root to include persistent project instructions in the generated initial context. ReptClip adds the file under `## Project specific instructions from user` inside `# AI instructions`, with all headings normalized to preserve the hierarchy. Nested `REPTCLIP.md` files are not included.
 
@@ -219,9 +179,7 @@ This feature is enabled by default with `reptclip.includeProjectInstructions`. I
 
 To create it quickly, run **ReptClip: Create REPTCLIP.md** from the Command Palette. ReptClip creates `REPTCLIP.md` in the project root with the project directory name as a level-one heading and a placeholder instruction. Running the command when `REPTCLIP.md` already exists opens the existing file instead of overwriting it.
 
-<a id="skills"></a>
-
-#### Skills via .agent/skills
+## Skills via .agent/skills
 
 A skill is a reusable set of instructions the chatbot reads only when the task needs it. Create one folder per skill, each with a `SKILL.md`:
 
@@ -240,7 +198,7 @@ description: Use when writing a changelog entry or release notes.
 Steps and conventions the chatbot should follow...
 ```
 
-The initial context lists each skill under `## Skills` inside `# AI instructions`. The section shows the name, applicable description and `SKILL.md` path for each skill. How to use them is explained once, under `### Using skills` in the AI instructions from ReptClip, which tells the chatbot to read a matching skill with `cat` before starting, follow it, and not read skills that do not apply. That subsection appears only when the project has skills. If `reptclip.aiInstructions` replaces the built-in instructions, the explanation stays in the Skills section itself. The body of `SKILL.md` is not included in the initial context.
+The initial context lists each skill under `## Skills` inside `# AI instructions`. The section shows the name, applicable description and `SKILL.md` path for each skill. How to use them is explained once, under `# Using skills` in the AI instructions from ReptClip, which tells the chatbot to read a matching skill with `cat` before starting, follow it, and not read skills that do not apply. That subsection appears only when the project has skills. If `reptclip.aiInstructions` replaces the built-in instructions, the explanation stays in the Skills section itself. The body of `SKILL.md` is not included in the initial context.
 
 - `name` and `description` are optional. A missing `name` falls back to the folder name, and a missing `description` to the first line of text in the file. Long descriptions are shortened to 400 characters.
 - Only `.agent/skills/<name>/SKILL.md` is recognized. Other files in a skill folder are not listed, but the chatbot can read them like any other un-ignored file.
@@ -251,19 +209,15 @@ This feature is enabled by default with `reptclip.includeSkills`.
 
 To create a skill quickly, run **ReptClip: Create Skill** from the Command Palette. Enter a folder name, and ReptClip creates `.agent/skills/<name>/SKILL.md` with placeholder frontmatter and instructions, then opens it for editing. Running the command with an existing skill name opens the existing file instead of overwriting it.
 
-<a id="user-ai-instructions"></a>
-
-#### Your own AI instructions
+## Your own AI instructions
 
 Set `reptclip.additionalAiInstructions` in VS Code settings to append your own Markdown under `## AI instructions from the user`, inside `# AI instructions`. Leave the setting empty to omit that subsection. (To replace the built-in instructions entirely instead of appending, use `reptclip.aiInstructions`.)
 
-ReptClip lowers all headings outside code fences until the highest heading is level 3. If the additional instructions contain at least one level 1 ATX heading (`# Heading`), ReptClip lowers every heading outside code fences by one level before adding it to the context. For example, `# Rules` becomes `## Rules` and `## Details` becomes `### Details`. Headings already inside code fences are unchanged.
+ReptClip lowers all headings outside code fences until the highest heading is level 3. If the additional instructions contain at least one level 1 ATX heading (`# Heading`), ReptClip lowers every heading outside code fences by one level before adding it to the context. For example, `# Rules` becomes `## Rules` and `## Details` becomes `# Details`. Headings already inside code fences are unchanged.
 
 This custom section is omitted when the **AI instructions** checkbox is disabled.
 
-<a id="run-modes"></a>
-
-### Context detail modes
+# Context detail modes
 
 The small dropdown button on the left of **Initial Context** sets how much the chatbot is encouraged to read per round. It shows the current mode as a letter: **S**, **N** or **L**.
 
@@ -280,21 +234,15 @@ The mode changes two things in the initial context:
 
 The chosen mode is saved per project in `.reptclip/ui-state.json` together with the other panel settings, and restored when you come back. For a project with no saved state, `reptclip.defaultRunMode` decides the starting mode. Pressing Enter in the attach field copies only the matched files, so it ignores the mode.
 
-<a id="attaching-files"></a>
-
-### Attaching files
+# Attaching files
 
 Turn on the **Files** checkbox to show the inputs to attach files. Enter the relative path to the file you want to attach, or type a glob pattern to match multiple files (e.g., `**/*.py` matches all Python files).
 
-<a id="excluding-files"></a>
-
-#### Excluding files
+## Excluding files
 
 Enable the `reptclip.showExcludeField` setting to show a "Files to exclude from attached files" textarea. The files that match this textarea are removed from the attached files.
 
-<a id="file-order"></a>
-
-#### Granular control over file order
+## Granular control over file order
 
 **Order is preserved and the last match wins.** Patterns are applied in the order you typed them, and when a file matches more than one attach pattern, the _last_ matching pattern decides where it lands in the output. For example:
 
@@ -312,15 +260,13 @@ This gives the following order:
 
 <a id="suggestions"></a>
 
-#### Live suggestions and syntax highlighting
+## Live suggestions and syntax highlighting
 
 Both "Files to include" and "Files to exclude" text areas get **live suggestion dropdowns** and **syntax highlighting**: a pattern in "Files to attach" turns **green** once it matches at least one file and **yellow** if it matches none, while in "Files to exclude" green means it matches at least one _attached_ file.
 
 While the suggestion dropdown is open, Enter/Tab _accepts_ the highlighted file instead, and `Shift + Enter` always inserts a newline.
 
-<a id="enter-copy"></a>
-
-#### Enter copies only the matched files
+## Enter copies only the matched files
 
 Press Enter in either text area to copy just the files they match, without reaching for a button. Unlike the "Initial Context" button, this copies **only** the attached files: no AI instructions, no project-specific instructions, and no project info.
 
@@ -331,13 +277,11 @@ The output is a `# Attached files` heading followed by one `## <path>` section p
 - **Status line:** it says that only the files were copied, followed by the number of files and a rough token estimate, e.g. `Files copied to clipboard (files only: no AI instructions or project info). 3 file(s), ~1.2K token(s).`
 - **Nothing matches:** you get an error and your clipboard is left untouched, so an empty box never overwrites what you had copied.
 
-<a id="executing-blocks"></a>
-
-### Running blocks
+# Running blocks
 
 <a id="block-parsing"></a>
 
-#### What blocks accept
+## What blocks accept
 
 Execute accepts either a plain block or one wrapped in a Markdown code fence:
 
@@ -348,7 +292,7 @@ Execute accepts either a plain block or one wrapped in a Markdown code fence:
 
 <a id="read-blocks"></a>
 
-#### Read blocks: letting the chatbot see more context
+## Read blocks: letting the chatbot see more context
 
 If the chatbot needs to see more of the project mid-conversation — whether that's reading a few more files in full, asking for a file's outline before reading parts of it, peeking at specific line ranges, or searching for something — it writes a `block-type: read` block as part of its reply, following the rules baked into the "AI instructions" section.
 
@@ -374,11 +318,11 @@ ls -R docs
 
 <a id="edit-blocks"></a>
 
-#### Write blocks: applying changes
+## Write blocks: applying changes
 
 When clipboard watching is started and a `block-type: write` block is copied, ReptClip sends its body through the Search/Replace pipeline and applies the changes to your files. The changes can edit, create, delete, move, and rename files in your project.
 
-Every apply is validated, previewed, and checkpointed — see [Safe writes](#safe-writes), [Reviewing changes](#review), and [Undo and redo](#undo-redo).
+Every apply is validated, previewed, and checkpointed.
 
 **Partial apply: one bad command doesn't cancel the rest.** If a command in the block can't be applied, ReptClip skips it, applies every other command, and tells you about the skipped ones. This is on by default; turn it off with `reptclip.collectFailedCommands`. A command is skipped when its own content is the problem: a SEARCH that finds no match, a delete, move or clear on a file that is missing or conflicts, or an edit to a file the same block already deleted. Safety refusals still cancel the whole block (see [Safe writes](#safe-writes)), and if every command fails, nothing is applied.
 
@@ -416,26 +360,20 @@ to
 docs/draft.md
 ```
 
-<a id="output"></a>
-
-### Output destinations and token estimate
+# Output destinations and token estimate
 
 - **Clipboard:** `reptclip.copyToClipboard` (on by default) copies the generated context whenever **Context** runs or a read block produces output. If you only need output in a file, turn it off to make everything exclusive to the output file.
 - **Clipboard watcher:** Click **Start** in the panel, or **Initial Context** to start it automatically, to watch for newly copied `block-type: read` and `block-type: write` blocks; click **Stop** to pause it. Clipboard contents present when watching starts are ignored, and a block is not repeated. Read blocks run automatically; write blocks follow **ReptClip: Preview Before Apply** (`reptclip.previewBeforeApply`). Watching starts stopped each time VS Code opens.
 - **Output file:** specify a relative or absolute path in `reptclip.outputFile` (e.g. `out.md`) to also write the output to that file. Relative paths resolve against the workspace. A path outside the workspace is honored only when the setting comes from user settings; a workspace setting may only write inside the project. An empty value disables the file write.
 - **Rough token estimate:** after generating context via the "Context" button, copying files with Enter, or executing a read block, the status area shows a rough estimate of the output's token count (e.g. `~1.2K token(s)` or `~1.2M token(s)`), computed as characters divided by 4: a quick ballpark for how much of a chatbot's context window the output will use, not an exact count for any particular model's tokenizer.
 
-<a id="undo-redo"></a>
-
-### Undo and redo
+# Undo and redo
 
 Next to the status message, **Undo** and **Redo** buttons step backward and forward through your last 10 applied Write Blocks (each applied Write Block counts as one checkpoint). Undo restores every file touched by that Write Block to its exact pre-apply state, including recreating a file the Write Block deleted, or deleting one it created, and Redo reverses that. Both buttons are greyed out when there's nothing to step to. This history is separate from your regular per-file `Ctrl + Z` undo.
 
 The history is persisted per project (see [Project state](#project-state)) and protected against data loss (see [Safe history](#safe-history)).
 
-<a id="project-state"></a>
-
-### Project state: the .reptclip folder
+# Project state: the .reptclip folder
 
 **Run "ReptClip: Initialize Project" from the command palette to turn this on.** It creates a `.reptclip` folder in your project root and adds it to `.gitignore`. The first Write Block you apply in a project also creates the folder automatically (see [Reviewing changes](#review)).
 
@@ -453,49 +391,244 @@ A few things to know:
 - If you don't initialize, your settings still work during the session, but nothing is saved, and you lose undo/redo history as soon as VS Code reloads.
 - To disable this entirely, turn off `reptclip.storeProjectState`. Simply not initializing the project has the same effect — this setting is for when you already have a `.reptclip` folder in your project and want to make sure ReptClip never touches it.
 
-<a id="no-deps"></a>
-
-### Zero runtime dependencies
+# Zero runtime dependencies
 
 ReptClip has no runtime dependencies of its own: it doesn't need Git, `grep`, or anything else installed, and it works even without a `.git` folder (though without one there's nothing to scope the project to or revert to). All ignore-rule parsing, searching, and applying Write Blocks happen in-process.
 
-<a id="mcp"></a>
+<!--
+SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
+SPDX-License-Identifier: GPL-3.0-only
+-->
 
-### Connecting AI tools over MCP
+# ReptClip MCP server
 
-If your AI tool supports [MCP](https://modelcontextprotocol.io), it can work on the project directly instead of through the clipboard.
+ReptClip can run an [MCP](https://modelcontextprotocol.io) server so that an AI
+tool reads and (if you allow it) edits your project directly, without copying
+blocks through the clipboard. It is **off by default**.
 
-1. Click **MCP: off** in the VS Code status bar, then choose **Turn MCP on**. Or choose **Connect AI tool**, which starts the server if needed.
-2. Pick yours: Claude Desktop is set up for you, chatbot websites get a URL to add, and any other tool gets a config to paste.
-3. Choose whether the AI may edit files. Each edit opens as a diff and waits for your **Apply**.
+## Quick start
 
-The server is off by default, listens on your machine only, requires a secret token and is read-only until you enable `reptclip.mcp.allowWrites`. Changes open as a diff that you approve with **Apply** in the notification, and can be undone from the panel.
+1. Open your project in VS Code.
+2. Click **MCP: off** in the VS Code status bar and choose **Turn MCP on**.
+3. Click the status-bar item again, choose **Connect AI tool**, and pick your tool. This also starts the server if needed.
 
-See **[docs/mcp.md](./docs/mcp.md)** for step-by-step guides per tool, the tool list, safety details and troubleshooting.
+| Tool                                            | What happens                                                                    |
+| ----------------------------------------------- | ------------------------------------------------------------------------------- |
+| Chatbot website (like Claude.ai or chatgpt.com) | Make the port public in VS Code and get a URL to add                            |
+| Claude Desktop                                  | Its config file is updated for you (needs Node.js 18+). Quit and reopen the app |
+| Another tool                                    | The config is copied; paste it into that tool's MCP settings                    |
 
-<a id="safety"></a>
+See [Web apps](#web-apps) before connecting a website.
+
+Automatic setup changes only the `reptclip` entry, backs the file up as
+`<name>.reptclip-backup`, and leaves a file it cannot parse untouched. The same
+setup is available as **ReptClip: Connect AI Tool (MCP)**.
+
+To set a tool up by hand, run **ReptClip: Copy MCP Client Config**.
+
+Click the **MCP: on/off** status-bar item to connect a tool, copy its config,
+start or stop the server, or replace the token.
+
+| Client kind                                     | Choose                    | Needs                            |
+| ----------------------------------------------- | ------------------------- | -------------------------------- |
+| Desktop apps that start a local program         | **Stdio**                 | Node.js 18 or newer on your PATH |
+| Editors and tools that accept a URL and headers | **HTTP**                  | nothing else                     |
+| Web chat apps                                   | see [Web apps](#web-apps) | a tunnel you run                 |
+
+Config file layouts differ between clients. The copied JSON uses the common
+`mcpServers` shape; adjust the outer keys if your client documents another.
+
+## Connection guides
+
+Start with **MCP: off** in the status bar, then choose **Connect AI tool**.
+
+### Claude Desktop app
+
+1. Install the app from claude.ai/download, open it once and sign in.
+2. **Connect AI tool** → **Claude Desktop app** → allow editing if you want it.
+3. Quit Claude completely (tray icon → Quit) and open it again.
+4. Ask: "List my project files with reptclip."
+
+If VS Code says the app was not found, the app has not been opened yet, or this
+window is remote (WSL, SSH). Use **Another tool (copy config)** instead.
+
+### Chatbot website (like Claude.ai or chatgpt.com)
+
+Nothing to install, but the project becomes reachable from the internet.
+
+1. **Connect AI tool** → **Connect to a chatbot website (like Claude.ai or
+   chatgpt.com)**.
+2. In the **Ports** tab: **Forward a Port** → `39277` → right-click it → **Port
+   Visibility → Public**. Paste the forwarded address when asked.
+3. The MCP URL is copied. In your chatbot, add a custom MCP connector/server,
+   paste the URL, and choose **no authentication**.
+   If you already added the same URL, you do not need to add it again. Update
+   the connector only if the public tunnel URL changes or you reset the MCP
+   access token. It works while the MCP server and port forwarding are active.
+4. When finished, stop forwarding and run **Reset MCP Access Token**.
+
+The same URL setup works with other chatbot websites that support MCP over
+Streamable HTTP and accept a URL without separate authentication. Some plans
+do not offer custom connectors; see [Web apps](#web-apps).
+
+### Cursor or any other tool
+
+Choose **Another tool (copy config)** in **Connect AI tool**, or run
+**ReptClip: Copy MCP Client Config**. For Cursor, choose **HTTP** and paste the
+copied config into Cursor's MCP settings. Other tools can use **Stdio** or
+**HTTP**, depending on what they support.
+
+### Editing
+
+Editing is off until you allow it in **Connect AI tool** or turn on
+`reptclip.mcp.allowWrites`. Each change then opens as a diff in VS Code: click
+**Apply** in the notification. The AI tool waits for you, so reconnect it after
+turning editing on and keep an eye on VS Code.
+
+You can also type into the proposed side of the diff before you click Apply. The
+AI tool is told that you changed it, so it reads the file again before editing
+further. Unlike clipboard-watched Write Blocks, a failed edit is not skipped
+(`reptclip.collectFailedCommands` does not apply here): the whole change is
+refused and the AI is told why, so it can try again.
+
+## Tools
+
+| Tool               | What it does                                                               |
+| ------------------ | -------------------------------------------------------------------------- |
+| `project_overview` | File tree with line counts, `REPTCLIP.md` instructions, skills             |
+| `list_files`       | Files and folders, optionally recursive                                    |
+| `read_file`        | A whole file or a line range                                               |
+| `outline_file`     | Symbols with line numbers                                                  |
+| `search`           | Regular expression or plain text search                                    |
+| `apply_changes`    | Search/Replace edits, create, delete, move. Only listed when writes are on |
+
+Results longer than 200,000 characters are cut, with a note saying so.
 
 ## Safety
 
-Reads and writes flow through the same guarded pipelines. The guarantees below are grouped by what they protect: the file scope, reads and searches, secrets, writes, your review of changes, and your history.
+- **Local only.** The server listens on `127.0.0.1`.
+- **Token.** Every request needs a random 256-bit token, kept in VS Code's
+  secret storage. **Reset access token** replaces it but does not update client
+  settings; update the URL or config in each AI tool afterward.
+- **Web pages are refused.** Requests with an unknown `Host` or `Origin` header
+  are rejected, which blocks DNS rebinding.
+- **Same file rules as the panel.** Files excluded by `.gitignore` or
+  `.reptclipignore`, `.git`, `.reptclip` and paths outside the project are
+  unreachable. The exception is `reptclip.overrideGitignore`: when it is on, a
+  `.reptclipignore` negation can make a Git-ignored file readable over MCP, as
+  in the panel. `.git`, `.reptclip` and paths outside the project stay blocked
+  either way.
+- **Secrets.** Text that looks like a credential is only sent after you allow it
+  (`reptclip.warnOnSecrets`).
+- **Read-only until you say otherwise** (`reptclip.mcp.allowWrites`).
+  **Connect AI tool** asks whether to allow editing, and turns on
+  `reptclip.mcp.requireApproval` when you say yes. A diff that nobody answers
+  within 10 minutes is dropped.
+- **You approve changes.** With `reptclip.mcp.requireApproval` (default), each
+  change opens as a diff. Click **Apply** or **Reject** in the notification, or close
+  the diff to reject. Deletes, moves and ignore-file edits ask once more.
+- **Undo works.** MCP changes go on the panel's Undo history.
+- **No surprise settings.** All `reptclip.mcp.*` settings are user settings; a
+  cloned repository cannot turn the server or writing on.
 
-<a id="file-scope"></a>
+Turning approval off lets a model change files unattended. File contents can
+contain text written to trick a model, so keep approval on unless you trust both
+the project and the tool. Even with approval off, `.vscode/`, `.github/`,
+`.husky/`, `.devcontainer` and `*.code-workspace` cannot be changed, because
+they can run commands. Other files, such as `package.json` scripts, can too:
+review what changed.
 
-### What ReptClip may touch
+## Web apps
+
+A web app runs on someone else's servers and cannot reach `127.0.0.1`. You would
+have to publish the port with a tunnel, which **exposes your project to the
+internet**, protected by the token only.
+
+**Connect AI tool** walks you through it: forward port `39277` in VS Code's
+**Ports** view, set its visibility to **Public**, and paste the forwarded
+address. It then adds the hostname to `reptclip.mcp.allowedHosts`, turns on
+`reptclip.mcp.allowTokenInUrl` and copies the link to add in the web app.
+
+Any other HTTPS tunnel works too. URLs tend to be logged, so when you are done
+stop forwarding the port and run **ReptClip: Reset MCP Access Token**.
+
+Some web apps accept only OAuth sign-in, which this server does not implement,
+and several limit custom MCP servers by plan. Check your app's documentation.
+This path has not been tested against any particular web app.
+
+For browser-based tools running on your own machine, add their origin (for
+example `http://localhost:6274`) to `reptclip.mcp.allowedOrigins`.
+
+## Troubleshooting
+
+| Symptom                       | Fix                                                                                                                                                  |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "port is in use"              | Another window runs the server. Stop it, or change `reptclip.mcp.port` and copy the config again.                                                    |
+| `401`                         | The token changed. Copy the config again.                                                                                                            |
+| `403 Host not allowed`        | Add the hostname to `reptclip.mcp.allowedHosts`.                                                                                                     |
+| `403 Origin not allowed`      | Add the origin to `reptclip.mcp.allowedOrigins`.                                                                                                     |
+| "Cannot reach ReptClip"       | The server is not running in VS Code.                                                                                                                |
+| The AI rewrites a whole file  | The notification says "REPLACE THE WHOLE FILE": choose **Reject**. A failed edit now tells the AI to re-read the file and retry with a smaller edit. |
+| No `apply_changes` tool       | Turn on `reptclip.mcp.allowWrites`, then reconnect the client.                                                                                       |
+| Write times out in the client | The client stopped waiting before you approved. Raise its tool timeout and retry.                                                                    |
+
+One window serves one folder. In a multi-root workspace you are asked which one
+(auto-start picks the first).
+
+## Settings
+
+All are user settings. `allowWrites` and `requireApproval` apply to the next
+request. Changing `port`, `allowedHosts`, `allowedOrigins` or `allowTokenInUrl`
+restarts a running server.
+
+| Setting                        | Default | What it does                                            |
+| ------------------------------ | ------- | ------------------------------------------------------- |
+| `reptclip.mcp.autoStart`       | `false` | Start the server when VS Code opens a folder.           |
+| `reptclip.mcp.port`            | `39277` | Local port of the server.                               |
+| `reptclip.mcp.allowWrites`     | `false` | Let the AI tool change files.                           |
+| `reptclip.mcp.requireApproval` | `true`  | Show every change as a diff that you approve.           |
+| `reptclip.mcp.allowedHosts`    | `[]`    | Extra `Host` values to accept, such as a tunnel's name. |
+| `reptclip.mcp.allowedOrigins`  | `[]`    | Browser origins allowed to call the server.             |
+| `reptclip.mcp.allowTokenInUrl` | `false` | Also accept the token inside the URL (for web apps).    |
+
+## For contributors
+
+```
+AI tool ──HTTP──────────────▶ core/mcp/httpServer.ts   security checks, transport
+AI tool ──stdio─▶ mcp-stdio.ts ┘        │
+                                core/mcp/protocol.ts   JSON-RPC, protocol versions
+                                core/mcp/tools.ts      tool schemas and validation
+                                        │
+                                panel/mcp/backend.ts   dialogs, approval, Undo
+                                        │
+                        the same read and write pipelines used by clipboard watching
+```
+
+`panel/mcp/controller.ts` owns the commands and token,
+`panel/mcp/connect.ts` the guided setup, and `core/mcp/clientConfig.ts` the
+safe editing of other apps' config files. Everything
+under `core/` is free of `vscode` imports.
+
+The server speaks protocol `2026-07-28` (stateless) and the earlier
+`initialize`-based versions back to `2024-11-05` over Streamable HTTP and stdio
+(not the old HTTP+SSE transport). It is written without the official SDK because
+that needs Node 20, while the oldest supported VS Code runs Node 18; the tests
+check it against the official client.
+
+Rules when adding a tool: never read or write a file directly, reuse the guarded
+pipelines; validate every argument; give every dialog a timeout that means "no".
+
+# What ReptClip may touch
 
 **ReptClip only touches the files tracked by Git.** Anything your `.gitignore` files (at any depth) exclude is completely off-limits — for reading, searching, writing, creating, deleting, whatever. A `.reptclipignore` file (same syntax, works the same way) lets you exclude additional files on top of that, and a negation in it can only re-include files git does not ignore — unless you opt in to the [override](#override-gitignore). So if anything does go wrong anyway, you can revert to the last commit.
 
-**Only files not excluded by the supported ignore sources are ever considered.** Rules are layered the way git does: `$GIT_COMMON_DIR/info/exclude` (scoped to the repository root, including a linked worktree's common dir) first, then every `.gitignore` and `.reptclipignore` from the repository root down to each directory, with deeper files taking precedence and negation (`!pattern`) honoured per directory. This applies even when the panel is opened on a subdirectory: the file walk itself starts from the real, symlink-resolved repository root (so a symlinked or junctioned parent still finds the repo above it), and rules are inherited from there. `core.ignorecase` is read from the repository's git config, or, if it isn't set, detected by probing the filesystem itself; symlinks are never followed during the walk, and a `.gitignore`/`.reptclipignore` that is itself a symlink is skipped, matching git's own behaviour.
+**Only files not excluded by the supported ignore sources are ever considered.** Rules are layered the way git does: `$GIT_COMMON_DIR/info/exclude` (scoped to the repository root, including a linked worktree's common dir) first, then every `.gitignore` and `.reptclipignore` from the repository root down to each directory, with deeper files taking precedence and negation (`!pattern`) honoured per directory. This applies even when the panel is opened on a subdirectory: the file walk itself starts from the real, symlink-resolved repository root (so a symlinked or junctioned parent still finds the repo above it), and rules are inherited from there. `core.ignorecase` is read from the repository's git config, or, if it isn't set, detected by probing the filesystem itself; symlinks are never followed during the walk, and a `.gitignore`/`.reptclipignore` that is itself a symlink is skipped, matching git's own behaviour. **Two git sources are deliberately not read:** `core.excludesFile` and `include.path`. A file ignored only through one of those is still considered, so don't rely on a global excludes file alone. **`.git` and `.reptclip` are always excluded, at any depth.** Regardless of `.gitignore` content, `.git` is always excluded — not just a top-level `.git` folder, but a nested one too (e.g. inside a submodule). ReptClip's own `.reptclip` state folder is treated the same way: it is never listed, searched, attached or read into the context, at any depth, and no ignore file can re-include it. **`.gitignore` (or `.reptclipignore`) is a noise filter, not a secret filter.** A `.env` or key file that isn't listed there is embedded verbatim and ends up in the chatbot and on the clipboard. Keep secrets ignored, or name them in **Files to exclude** (see also [Secret detection](#secret-detection)). Opening the panel on a folder that git itself ignores gives an empty file list, since git wouldn't track files there either — unless the override is on and a `.reptclipignore` negation re-includes it. >>>>>>> REPLACE docs/features/override-gitignore.md <<<<<<< SEARCH ======= # Opt-in: letting .reptclipignore reclaim git-ignored files `reptclip.overrideGitignore` (per folder, off by default) makes a `.reptclipignore` negation (`!`) win over `.gitignore` at the same or a deeper directory, so a local config or a build artifact can be pulled into the context without editing `.gitignore`. The usual git limits still apply: - A negation cannot reach inside an excluded directory (`secrets/` plus `!secrets/public.txt` stays excluded; re-include the directory itself first, the way git's `/*`, `!/foo`, `/foo/*` recipe does). - A deeper `.gitignore` still beats a shallower negation. - The application file keeps the last word: enabling the override never lets a `.gitignore` negation un-hide something `.reptclipignore` excludes — the setting only works in the other direction, from the application file to git. - A line that is only `!` is not a rule in either file, matching git (the `ignore` parser would otherwise treat it as "negate everything"). A line that starts with a space (` !`) is a pattern for a file whose name starts that way and is kept. Two caveats: - The setting is declared per folder, but the reads use the workspace configuration without a resource URI (the same way the extension's other settings are read), so in a multi-root window every folder uses the first folder's value. - The override is read-only. It changes what "Context" and `block-type: read` blocks may read; an Write Block still cannot write a file the repository ignores. >>>>>>> REPLACE docs/features/safe-reads.md <<<<<<< SEARCH ======= # Safe reads and searches - **Every embedded file passes through one shared "embedding guard," with no way around it.** Absolute paths, and paths resolving outside the project root, are rejected; a symlink inside the project pointing outside it (or to an ignored file, or into `.git`) is rejected based on where it actually resolves, not its lexical name. This is the single chokepoint every file read passes through, so no individual feature and no hand-written path list can bypass it. - **Read blocks use the same guarded pipeline as context generation.** A `block-type: read` block uses the same `.gitignore` enforcement, size/binary guards, and Markdown builder as context generation, so there is no separate implementation for it to slip through. A `block-type: write` block is routed to the Search/Replace pipeline instead. - **Oversized, binary, and non-UTF-8 files are skipped automatically.** They are replaced by a descriptive placeholder in the output (limit: 1 MB; binaries detected via NUL-byte sniffing, legacy encodings rejected instead of pasted as ``). They still appear in the project info listing without a line count. Up to 32 files are read, or line-counted, concurrently. - **Embedded file content can't break out of its own code fence.** Each file's fence is made one backtick longer than the longest backtick run already inside that file, so a file's own content can never prematurely close the section it's embedded in. - **Search patterns are sandboxed.** A pattern shaped for catastrophic backtracking (e.g. `(a+)+`) is refused outright before it runs, and every search batch executes inside an isolated, time-boxed sandbox, so even an unexpected runaway pattern is forcibly stopped instead of freezing the editor. Every match is also re-checked through the same embedding guard, re-validated as proper UTF-8, and dropped if its matched line contains a NUL byte. - **A slow search gets a second chance before it fails.** Rather than one uninterruptible call against the full 15-second bound (`reptclip.searchTimeout`), the search is split into batches by combined file size (`reptclip.searchBatchSize`), and only the current batch is held against however much of that bound is left. If the deadline is reached, you're asked whether to continue; accepting doubles the remaining time and picks up from that same batch, keeping every earlier batch's results, while declining ends the search with the same error as before. >>>>>>> REPLACE  docs/features/secret-detection.md <<<<<<< SEARCH ======= # Secret detection: text that looks like a secret asks before it is copied  Context and `block-type: read`results are built from your project, and the clipboard is how they reach a chat. Before that copy, ReptClip scans the text it is about to send for common credential shapes: private-key blocks, AWS/GitHub/Slack/Stripe/Google/OpenAI-style tokens, JWTs and bearer tokens, connection URLs with a password, and`KEY=…`/`password: "…"`assignments whose value looks real.  If something matches, a dialog names the file and the kind of secret (never the value) and asks before copying. **Cancel** leaves the clipboard and the output file untouched. The prompt covers both destinations: the clipboard and a file written with`reptclip.outputFile`. Placeholders such as `your-key`, `${TOKEN}`and`changeme`are ignored.`reptclip.warnOnSecrets` turns the prompt off entirely for the user; a value supplied by a workspace can turn it on but never off.
 
-**Two git sources are deliberately not read:** `core.excludesFile` and `include.path`. A file ignored only through one of those is still considered, so don't rely on a global excludes file alone.
+The scan does not trust the fences to decide whether to look: every line is checked except a real section heading and the fence lines themselves, so an unbalanced fence in a custom AI instructions example cannot hide the file bodies after it. A `## comment` line inside a file body is content, not a heading, and is checked like any other line. Fences only decide which section a match is reported under; if that state is wrong, the match is still reported, under the previous section.
 
-**`.git` and `.reptclip` are always excluded, at any depth.** Regardless of `.gitignore` content, `.git` is always excluded — not just a top-level `.git` folder, but a nested one too (e.g. inside a submodule). ReptClip's own `.reptclip` state folder is treated the same way: it is never listed, searched, attached or read into the context, at any depth, and no ignore file can re-include it.
+The scan is a heuristic, not a guarantee: it knows the shapes listed above, and a credential in an unusual format can still pass. It also errs toward silence: an unquoted YAML value (`password: abcd1234efgh5678`) and a bearer token without a digit are not flagged, and only values with a digit are treated as secrets.
 
-**`.gitignore` (or `.reptclipignore`) is a noise filter, not a secret filter.** A `.env` or key file that isn't listed there is embedded verbatim and ends up in the chatbot and on the clipboard. Keep secrets ignored, or name them in **Files to exclude** (see also [Secret detection](#secret-detection)). Opening the panel on a folder that git itself ignores gives an empty file list, since git wouldn't track files there either — unless the override is on and a `.reptclipignore` negation re-includes it.
-
-<a id="override-gitignore"></a>
-
-### Opt-in: letting .reptclipignore reclaim git-ignored files
+# Opt-in: letting .reptclipignore reclaim git-ignored files
 
 `reptclip.overrideGitignore` (per folder, off by default) makes a `.reptclipignore` negation (`!`) win over `.gitignore` at the same or a deeper directory, so a local config or a build artifact can be pulled into the context without editing `.gitignore`.
 
@@ -511,9 +644,7 @@ Two caveats:
 - The setting is declared per folder, but the reads use the workspace configuration without a resource URI (the same way the extension's other settings are read), so in a multi-root window every folder uses the first folder's value.
 - The override is read-only. It changes what "Context" and `block-type: read` blocks may read; an Write Block still cannot write a file the repository ignores.
 
-<a id="safe-reads"></a>
-
-### Safe reads and searches
+# Safe reads and searches
 
 - **Every embedded file passes through one shared "embedding guard," with no way around it.** Absolute paths, and paths resolving outside the project root, are rejected; a symlink inside the project pointing outside it (or to an ignored file, or into `.git`) is rejected based on where it actually resolves, not its lexical name. This is the single chokepoint every file read passes through, so no individual feature and no hand-written path list can bypass it.
 - **Read blocks use the same guarded pipeline as context generation.** A `block-type: read` block uses the same `.gitignore` enforcement, size/binary guards, and Markdown builder as context generation, so there is no separate implementation for it to slip through. A `block-type: write` block is routed to the Search/Replace pipeline instead.
@@ -522,9 +653,7 @@ Two caveats:
 - **Search patterns are sandboxed.** A pattern shaped for catastrophic backtracking (e.g. `(a+)+`) is refused outright before it runs, and every search batch executes inside an isolated, time-boxed sandbox, so even an unexpected runaway pattern is forcibly stopped instead of freezing the editor. Every match is also re-checked through the same embedding guard, re-validated as proper UTF-8, and dropped if its matched line contains a NUL byte.
 - **A slow search gets a second chance before it fails.** Rather than one uninterruptible call against the full 15-second bound (`reptclip.searchTimeout`), the search is split into batches by combined file size (`reptclip.searchBatchSize`), and only the current batch is held against however much of that bound is left. If the deadline is reached, you're asked whether to continue; accepting doubles the remaining time and picks up from that same batch, keeping every earlier batch's results, while declining ends the search with the same error as before.
 
-<a id="secret-detection"></a>
-
-### Secret detection: text that looks like a secret asks before it is copied
+# Secret detection: text that looks like a secret asks before it is copied
 
 Context and `block-type: read` results are built from your project, and the clipboard is how they reach a chat. Before that copy, ReptClip scans the text it is about to send for common credential shapes: private-key blocks, AWS/GitHub/Slack/Stripe/Google/OpenAI-style tokens, JWTs and bearer tokens, connection URLs with a password, and `KEY=…` / `password: "…"` assignments whose value looks real.
 
@@ -534,13 +663,11 @@ The scan does not trust the fences to decide whether to look: every line is chec
 
 The scan is a heuristic, not a guarantee: it knows the shapes listed above, and a credential in an unusual format can still pass. It also errs toward silence: an unquoted YAML value (`password: abcd1234efgh5678`) and a bearer token without a digit are not flagged, and only values with a digit are treated as secrets.
 
-<a id="safe-writes"></a>
-
-### Safe writes
+# Safe writes
 
 <a id="write-validation"></a>
 
-#### Validation and matching
+## Validation and matching
 
 - **The watcher processes a copied block once.** It reads the full clipboard contents, including the `block-type` header, after detecting a new clipboard value. Contents already present when you click **Start** are ignored.
 - **A command that can't be applied is skipped, not fatal.** By default (`reptclip.collectFailedCommands`), a command that fails on its own content (a SEARCH with no match, a delete, move or clear on a missing or conflicting file, an edit after a delete) is skipped and reported back, while the other commands are applied. Safety refusals are never skipped: a path excluded by `.gitignore` or outside the project, or a confirmation you decline, still cancels the entire Write Block. If every command fails, nothing is applied and you get an error message stating the reason. Set `reptclip.collectFailedCommands` to `false` to get the old all-or-nothing behavior, where any failing command cancels the whole block.
@@ -550,7 +677,7 @@ The scan is a heuristic, not a guarantee: it knows the shapes listed above, and 
 
 <a id="write-paths"></a>
 
-#### Paths that are refused
+## Paths that are refused
 
 - **An Write Block can only write files that aren't gitignored.** This is enforced by the exact same guard that governs reading, so whatever is off-limits for context (including `.gitignore` and `$GIT_DIR/info/exclude`) is off-limits for Write Blocks too, including through a symlink or junction. This has no override: if a path is ignored, writing it is refused outright.
 - **`.git` is always refused.** At any depth, regardless of `.gitignore` content. Git executes content from there (hooks, aliases, `core.fsmonitor`), so an Write Block must never be able to write to it. The `.reptclip` state folder is refused the same way (also through a symlink or junction), so a chatbot cannot tamper with the saved panel state or the "already applied" hash.
@@ -558,45 +685,19 @@ The scan is a heuristic, not a guarantee: it knows the shapes listed above, and 
 - **An Write Block path must stay inside the workspace, even through symlinks and junctions.** Paths are resolved with `fs.realpath` before anything is written, including dangling links, and resolved again immediately before the edit, so a directory swapped for a link while a dialog is open cannot carry the write outside.
 - **Hard links are no shortcut.** They are not followed as paths (they are one file under two names); instead, an Write Block refuses to edit any existing file that has another hard-link name, because the write would silently change every one of them — so a link to `.git/config` or an ignored `.env` cannot be rewritten through an innocent-looking path.
 
-<a id="write-consistency"></a>
+# Safe history
 
-#### Consistency with your editor
+- **Undo and Redo check for changes you'd lose first.** If a touched file has changed on disk since the checkpoint was recorded (edited elsewhere, or by another tool), you're warned before it gets overwritten, and declining leaves the checkpoint untouched so you can retry later. Dirty, unsaved editor buffers are also taken into account, the same way a Write Block apply does.
+- **A failed Undo or Redo doesn't cost you the checkpoint.** If something goes wrong partway through, the checkpoint is put back onto its stack before the error surfaces, so you can simply try again without losing history.
+- **Applying a new Write Block clears the redo stack.** This works the same way it would in any other editor: once you make a new change, the old "redo" path no longer applies.
+
+## Consistency with your editor
 
 - **Dirty editor buffers win over the disk copy.** If a file is open with unsaved changes, matching and the checkpoint use the buffer, so a block that only exists in the editor is found and the unrelated unsaved lines are kept. Nothing is matched against a stale copy anymore.
 - **If a file changes underneath while the Write Block is being prepared** — you keep typing, or something else edits it — the apply aborts harmlessly instead of writing over stale content, with a message asking you to update and copy the block again. This is checked more than once, right up to the moment of the final write.
 - **Inserted lines follow the file's line endings.** A single-line SEARCH used to leave LF lines inside a CRLF file; the replacement is now converted to whichever convention the matched region (or the file) uses.
 - **Every change lands as one atomic edit.** All creates, edits, and deletions in an Write Block are committed together as a single VS Code workspace edit, so you never end up with only some of the files updated.
 - **Apply, Undo, and Redo can't interleave.** All three are queued behind the same per-project lock (keyed to the repository root), so two clicks, or an apply racing an undo, can never partially overlap and silently drop one of the edits. The queue and history live in the current VS Code window; a second window on the same folder keeps its own.
-
-<a id="review"></a>
-
-### Reviewing changes: the diff preview and confirmations
-
-**The Write Block is shown as a diff before it is applied.** Every write block opens the prepared changes in VS Code's diff editor instead of writing them. The proposal is a virtual document, so nothing on disk changes until you press **Apply**; closing the diff tab discards it. While the preview is open, the panel's **Initial Context** button changes to **Apply**, and the status line says _Click "Apply" to accept the changes. Close the preview to discard. Set "reptclip.previewBeforeApply" to "never" in settings to stop showing this._ When the panel is hidden, the status-bar entry opens the same decision, and there is no notification. A preview stays open until you decide: closing its tab, clicking Apply or Cancel, or closing VS Code are what end it — there is no timeout.
-
-**The proposed changes are editable.** The "after" side of the diff is a normal, editable document, not a read-only preview — you can correct a line, tweak a value, or rewrite part of a file before deciding. Whatever you've typed when you click **Apply** is what gets written, not the chatbot's original text; the clipboard summary afterward names which files you edited (_Edited in the preview before applying: ..._), so a chatbot reading that summary back knows its proposal was changed by hand. Clicking **Apply** or closing the preview tab closes the diff editor for you — including a copy of the "after" document you may have split into its own tab — so nothing is left open pointing at a proposal that no longer exists.
-
-**Skipped commands are flagged while you review.** If some commands in the block failed (see [Write blocks](#edit-blocks)), the status-bar entry and its tooltip say how many, and that they will be copied to the clipboard after applying. Cancelling the preview discards the whole apply, including the working commands.
-
-**Preview fallbacks.** If the editor cannot open the multi-file diff, only the first file is shown. If more than one file changes, a confirmation lists the files that were not shown and requires **Apply all** before anything is written. The delete/move confirmation always runs, whether every file was shown or only the first, so a file operation is never approved by the diff alone.
-
-**Preview modes.** Set **ReptClip: Preview Before Apply** (`reptclip.previewBeforeApply`) to `always` (the default) to review every write block, to `auto` to see the diff only for a fuzzy match, a delete or move, or a change to more than three files, or to `never` to apply immediately and rely on Undo. The same mode applies to every clipboard-watched write block. If a preview is shown, nothing is applied until you click **Apply**. If the diff cannot be opened at all, nothing is applied and the status says so.
-
-**First-write housekeeping.** The first write block applied in a project also creates the `.reptclip` state folder, so its preview additionally shows the `.gitignore` change that adds the `.reptclip/` entry (or creates `.gitignore`). That entry is ReptClip's own housekeeping: it does not count towards the `auto` file limit, it does not trigger the ignore-file confirmation, it is not included in the applied summary, and Undo does not revert it. If `.gitignore` already ignores `.reptclip/`, nothing is added. Nothing is created or added when `reptclip.storeProjectState` is off.
-
-**Deleting or moving ordinary files asks for confirmation first**, and the dialog lists the affected paths (up to eight, then a count). Set **ReptClip: Confirm Destructive Operations** (`reptclip.confirmDestructiveOperations`) to `false` to silence this ordinary delete/move/rename confirmation; that setting controls only the dialog, so the preview still runs. If one of those files changes while confirmation is open, the whole diff is cancelled instead of applying a stale plan. The preview does not replace this dialog: when a delete or move is previewed, the dialog still asks after you approve the diff.
-
-**Editing, creating, deleting, or moving a `.gitignore` or `.reptclipignore` file asks for confirmation first** — including when it is reached through a symlink or junction. Since changing one can un-ignore something previously protected (like `.env`), ReptClip won't apply such a change silently; you'll see a dialog explaining the risk before it goes through. A move into or out of an ignore file is always confirmed by this ignore-file dialog instead of the ordinary one, and its contents are read after that dialog. A hard link cannot be used as a shortcut either (see [Paths that are refused](#write-paths)). Undo and redo restore a state you already confirmed, so they do not ask again.
-
-<a id="safe-history"></a>
-
-### Safe history
-
-- **Undo and Redo check for changes you'd lose first.** If a touched file has changed on disk since the checkpoint was recorded (edited elsewhere, or by another tool), you're warned before it gets overwritten, and declining leaves the checkpoint untouched so you can retry later. Dirty, unsaved editor buffers are also taken into account, the same way a Write Block apply does.
-- **A failed Undo or Redo doesn't cost you the checkpoint.** If something goes wrong partway through, the checkpoint is put back onto its stack before the error surfaces, so you can simply try again without losing history.
-- **Applying a new Write Block clears the redo stack.** This works the same way it would in any other editor: once you make a new change, the old "redo" path no longer applies.
-
-<a id="settings"></a>
 
 ## Settings
 
@@ -638,27 +739,8 @@ The `default…` settings configure the default panel state used for any project
 | `reptclip.mcp.allowedOrigins`           | `[]`      | Browser origins allowed to call the server.                                                                                                                                                                                                                                                                                                                                                  |
 | `reptclip.mcp.allowTokenInUrl`          | `false`   | Also accept the token inside the URL.                                                                                                                                                                                                                                                                                                                                                        |
 
-<a id="faq"></a>
-
 ## Frequently Asked Questions (FAQs)
 
 **Q: Why can't I see the ReptClip tab in the bottom panel?**
 
 **A:** If there's not enough space to display all panel tabs, ReptClip may be hidden under the `...` menu. To keep it easily accessible, simply drag its tab to the beginning of the list. You can open the bottom panel using ``Ctrl + ` ``.
-
-<a id="behind-the-scenes"></a>
-
-## A little behind-the-scenes
-
-The video demos you see above were captured, edited, and exported using [GiffyPlus](https://github.com/effessdev/GiffyPlus), an all-in-one screen recording and video editing tool that I built myself, specifically for GitHub READMEs! Feel free to check it out!
-
-The screenshots above have GitHub-like borders. I added them using this website I built:
-
-- [Live website](https://effessdev.github.io/readme-img-border)
-- [GitHub repo](https://github.com/effessdev/readme-img-border)
-
-<a id="license"></a>
-
-## License
-
-ReptClip is licensed under **GPL-3.0-only**. See [LICENSE](./LICENSE) for the full license text.

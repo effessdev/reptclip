@@ -1,19 +1,33 @@
-# ReptClip
+# Getting started
 
-ReptClip is a VS Code extension that lets you read and edit project files through structured clipboard blocks with any chat LLM.
+Installing the extension adds a **ReptClip** tab to the bottom panel in VS Code.
 
-## Guides
+## Step 1: Click the "Initial Context" button
 
-- [MCP](mcp.md)
-- [Status and Output](status-and-output.md)
+This copies the initial context to the clipboard, and automatically starts watching the clipboard. By default, the initial context contains:
 
-## Internal
+1. **AI instructions**: Rules the chatbot must follow.
+2. **Project structure**: The project root directory name and relative file paths.
 
-- [Changelog Bot](internal/changelog-bot.md)
+## Step 2: Paste it into your chatbot, type the prompt, and hit Send
 
-## Local Preview
+The chatbot will give you a single code block.
 
-```bash
-pip install mkdocs-material
-mkdocs serve
-```
+## Step 3: Run the code block
+
+There are two types of blocks:
+
+1. **Read Blocks (starts with `block-type: read`)**: Reads files fully or partially and perform searches.
+2. **Write Blocks (starts with `block-type: write`)**: To Edit, create, delete, move, or rename files.
+
+To run it, simply copy it. ReptClip will automatically read it from the clipboard, runs it, and puts the output back to the clipboard. Paste it back to continue chatting.
+
+Write Blocks can be reviewed and modified before applying, and Undo and Redo are available for applied changes. Click **Stop** to pause clipboard watching.
+
+## ReptClip Paste Assist (Optional But Highly Recommended)
+
+With [ReptClip Paste Assist](https://github.com/effessdev/reptclip-paste-assist), all you have to do is simply **copy the code block**. It will detect reptclip output on your clipboard and sends it automatically on supported chatbot websites.
+
+## Official documentation website
+
+If you are reading this from the README, please go to [effessdev.github.io/reptclip](https://effessdev.github.io/reptclip/) for a much better experience.
