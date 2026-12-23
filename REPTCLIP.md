@@ -17,6 +17,10 @@ Verify that all edits preserve these invariants before finishing.
 
 CHANGELOG.md is automatically generated.
 
+### No README updates
+
+README.md is automatically generated from the docs contained in `docs/`. Update the docs instead.
+
 ### ReptClip Paste Assist browser extension
 
 This browser extension watches the clipboard. Whenever the clipboard content starts with the `TIP` defined in [clipboard.ts](./src/panel/clipboard.ts), it removes that tip, automatically pastes it into the chat box, and clears the clipboard.
