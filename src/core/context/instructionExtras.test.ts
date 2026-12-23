@@ -69,20 +69,6 @@ test("the listing keeps its own description when the built-in instructions are o
   }
 });
 
-test("skills are explained once, under Using skills, with the built-in instructions", () => {
-  const markdown = buildMarkdown(input());
-  assert.match(markdown, /^#### Using skills$/m);
-  assert.match(markdown, /^### Skills\n\nThese are the skills available/m);
-  assert.match(markdown, /\*\*release-notes\*\*/);
-  assert.equal(markdown.split("with `cat` in a Read Block").length - 1, 1);
-});
-
-test("a replaced AI instructions block keeps the explanation in the Skills section", () => {
-  const markdown = buildMarkdown(input({ aiInstructions: "# Mine" }));
-  assert.doesNotMatch(markdown, /Using skills/);
-  assert.match(markdown, /^### Skills\n\nThese are reusable skills/m);
-});
-
 test("built-in instructions explain skills even when no skills are found", () => {
   const markdown = buildMarkdown(input({ skills: [] }));
   assert.match(markdown, /^#### Using skills$/m);

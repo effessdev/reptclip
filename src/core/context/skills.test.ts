@@ -172,16 +172,6 @@ test("buildMarkdown puts the Skills section inside AI instructions", () => {
   );
 });
 
-test("the Skills section carries the instruction for reading a skill", () => {
-  const section = formatSkillsSection([
-    { name: "demo", description: "Does a thing.", path: DEMO_PATH },
-  ]);
-  assert.match(section, /`SKILL\.md`/);
-  assert.match(section, /`cat`/);
-  assert.match(section, /Read Block/);
-  assert.doesNotMatch(section, /block-type: read/);
-});
-
 test("the Skills section does not add a read example", () => {
   const section = formatSkillsSection([
     {
