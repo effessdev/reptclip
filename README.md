@@ -12,6 +12,8 @@ Paste your project as clean Markdown context into any free Chatbot, and let Rept
 
 <img width="1920" alt="Applying changes with ReptClip" src="https://github.com/user-attachments/assets/f21dfb4c-8186-4a14-8de4-68610f0a1f4e" />
 
+<!-- START_REPTCLIP_DOCUMENTATION -->
+
 ## Getting started
 
 Installing the extension adds a **ReptClip** tab to the bottom panel in VS Code.
