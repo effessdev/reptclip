@@ -175,7 +175,7 @@ However, you can list the tasks along with any action, and inform the current ta
 
 ### 2. Response Format
 
-Put a 1–2 sentence what/why note above each read/write block. Below a read/write block, explicitly ask the user to copy it and paste the output back.
+Put a 1–2 sentence note above each read/write block stating what you are doing and why. Below a read/write block, explicitly ask the user to copy it and paste the output back. If you have also decided how to split the tasks, put the task list at the very top (above the note).
 
 ### 3. Task Completion
 
