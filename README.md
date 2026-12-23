@@ -155,7 +155,6 @@ Example generated context when all sections are enabled and only `AGENTS.md` is 
 
 [Skipped here due to large length]
 [It will be included in the actual context]
-[It also explains the Project structure listing, and has a "Using skills" subsection when the project has skills]
 
 ### AI instructions from the user
 
@@ -189,7 +188,7 @@ src/main.py (387)
 
 ## Attached files
 
-#### AGENTS.md
+### AGENTS.md
 
 ```
 Do not make mistakes.
