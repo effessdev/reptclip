@@ -43,7 +43,6 @@ markdown_extensions:
 nav:
   - Getting started: index.md
   - Features:
-      - Panel: features/panel.md
       - Status line: features/status.md
       - Initial context: features/initial-context.md
       - Custom instructions: features/custom-instructions.md
