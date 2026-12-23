@@ -771,7 +771,7 @@ button#watchBtn {
 
 /* 10. Narrow panel breakpoint (media query) */
 
-@media (max-width: 550px) {
+@media (max-width: 400px) {
   body {
     padding: 8px 10px;
   }
@@ -884,13 +884,6 @@ button#watchBtn {
 
   .actions button#watchBtn {
     flex: 0 0 auto;
-    width: 100%;
-  }
-
-  /* Checkboxes stack top to bottom instead of running left to right. */
-  .actions .section.checkboxes {
-    flex-direction: column;
-    align-items: flex-start;
     width: 100%;
   }
 }
