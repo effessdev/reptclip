@@ -33,14 +33,14 @@ The chatbot will give you a single code block.
 
 There are two types of blocks:
 
-1. **Read Blocks (starts with `block-type: read`)**: Reads files fully or partially and perform searches.
+1. **Read Blocks (starts with `block-type: read`)**: Reads files fully or partially, outline files, and perform searches.
 2. **Write Blocks (starts with `block-type: write`)**: To Edit, create, delete, move, or rename files.
 
-To run it, simply copy it. ReptClip will automatically read it from the clipboard, runs it, and puts the output back to the clipboard. Paste it back to continue chatting.
+Copy the code block to run it. ReptClip will automatically read it from the clipboard, runs it, and puts the output back to the clipboard. Paste it back to continue chatting.
 
 Write Blocks can be reviewed and modified before applying, and Undo and Redo are available for applied changes. Click **Stop** to pause clipboard watching.
 
-## ReptClip Paste Assist (Optional, Highly Recommended)
+## Step 4: ReptClip Paste Assist (Optional, Highly Recommended)
 
 [ReptClip Paste Assist](https://github.com/effessdev/reptclip-paste-assist) browser extension detects ReptClip output on your clipboard and automatically pastes and submits it on supported chatbot sites.
 
@@ -61,35 +61,20 @@ No extra configuration required, just installing is enough.
 
 If you are reading this from the README, please go to [effessdev.github.io/reptclip](https://effessdev.github.io/reptclip/) for a much better experience.
 
-# The panel
+## Other key features
 
-Dock the ReptClip tab wherever it suits you: the bottom panel, the sidebar, or right below the Explorer — keeping ReptClip, your files, and the terminal all in view at the same time. The UI adapts to fit its location and takes a very minimal amount of space, especially when **Files** is turned off. To save space in the sidebar, the **Initial Context** button shortens to **Context**.
+1. **Zero dependencies:** not even Git
+2. **`.gitignore` aware:** the chatbot cannot read/write to ignored files
+3. **Customizable AI instructions:** via settings and `REPTCLIP.md`
+4. **Extend `.gitignore`:** ignore more files on top using `.reptclipignore` files
+5. **Responsive UI:** works on the panel, sidebar, below the explorer, etc.
+6. **Undo/redo:** for edit blocks
+7. **Strict and Lazy modes:** Lazy mode means fewer rounds, but more wasted tokens.
+8. **Persistent UI state:** run the initialize command from the command palette to store data in a `.reptclip` folder
+9. **Attach files:** Toggle the "Files" checkbox to show inputs with live suggestions and syntax highlighting
+10. **Saftey:** project boundary and link guards, embedding guard, secret scanning, etc.
 
-The panel consists of four kinds of controls:
-
-**Checkboxes**
-
-| Checkbox            | What it does                                                                                                                                                                                  |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **AI instructions** | Turn this on so the chatbot knows you are using ReptClip and responds accordingly.                                                                                                            |
-| **Project struct**  | Includes the project root directory name and relative paths of the project files, with line counts. When off while **AI instructions** is on, the section says it was turned off by the user. |
-| **Files**           | Shows the file inputs and includes the attached files in the context.                                                                                                                         |
-
-**Text boxes**
-
-- **Files to attach:** specify which files to include in the context — relative file paths or glob patterns to match multiple files. Syntax highlighting and suggestions are supported. Press Enter to copy only the matched files, or click **Initial Context** for the full initial context with those files attached.
-- **Files to exclude (hidden by default):** specify which files to remove from the attached files. Enable it with the `reptclip.showExcludeField` setting.
-
-**Buttons**
-
-| Button                              | What it does                                                                                                                                                                                                                                                                                 |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Initial Context / Apply**         | Copies the project context to your clipboard (and/or the output file). The dropdown button on its left picks the contex detail mode. While a Write Block diff preview is pending, this same button changes to **Apply** and accepts the proposed changes; closing the preview discards them. |
-| **Start / Stop**                    | Starts or pauses clipboard watching. While started, newly copied `block-type: read` and `block-type: write` blocks run automatically. The outline uses the same active-state border as **MCP: on**.                                                                                          |
-| **↶ (counterclockwise arrow icon)** | Undoes the last applied Write Block (supports up to the last 10 Write Blocks).                                                                                                                                                                                                               |
-| **↷ (clockwise arrow icon)**        | Redoes the last undone Write Block.                                                                                                                                                                                                                                                          |
-
-**Status** — displays status messages and errors beside the buttons, like the number of files attached or in the project info, rough token counts, and more.
+Continue reading to learn more about the features and safety measures.
 
 # The status line
 
@@ -382,9 +367,11 @@ docs/draft.md
 
 # Undo and redo
 
-Next to the status message, **Undo** and **Redo** buttons step backward and forward through your last 10 applied Write Blocks (each applied Write Block counts as one checkpoint). Undo restores every file touched by that Write Block to its exact pre-apply state, including recreating a file the Write Block deleted, or deleting one it created, and Redo reverses that. Both buttons are greyed out when there's nothing to step to. This history is separate from your regular per-file `Ctrl + Z` undo.
+Next to the status message, **Undo** and **Redo** step backward and forward through up to **10** checkpoints per project (each Write Block that modifies, creates, or deletes at least one file). Undo restores files to their pre-apply state—recreating deleted files or removing created ones—and Redo reverses that. Buttons disable when there is nothing to step to, and this history is separate from per-file `Ctrl + Z` / `Cmd + Z`.
 
-The history is persisted per project and protected against data loss.
+- **Stack behavior:** Applying a new Write Block clears Redo (no-op blocks don't), and partial failures after an edit still keep a recovery checkpoint. Hiding or reopening the panel keeps the session's stacks.
+- **Conflict prompts:** If files changed outside ReptClip or conflict with buffers, a confirmation warns before overwriting; cancelling keeps the checkpoint. Undoing also clears the "already applied" guard for that diff, and Redo restores it.
+- **Persistence (`.reptclip/undo-redo.json`):** With `reptclip.storeProjectState` enabled (default), history is kept in memory until `.reptclip` exists—created via **ReptClip: Initialize Project** (which adds `.reptclip/` to `.gitignore`) or when a Write Block prepares the folder—then saved and restored across restarts. With the setting off, history lasts only for the current session.
 
 # Project state: the .reptclip folder
 
