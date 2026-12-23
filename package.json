@@ -3,7 +3,7 @@
   "name": "reptclip-for-vscode",
   "displayName": "ReptClip - Turn Free Chatbots into Agents",
   "description": "Paste your project as clean Markdown context into any free Chatbot with your prompt. ReptClip executes its read/write requests when you copy its output!",
-  "version": "8.0.0",
+  "version": "8.0.1",
   "icon": "media/icon.png",
   "publisher": "effessdev",
   "private": true,

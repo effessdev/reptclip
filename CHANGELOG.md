@@ -2,6 +2,12 @@
 
 Selected highlights; dates are the tagged commits' dates. Directly linked commits are by [EffessDev](https://github.com/effessdev); PR authors are named below.
 
+## [v8.0.1](https://github.com/effessdev/reptclip-vscode/compare/v8.0.0...c722dd840aa4f24adcbf10a67bfb43640c5af56c) - 2026-12-23
+
+### Chore
+
+- remove grepts from comments and output
+
 ## [v8.0.0](https://github.com/effessdev/reptclip-vscode/compare/v7.0.0...2ddc8f587960a6b834441d11c85724a0b995de0d) - 2026-12-23
 
 ### Fixed
