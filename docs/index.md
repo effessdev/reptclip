@@ -48,9 +48,9 @@ If you are reading this from the README, please go to [effessdev.github.io/reptc
 ## Other key features
 
 1. **Zero dependencies:** not even Git
-2. **`.gitignore` aware:** the chatbot cannot read/write to ignored files
+2. **`.gitignore` aware:** the chatbot cannot read/write to ignored files, and more files can be ignored using `.reptclipignore`
 3. **Customizable AI instructions:** via settings and `REPTCLIP.md`
-4. **Extend `.gitignore`:** ignore more files on top using `.reptclipignore` files
+4. **Skills:** Add custom skills in a `.agent` folder
 5. **Responsive UI:** works on the panel, sidebar, below the explorer, etc.
 6. **Undo/redo:** for edit blocks
 7. **Strict and Lazy modes:** Lazy mode means fewer rounds, but more wasted tokens.
@@ -58,4 +58,4 @@ If you are reading this from the README, please go to [effessdev.github.io/reptc
 9. **Attach files:** Toggle the "Files" checkbox to show inputs with live suggestions and syntax highlighting
 10. **Saftey:** project boundary and link guards, embedding guard, secret scanning, etc.
 
-Continue reading to learn more about the features and safety measures.
+Continue reading to learn more about these features and others.

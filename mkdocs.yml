@@ -53,7 +53,6 @@ nav:
       - Undo and redo: features/undo-redo.md
       - Project state: features/project-state.md
       - Opt-in .gitignore override: features/override-gitignore.md
-      - Zero runtime dependencies: features/zero-runtime-dependencies.md
       - MCP: features/mcp.md
   - Safety:
       - What ReptClip may touch: safety/what-reptclip-may-touch.md
