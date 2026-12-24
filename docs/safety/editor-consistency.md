@@ -1,7 +1,23 @@
-## Consistency with your editor
+# Consistency with your editor
 
-- **Dirty editor buffers win over the disk copy.** If a file is open with unsaved changes, matching and the checkpoint use the buffer, so a block that only exists in the editor is found and the unrelated unsaved lines are kept. Nothing is matched against a stale copy anymore.
-- **If a file changes underneath while the Write Block is being prepared** — you keep typing, or something else edits it — the apply aborts harmlessly instead of writing over stale content, with a message asking you to update and copy the block again. This is checked more than once, right up to the moment of the final write.
-- **Inserted lines follow the file's line endings.** A single-line SEARCH used to leave LF lines inside a CRLF file; the replacement is now converted to whichever convention the matched region (or the file) uses.
-- **Every change lands as one atomic edit.** All creates, edits, and deletions in an Write Block are committed together as a single VS Code workspace edit, so you never end up with only some of the files updated.
-- **Apply, Undo, and Redo can't interleave.** All three are queued behind the same per-project lock (keyed to the repository root), so two clicks, or an apply racing an undo, can never partially overlap and silently drop one of the edits. The queue and history live in the current VS Code window; a second window on the same folder keeps its own.
+ReptClip coordinates Write Blocks, Undo, and Redo with open VS Code buffers and concurrent edits to avoid stale matches or partial writes.
+
+## Buffer precedence
+
+When a file is open with unsaved changes, the dirty buffer takes precedence over the disk copy for both matching and checkpoint capture. Blocks matching text that only exists in the editor are found, and unrelated unsaved edits are preserved.
+
+## Stale-write aborts
+
+If a file changes on disk or in the editor while a Write Block is being prepared, the apply aborts and prompts you to update and copy the block again. Checks run multiple times, including immediately before the final write.
+
+## Line-ending normalization
+
+Inserted lines match the line-ending convention of the matched region or file (preventing LF lines from being left inside CRLF files after single-line `SEARCH` replacements).
+
+## Atomic workspace edits
+
+Creates, edits, and deletions from a Write Block are committed together in a single VS Code workspace edit rather than leaving subsets of files updated.
+
+## Per-project operation queue
+
+Apply, Undo, and Redo share a per-project lock keyed to the repository root so overlapping actions cannot interleave or drop edits. Queue state and history are scoped to the current VS Code window; a second window on the same folder maintains its own.

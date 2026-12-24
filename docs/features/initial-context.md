@@ -1,20 +1,18 @@
 # Generating the initial context
 
-The generated context has the following sections, each of which can be toggled ON or OFF from the panel:
+The generated context has the following sections:
 
 - **AI instructions:**
-  - **AI instructions from ReptClip:** defines how to generate Read and Write blocks and other ReptClip tool-specific info. It also explains the **Project struct** listing when that section is on, and how to use skills (under `### Using skills`) when the project has any.
-  - **AI instructions from the user:** added via the `reptclip.additionalAiInstructions` setting.
+  - **AI instructions from ReptClip:** defines how to generate Read and Write blocks and other ReptClip tool-specific info. It also explains the "Project structure" section and how to use skills.
+  - **AI instructions from the user:** added via the `reptclip.additionalAiInstructions` setting. Omitted when that setting is empty. Headings are lowered to preserve hirearchy.
   - **Project-specific instructions from user:** Content of `REPTCLIP.md`, when present. `REPTCLIP.md` supports `@path/to/file.md` references relative to the project root. Headings are lowered to preserve hirearchy.
-  - **Skills:** Skills found in `.agent/skills/<name>/SKILL.md`, when present.
+  - **Skills:** Skills found in `.agent/skills/<name>/SKILL.md`.
 - **Project struct:**
-    1. The project root directory name.
-    2. A list of the relative file paths of all un-ignored files in the project.
+  1. The project root directory name.
+  2. A list of the relative file paths of all un-ignored files in the project.
 - **Attached files:** along with their relative paths.
 
-Unchecking the **AI instructions** checkbox removes the whole `# AI instructions` section from the initial context, including `REPTCLIP.md` and skills. If **Project struct** is also off, its section is omitted; if **Project struct** is off while **AI instructions** is on, `# Project structure` remains and says `Turned off by the user.` instead of listing project files. Unchecking **Files** hides the text areas to attach files and also ensures no files are attached. The explanation of the file listing normally lives in AI instructions; with AI instructions off, or replaced by `reptclip.aiInstructions`, it stays under `## Un-ignored files in the project`.
-
-Example generated context when all sections are enabled and only `AGENTS.md` is attached:
+Example generated context:
 
 ````markdown
 # Initial context

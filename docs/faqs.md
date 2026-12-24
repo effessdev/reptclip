@@ -1,4 +1,4 @@
-## Frequently Asked Questions (FAQs)
+# Frequently Asked Questions (FAQs)
 
 **Does ReptClip require Git installed or a `.git` folder?**
 

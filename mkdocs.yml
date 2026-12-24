@@ -49,9 +49,9 @@ nav:
       - Context detail modes: features/modes.md
       - Attaching files: features/attaching-files.md
       - Running blocks: features/running-blocks.md
-      - Output destinations and token estimate: features/output-destinations.md
+      - Writing output to a file: features/output-destinations.md
       - Undo and redo: features/undo-redo.md
-      - Project state: features/project-state.md
+      - Persisting ReptClip state: features/project-state.md
       - Opt-in .gitignore override: features/override-gitignore.md
       - MCP: features/mcp.md
   - Safety:

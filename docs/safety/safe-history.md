@@ -1,5 +1,18 @@
 # Safe history
 
-- **Undo and Redo check for changes you'd lose first.** If a touched file has changed on disk since the checkpoint was recorded (edited elsewhere, or by another tool), you're warned before it gets overwritten, and declining leaves the checkpoint untouched so you can retry later. Dirty, unsaved editor buffers are also taken into account, the same way a Write Block apply does.
-- **A failed Undo or Redo doesn't cost you the checkpoint.** If something goes wrong partway through, the checkpoint is put back onto its stack before the error surfaces, so you can simply try again without losing history.
-- **Applying a new Write Block clears the redo stack.** This works the same way it would in any other editor: once you make a new change, the old "redo" path no longer applies.
+Undo and Redo protect against accidental data loss and keep your checkpoint stacks consistent when an operation fails or is interrupted.
+
+## Pre-overwrite conflict checks
+
+Before applying an Undo or Redo, ReptClip checks whether any touched file would lose uncommitted changes:
+
+- **External disk changes:** If a file changed on disk since the checkpoint was recorded (edited elsewhere or by another tool), a warning appears before it is overwritten. Declining leaves the checkpoint untouched so you can retry later.
+- **Unsaved editor buffers:** Dirty, unsaved editor buffers are checked the same way they are during a Write Block apply.
+
+## Failure recovery
+
+If an Undo or Redo fails partway through, the checkpoint is restored to its stack before the error is shown. You can retry the operation without losing history.
+
+## Redo stack clearing
+
+Applying a new Write Block clears the redo stack, matching standard editor behavior: once a new change is applied, the previous redo path no longer applies.

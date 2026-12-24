@@ -1,4 +1,4 @@
-## Settings
+# Settings
 
 Open VS Code's Settings (`Ctrl+,` / `Cmd+,`) and search for **"ReptClip"** to configure the extension.
 

@@ -1,21 +1,46 @@
 # Safe writes
 
-<a id="write-validation"></a>
-
 ## Validation and matching
 
-- **The watcher processes a copied block once.** It reads the full clipboard contents, including the `block-type` header, after detecting a new clipboard value. Contents already present when you click **Start** are ignored.
-- **A command that can't be applied is skipped, not fatal.** By default (`reptclip.collectFailedCommands`), a command that fails on its own content (a SEARCH with no match, a delete, move or clear on a missing or conflicting file, an edit after a delete) is skipped and reported back, while the other commands are applied. Safety refusals are never skipped: a path excluded by `.gitignore` or outside the project, or a confirmation you decline, still cancels the entire Write Block. If every command fails, nothing is applied and you get an error message stating the reason. Set `reptclip.collectFailedCommands` to `false` to get the old all-or-nothing behavior, where any failing command cancels the whole block.
-- **SEARCH blocks support fuzzy matching.** They try an exact match first and only then fall back to tolerant matching: line-ending differences (CRLF/LF), trailing whitespace, shifted indentation, and tabs-vs-spaces. A unique match is still required at every level. The number of fuzzy SEARCH blocks (did not match the file byte-for-byte) will be displayed.
-- **A `=======` line in the REPLACE half asks for confirmation.** It usually means the parser read the second separator as the boundary and the intended SEARCH tail was folded into the replacement, so the Write Block would change more than intended. Split the block instead, or confirm to apply anyway.
-- **The last applied Write Block won't be silently re-applied.** When a copied write block has the same parsed SEARCH/REPLACE content as the last applied Write Block, ReptClip asks before re-applying. That hash is stored per project in `.reptclip/last-applied.json` (only the most recent one is remembered), so the check still holds after restarting VS Code; with `reptclip.storeProjectState` turned off, it is remembered only until VS Code reloads. When it matches, a confirmation dialog asks before re-applying, which you can accept to bypass the guard.
+### Single-pass clipboard watcher
 
-<a id="write-paths"></a>
+The watcher reads the full clipboard contents—including the `block-type` header—after detecting a new value, processing each copied block once. Contents already present when you click **Start** are ignored.
+
+### Partial failure handling
+
+By default (`reptclip.collectFailedCommands`), commands that fail on their own content are skipped and reported back while the remaining commands apply:
+
+- Content failures: a `SEARCH` block with no match, a delete, move, or clear on a missing or conflicting file, or an edit after a delete.
+- Safety refusals: never skipped. Paths excluded by `.gitignore` or outside the project, or confirmations you decline, cancel the entire Write Block.
+- All-failed blocks: nothing is applied, and an error message states the reason.
+
+Set `reptclip.collectFailedCommands` to `false` to restore all-or-nothing behavior, where any failing command cancels the block.
+
+### Fuzzy `SEARCH` matching
+
+`SEARCH` blocks try an exact match first, then fall back to tolerant matching:
+
+- Line-ending differences (CRLF/LF)
+- Trailing whitespace
+- Shifted indentation
+- Tabs versus spaces
+
+A unique match is still required at every level. The number of fuzzy `SEARCH` blocks that did not match byte-for-byte is displayed.
+
+### Ambiguous `REPLACE` separators
+
+If the `REPLACE` half contains a `=======` line, ReptClip asks for confirmation. That line usually indicates the parser treated a second separator as the boundary and folded the intended `SEARCH` tail into the replacement. Split the block, or confirm to apply anyway.
+
+### Duplicate-apply guard
+
+When a copied Write Block has the same parsed `SEARCH`/`REPLACE` content as the last applied block, ReptClip prompts before re-applying. The hash is stored per project in `.reptclip/last-applied.json` (only the most recent block is kept) so the check survives VS Code restarts; with `reptclip.storeProjectState` disabled, it lasts only until the window reloads. Accepting the confirmation bypasses the guard.
 
 ## Paths that are refused
 
-- **An Write Block can only write files that aren't gitignored.** This is enforced by the exact same guard that governs reading, so whatever is off-limits for context (including `.gitignore` and `$GIT_DIR/info/exclude`) is off-limits for Write Blocks too, including through a symlink or junction. This has no override: if a path is ignored, writing it is refused outright.
-- **`.git` is always refused.** At any depth, regardless of `.gitignore` content. Git executes content from there (hooks, aliases, `core.fsmonitor`), so an Write Block must never be able to write to it. The `.reptclip` state folder is refused the same way (also through a symlink or junction), so a chatbot cannot tamper with the saved panel state or the "already applied" hash.
-- **A Windows NTFS alternate-data-stream alias can't bypass a `.gitignore` rule.** `.env::$DATA` refers to the same file as `.env`, so an Write Block targeting that alias is checked against `.gitignore` as if it were the plain path.
-- **An Write Block path must stay inside the workspace, even through symlinks and junctions.** Paths are resolved with `fs.realpath` before anything is written, including dangling links, and resolved again immediately before the edit, so a directory swapped for a link while a dialog is open cannot carry the write outside.
-- **Hard links are no shortcut.** They are not followed as paths (they are one file under two names); instead, an Write Block refuses to edit any existing file that has another hard-link name, because the write would silently change every one of them — so a link to `.git/config` or an ignored `.env` cannot be rewritten through an innocent-looking path.
+Write Blocks share the same path guards as context reads, with no override for ignored targets:
+
+| Rule                              | Behavior                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Gitignored files**              | Files excluded by `.gitignore` or `$GIT_DIR/info/exclude` are refused outright, including through symlinks or junctions. \vert{} \vert{} **Reserved metadata folders** \vert{} `.git` (at any depth, regardless of `.gitignore`) and `.reptclip` (including via symlinks or junctions) are always refused to protect hooks, aliases, `core.fsmonitor`, saved panel state, and the last-applied hash. \vert{} \vert{} **NTFS alternate data streams** \vert{} Aliases such as `.env::$DATA` are evaluated against `.gitignore` as the plain path (`.env`). |
+| **Workspace boundaries & TOCTOU** | Paths are resolved with `fs.realpath`—including dangling links—before writing and re-checked immediately before the edit so a directory swapped for a link during a prompt cannot redirect the write.                                                                                                                                                                                                                                                                                                                                                     |
+| **Hard links**                    | Editing an existing file that has another hard-link name is refused so a write cannot silently mutate aliases such as a link to `.git/config` or an ignored `.env`.                                                                                                                                                                                                                                                                                                                                                                                       |

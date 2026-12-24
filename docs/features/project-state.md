@@ -1,4 +1,4 @@
-# Project state: the .reptclip folder
+# Persisting project state: the .reptclip folder
 
 **Run "ReptClip: Initialize Project" from the command palette to turn this on.** It creates a `.reptclip` folder in your project root and adds it to `.gitignore`. The first Write Block you apply in a project also creates the folder automatically.
 

@@ -1,8 +1,44 @@
 # Safe reads and searches
 
-- **Every embedded file passes through one shared "embedding guard," with no way around it.** Absolute paths, and paths resolving outside the project root, are rejected; a symlink inside the project pointing outside it (or to an ignored file, or into `.git`) is rejected based on where it actually resolves, not its lexical name. This is the single chokepoint every file read passes through, so no individual feature and no hand-written path list can bypass it.
-- **Read blocks use the same guarded pipeline as context generation.** A `block-type: read` block uses the same `.gitignore` enforcement, size/binary guards, and Markdown builder as context generation, so there is no separate implementation for it to slip through. A `block-type: write` block is routed to the Search/Replace pipeline instead.
-- **Oversized, binary, and non-UTF-8 files are skipped automatically.** They are replaced by a descriptive placeholder in the output (limit: 1 MB; binaries detected via NUL-byte sniffing, legacy encodings rejected instead of pasted as ``). They still appear in the project info listing without a line count. Up to 32 files are read, or line-counted, concurrently.
-- **Embedded file content can't break out of its own code fence.** Each file's fence is made one backtick longer than the longest backtick run already inside that file, so a file's own content can never prematurely close the section it's embedded in.
-- **Search patterns are sandboxed.** A pattern shaped for catastrophic backtracking (e.g. `(a+)+`) is refused outright before it runs, and every search batch executes inside an isolated, time-boxed sandbox, so even an unexpected runaway pattern is forcibly stopped instead of freezing the editor. Every match is also re-checked through the same embedding guard, re-validated as proper UTF-8, and dropped if its matched line contains a NUL byte.
-- **A slow search gets a second chance before it fails.** Rather than one uninterruptible call against the full 15-second bound (`reptclip.searchTimeout`), the search is split into batches by combined file size (`reptclip.searchBatchSize`), and only the current batch is held against however much of that bound is left. If the deadline is reached, you're asked whether to continue; accepting doubles the remaining time and picks up from that same batch, keeping every earlier batch's results, while declining ends the search with the same error as before.
+## Embedding guard
+
+Every embedded file read passes through a single shared embedding guard with no bypasses. No individual feature or hand-written path list can skip it.
+
+- **Path boundaries:** Absolute paths and paths resolving outside the project root are rejected.
+- **Symlink resolution:** Symlinks inside the project are validated against their resolved target, not their lexical name. Targets outside the project, ignored files, or paths inside `.git` are rejected.
+
+## Read and write block routing
+
+`block-type: read` blocks use the same guarded pipeline as context generation—including `.gitignore` enforcement, size and binary guards, and the Markdown builder—so there is no separate implementation to bypass. `block-type: write` blocks are routed to the Search/Replace pipeline instead.
+
+## File filtering and concurrency
+
+Oversized, binary, and non-UTF-8 files are skipped automatically and replaced with a descriptive placeholder in the output. They still appear in the project info listing, but without a line count.
+
+| Guard                | Behavior                                                         |
+| -------------------- | ---------------------------------------------------------------- |
+| **File size**        | Files over 1 MB are skipped.                                     |
+| **Binary detection** | Detected via NUL-byte sniffing and skipped.                      |
+| **Encoding**         | Non-UTF-8 legacy encodings are rejected instead of pasted as ``. |
+| **Concurrency**      | Up to 32 files are read or line-counted concurrently.            |
+
+## Code fence escaping
+
+Embedded file content cannot break out of its own Markdown code fence. Each file's fence is generated one backtick longer than the longest backtick run inside that file, preventing its content from prematurely closing the embedded section.
+
+## Search sandboxing and timeouts
+
+Search patterns are validated and isolated to prevent freezing the editor:
+
+- **ReDoS protection:** Patterns shaped for catastrophic backtracking (such as `(a+)+`) are refused before execution.
+- **Isolated execution:** Every search batch runs in an isolated, time-boxed sandbox so unexpected runaway patterns are forcibly stopped.
+- **Match validation:** Every match is re-checked through the embedding guard, re-validated as UTF-8, and dropped if its matched line contains a NUL byte.
+
+### Batched timeouts
+
+Instead of one uninterruptible call against the 15-second limit (`reptclip.searchTimeout`), searches are split into batches by combined file size (`reptclip.searchBatchSize`). Only the current batch counts against the remaining time budget.
+
+If the deadline is reached, you are prompted to continue or stop:
+
+- **Continue:** Doubles the remaining time and resumes from the current batch while keeping all earlier results.
+- **Decline:** Ends the search with the standard timeout error.
