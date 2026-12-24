@@ -1,5 +1,6 @@
 site_name: ReptClip
 site_description: Turn free chatbots into agents with structured read/write clipboard blocks.
+site_url: https://effessdev.github.io/reptclip/
 repo_url: https://github.com/effessdev/reptclip
 repo_name: effessdev/reptclip
 edit_uri: edit/main/docs/
