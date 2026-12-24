@@ -9,6 +9,10 @@ theme:
   logo: https://github.com/user-attachments/assets/d41b89fc-0330-4b28-8178-3f1bcacb2c11
   favicon: https://github.com/user-attachments/assets/d41b89fc-0330-4b28-8178-3f1bcacb2c11
   palette:
+    - media: "(prefers-color-scheme)"
+      toggle:
+        icon: material/brightness-auto
+        name: Switch to light mode
     - media: "(prefers-color-scheme: light)"
       scheme: default
       primary: green
@@ -22,7 +26,7 @@ theme:
       accent: amber
       toggle:
         icon: material/brightness-4
-        name: Switch to light mode
+        name: Switch to system preference
   features:
     - navigation.instant
     - navigation.top
