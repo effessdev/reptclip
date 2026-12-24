@@ -11,7 +11,7 @@ Thanks for your interest in contributing to ReptClip!
 
 Please keep each PR focused on a single issue or bug fix, and try to minimize the number of files changed. Smaller, focused PRs are much easier to review and merge quickly.
 
-When adding a new feature, document it in the README. Bug fixes do not need to be added. However, if your changes make any existing README content outdated, update it to match the current behavior.
+When adding a new feature, document it under `docs/` (see [Documentation](#documentation) below) rather than editing `README.md` directly. Bug fixes do not need to be documented. However, if your changes make any existing docs content outdated, update it to match the current behavior.
 
 ## Reporting and fixing bugs
 
@@ -20,6 +20,15 @@ Found a bug? You can open a PR directly — no need to file an issue first. Plea
 ## Proposing new features or changes
 
 For anything beyond a bug fix, please open an issue first to discuss the approach. Once there's agreement, go ahead and open a PR, referencing the issue.
+
+## Documentation
+
+The docs site is built with [Zensical](https://zensical.org) from the Markdown files in `docs/`, configured by `mkdocs.yml` (Zensical reads this file natively, no `zensical.toml` is used).
+
+- **Preview locally:** run `zensical serve` from the project root. It reads `mkdocs.yml` and serves a live-reloading preview, at `http://localhost:8000` by default.
+- **Structure:** the `nav` key in `mkdocs.yml` defines which pages exist and in what order. Add new pages there, alongside the corresponding file under `docs/`.
+- **Deployment:** on every push to `main` that touches `mkdocs.yml` or `docs/**`, [`.github/workflows/docs.yml`](./.github/workflows/docs.yml) runs `zensical build --strict` and deploys the result to GitHub Pages.
+- **README sync:** `README.md` is generated, not hand-written. `scripts/sync_docs_to_readme.py` reads the `nav` entries from `mkdocs.yml` in order and inserts the content of each referenced file after the `<!-- START_REPTCLIP_DOCUMENTATION -->` marker in `README.md`. Don't edit `README.md` directly — edit the file under `docs/` instead, and make sure it's listed in `mkdocs.yml`'s `nav` or the sync script will skip it.
 
 ## Setup instructions
 
