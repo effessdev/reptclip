@@ -45,6 +45,9 @@ markdown_extensions:
   - toc:
       permalink: true
 
+extra_javascript:
+  - javascripts/analytics.js
+
 nav:
   - Getting started: index.md
   - Features:
