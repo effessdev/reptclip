@@ -64,9 +64,9 @@ If you are reading this from the README, please go to [effessdev.github.io/reptc
 ## Other key features
 
 1. **Zero dependencies:** not even Git
-2. **`.gitignore` aware:** the chatbot cannot read/write to ignored files
+2. **`.gitignore` aware:** the chatbot cannot read/write to ignored files, and more files can be ignored using `.reptclipignore`
 3. **Customizable AI instructions:** via settings and `REPTCLIP.md`
-4. **Extend `.gitignore`:** ignore more files on top using `.reptclipignore` files
+4. **Skills:** Add custom skills in a `.agent` folder
 5. **Responsive UI:** works on the panel, sidebar, below the explorer, etc.
 6. **Undo/redo:** for edit blocks
 7. **Strict and Lazy modes:** Lazy mode means fewer rounds, but more wasted tokens.
@@ -74,7 +74,7 @@ If you are reading this from the README, please go to [effessdev.github.io/reptc
 9. **Attach files:** Toggle the "Files" checkbox to show inputs with live suggestions and syntax highlighting
 10. **Saftey:** project boundary and link guards, embedding guard, secret scanning, etc.
 
-Continue reading to learn more about the features and safety measures.
+Continue reading to learn more about these features and others.
 
 # The status line
 
@@ -93,22 +93,19 @@ The status is an activity and result summary; it is not a notification replaceme
 
 # Generating the initial context
 
-The generated context has the following sections, each of which can be toggled ON or OFF from the panel:
+The generated context has the following sections:
 
 - **AI instructions:**
-  - **AI instructions from ReptClip:** defines how to generate Read and Write blocks and other ReptClip tool-specific info. It also explains the **Project struct** listing when that section is on, and how to use skills (under `### Using skills`) when the project has any.
-  - **AI instructions from the user:** added via the `reptclip.additionalAiInstructions` setting.
-  - Project-specific instructions from `REPTCLIP.md`, when present.
-    `REPTCLIP.md` supports `@path/to/file.md` references relative to the project root. Each referenced file is subject to the same ignore, path, size, and text-safety checks; references in code are left as-is.
-  - Skills found in `.agent/skills/<name>/SKILL.md`, when present.
+  - **AI instructions from ReptClip:** defines how to generate Read and Write blocks and other ReptClip tool-specific info. It also explains the "Project structure" section and how to use skills.
+  - **AI instructions from the user:** added via the `reptclip.additionalAiInstructions` setting. Omitted when that setting is empty. Headings are lowered to preserve hirearchy.
+  - **Project-specific instructions from user:** Content of `REPTCLIP.md`, when present. `REPTCLIP.md` supports `@path/to/file.md` references relative to the project root. Headings are lowered to preserve hirearchy.
+  - **Skills:** Skills found in `.agent/skills/<name>/SKILL.md`.
 - **Project struct:**
   1. The project root directory name.
   2. A list of the relative file paths of all un-ignored files in the project.
 - **Attached files:** along with their relative paths.
 
-Unchecking the **AI instructions** checkbox removes the whole `# AI instructions` section from the initial context, including `REPTCLIP.md` and skills. If **Project struct** is also off, its section is omitted; if **Project struct** is off while **AI instructions** is on, `# Project structure` remains and says `Turned off by the user.` instead of listing project files. Unchecking **Files** hides the text areas to attach files and also ensures no files are attached. The explanation of the file listing normally lives in AI instructions; with AI instructions off, or replaced by `reptclip.aiInstructions`, it stays under `## Un-ignored files in the project`.
-
-Example generated context when all sections are enabled and only `AGENTS.md` is attached:
+Example generated context:
 
 ````markdown
 # Initial context
@@ -294,7 +291,9 @@ Execute accepts either a plain block or one wrapped in a Markdown code fence:
 
 If the chatbot needs to see more of the project mid-conversation — whether that's reading a few more files in full, asking for a file's outline before reading parts of it, peeking at specific line ranges, or searching for something — it writes a `block-type: read` block as part of its reply, following the rules baked into the "AI instructions" section.
 
-Click **Start** once to enable clipboard watching, then copy the entire block, including its header. ReptClip validates the block up front (so a bad path or unsupported option is reported before anything runs), then routes its body through the cat/outline/grep/read-lines/ls pipeline. The result is put back on the clipboard and/or written to the "Output file", ready to paste back to the chatbot. While a search is running, the status area shows live progress as a percentage. Once finished, it reports how many files were read and how many searches matched, along with a rough token estimate. Clipboard contents already present when you start watching are ignored.
+Click **Start** once to enable clipboard watching (clicking "Initial Context" automatically starts it), then copy the entire block, including its header. ReptClip validates the block up front (so a bad path or unsupported option is reported before anything runs), then routes its body through the cat/outline/grep/read-lines/ls pipeline. The result is put back on the clipboard and/or written to the "Output file", ready to paste back to the chatbot.
+
+While a search is running, the status area shows live progress as a percentage. Once finished, it reports how many files were read and how many searches matched, along with a rough token estimate. Clipboard contents already present when you start watching are ignored.
 
 **Outlines come from the editor's own language server.** `outline <path>` asks VS Code for the file's symbol list (the same one the Outline view and breadcrumbs use) and prints it as one line per symbol: kind, qualified name, declaration line. Nothing is re-implemented per language, so every language with a working language server — TypeScript, Pylance, rust-analyzer, clangd — is covered the moment that server answers. If there is no server, the server is still starting, or it does not answer within about a second, the command returns the file's full text instead and says so at the top of the section: a block never fails just because an outline is unavailable. If the file changed between the outline and a later `read-lines`, that section carries a note, above the code, saying the line numbers may have moved.
 
@@ -358,22 +357,43 @@ to
 docs/draft.md
 ```
 
-# Output destinations and token estimate
+# Writing output to a file
 
-- **Clipboard:** `reptclip.copyToClipboard` (on by default) copies the generated context whenever **Context** runs or a read block produces output. If you only need output in a file, turn it off to make everything exclusive to the output file.
-- **Clipboard watcher:** Click **Start** in the panel, or **Initial Context** to start it automatically, to watch for newly copied `block-type: read` and `block-type: write` blocks; click **Stop** to pause it. Clipboard contents present when watching starts are ignored, and a block is not repeated. Read blocks run automatically; write blocks follow **ReptClip: Preview Before Apply** (`reptclip.previewBeforeApply`). Watching starts stopped each time VS Code opens.
-- **Output file:** specify a relative or absolute path in `reptclip.outputFile` (e.g. `out.md`) to also write the output to that file. Relative paths resolve against the workspace. A path outside the workspace is honored only when the setting comes from user settings; a workspace setting may only write inside the project. An empty value disables the file write.
-- **Rough token estimate:** after generating context via the "Context" button, copying files with Enter, or executing a read block, the status area shows a rough estimate of the output's token count (e.g. `~1.2K token(s)` or `~1.2M token(s)`), computed as characters divided by 4: a quick ballpark for how much of a chatbot's context window the output will use, not an exact count for any particular model's tokenizer.
+Specify a relative or absolute path in `reptclip.outputFile` (for example, `out.md`) to write generated output to a file. An empty value disables file output.
+
+- **Path resolution:** Relative paths resolve against the workspace root.
+- **Security restriction:** A path outside the workspace is honored only when configured in user settings; a workspace setting can only write inside the project.
+- **File-only output:** `reptclip.copyToClipboard` is enabled by default. Turn it off if you want output written exclusively to the file instead of also copying it to the clipboard.
 
 # Undo and redo
 
-Next to the status message, **Undo** and **Redo** step backward and forward through up to **10** checkpoints per project (each Write Block that modifies, creates, or deletes at least one file). Undo restores files to their pre-apply state—recreating deleted files or removing created ones—and Redo reverses that. Buttons disable when there is nothing to step to, and this history is separate from per-file `Ctrl + Z` / `Cmd + Z`.
+Next to the status message, **Undo** and **Redo** step backward and forward through up to **10** checkpoints per project. Each checkpoint corresponds to a Write Block that modifies, creates, or deletes at least one file.
 
-- **Stack behavior:** Applying a new Write Block clears Redo (no-op blocks don't), and partial failures after an edit still keep a recovery checkpoint. Hiding or reopening the panel keeps the session's stacks.
-- **Conflict prompts:** If files changed outside ReptClip or conflict with buffers, a confirmation warns before overwriting; cancelling keeps the checkpoint. Undoing also clears the "already applied" guard for that diff, and Redo restores it.
-- **Persistence (`.reptclip/undo-redo.json`):** With `reptclip.storeProjectState` enabled (default), history is kept in memory until `.reptclip` exists—created via **ReptClip: Initialize Project** (which adds `.reptclip/` to `.gitignore`) or when a Write Block prepares the folder—then saved and restored across restarts. With the setting off, history lasts only for the current session.
+- **Undo** restores files to their pre-apply state, recreating deleted files and removing newly created ones.
+- **Redo** reverses the undo operation.
+- The buttons disable when there is nothing to step to.
+- This history is separate from per-file `Ctrl + Z` / `Cmd + Z`.
 
-# Project state: the .reptclip folder
+## Stack behavior
+
+- Applying a new Write Block clears the Redo stack. No-op blocks do not clear it.
+- Partial failures that occur after an edit still keep a recovery checkpoint.
+- Hiding or reopening the panel preserves the current session's stacks.
+
+## Conflict prompts and duplicate-apply guard
+
+If files were modified outside ReptClip or conflict with open buffers, a confirmation dialog warns before overwriting. Cancelling leaves the checkpoint intact.
+
+Undoing a checkpoint clears the duplicate-apply guard for that diff; Redo restores it.
+
+## Persistence
+
+| `reptclip.storeProjectState` | Behavior                                                                                                                                                                                                                                       |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Enabled (default)**        | History stays in memory until `.reptclip` exists—created via **ReptClip: Initialize Project** (which adds `.reptclip/` to `.gitignore`) or when a Write Block prepares the folder—then persists to `.reptclip/undo-redo.json` across restarts. |
+| **Disabled**                 | History lasts only for the current VS Code session.                                                                                                                                                                                            |
+
+# Persisting project state: the .reptclip folder
 
 **Run "ReptClip: Initialize Project" from the command palette to turn this on.** It creates a `.reptclip` folder in your project root and adds it to `.gitignore`. The first Write Block you apply in a project also creates the folder automatically.
 
@@ -406,10 +426,6 @@ Two caveats:
 
 - The setting is declared per folder, but the reads use the workspace configuration without a resource URI (the same way the extension's other settings are read), so in a multi-root window every folder uses the first folder's value.
 - The override is read-only. It changes what "Context" and `block-type: read` blocks may read; an Write Block still cannot write a file the repository ignores.
-
-# Zero runtime dependencies
-
-ReptClip has no runtime dependencies of its own: it doesn't need Git, `grep`, or anything else installed, and it works even without a `.git` folder (though without one there's nothing to scope the project to or revert to). All ignore-rule parsing, searching, and applying Write Blocks happen in-process.
 
 <!--
 SPDX-FileCopyrightText: 2026 Faseeh Zaman F S <effessdev@gmail.com> (github.com/effessdev)
@@ -636,70 +652,200 @@ pipelines; validate every argument; give every dialog a timeout that means "no".
 
 # What ReptClip may touch
 
-**ReptClip only touches the files tracked by Git.** Anything your `.gitignore` files (at any depth) exclude is completely off-limits — for reading, searching, writing, creating, deleting, whatever. A `.reptclipignore` file (same syntax, works the same way) lets you exclude additional files on top of that, and a negation in it can only re-include files git does not ignore. So if anything does go wrong anyway, you can revert to the last commit.
+## ReptClip only touches the files tracked by Git.
 
-**Only files not excluded by the supported ignore sources are ever considered.** Rules are layered the way git does: `$GIT_COMMON_DIR/info/exclude` (scoped to the repository root, including a linked worktree's common dir) first, then every `.gitignore` and `.reptclipignore` from the repository root down to each directory, with deeper files taking precedence and negation (`!pattern`) honoured per directory. This applies even when the panel is opened on a subdirectory: the file walk itself starts from the real, symlink-resolved repository root (so a symlinked or junctioned parent still finds the repo above it), and rules are inherited from there. `core.ignorecase` is read from the repository's git config, or, if it isn't set, detected by probing the filesystem itself; symlinks are never followed during the walk, and a `.gitignore`/`.reptclipignore` that is itself a symlink is skipped, matching git's own behaviour. **Two git sources are deliberately not read:** `core.excludesFile` and `include.path`. A file ignored only through one of those is still considered, so don't rely on a global excludes file alone. **`.git` and `.reptclip` are always excluded, at any depth.** Regardless of `.gitignore` content, `.git` is always excluded — not just a top-level `.git` folder, but a nested one too (e.g. inside a submodule). ReptClip's own `.reptclip` state folder is treated the same way: it is never listed, searched, attached or read into the context, at any depth, and no ignore file can re-include it. **`.gitignore` (or `.reptclipignore`) is a noise filter, not a secret filter.** A `.env` or key file that isn't listed there is embedded verbatim and ends up in the chatbot and on the clipboard. Keep secrets ignored, or name them in **Files to exclude**. Opening the panel on a folder that git itself ignores gives an empty file list, since git wouldn't track files there either — unless the override is on and a `.reptclipignore` negation re-includes it. >>>>>>> REPLACE docs/features/override-gitignore.md <<<<<<< SEARCH ======= # Opt-in: letting .reptclipignore reclaim git-ignored files `reptclip.overrideGitignore` (per folder, off by default) makes a `.reptclipignore` negation (`!`) win over `.gitignore` at the same or a deeper directory, so a local config or a build artifact can be pulled into the context without editing `.gitignore`. The usual git limits still apply: - A negation cannot reach inside an excluded directory (`secrets/` plus `!secrets/public.txt` stays excluded; re-include the directory itself first, the way git's `/*`, `!/foo`, `/foo/*` recipe does). - A deeper `.gitignore` still beats a shallower negation. - The application file keeps the last word: enabling the override never lets a `.gitignore` negation un-hide something `.reptclipignore` excludes — the setting only works in the other direction, from the application file to git. - A line that is only `!` is not a rule in either file, matching git (the `ignore` parser would otherwise treat it as "negate everything"). A line that starts with a space (` !`) is a pattern for a file whose name starts that way and is kept. Two caveats: - The setting is declared per folder, but the reads use the workspace configuration without a resource URI (the same way the extension's other settings are read), so in a multi-root window every folder uses the first folder's value. - The override is read-only. It changes what "Context" and `block-type: read` blocks may read; an Write Block still cannot write a file the repository ignores. >>>>>>> REPLACE docs/features/safe-reads.md <<<<<<< SEARCH ======= # Safe reads and searches - **Every embedded file passes through one shared "embedding guard," with no way around it.** Absolute paths, and paths resolving outside the project root, are rejected; a symlink inside the project pointing outside it (or to an ignored file, or into `.git`) is rejected based on where it actually resolves, not its lexical name. This is the single chokepoint every file read passes through, so no individual feature and no hand-written path list can bypass it. - **Read blocks use the same guarded pipeline as context generation.** A `block-type: read` block uses the same `.gitignore` enforcement, size/binary guards, and Markdown builder as context generation, so there is no separate implementation for it to slip through. A `block-type: write` block is routed to the Search/Replace pipeline instead. - **Oversized, binary, and non-UTF-8 files are skipped automatically.** They are replaced by a descriptive placeholder in the output (limit: 1 MB; binaries detected via NUL-byte sniffing, legacy encodings rejected instead of pasted as ``). They still appear in the project info listing without a line count. Up to 32 files are read, or line-counted, concurrently. - **Embedded file content can't break out of its own code fence.** Each file's fence is made one backtick longer than the longest backtick run already inside that file, so a file's own content can never prematurely close the section it's embedded in. - **Search patterns are sandboxed.** A pattern shaped for catastrophic backtracking (e.g. `(a+)+`) is refused outright before it runs, and every search batch executes inside an isolated, time-boxed sandbox, so even an unexpected runaway pattern is forcibly stopped instead of freezing the editor. Every match is also re-checked through the same embedding guard, re-validated as proper UTF-8, and dropped if its matched line contains a NUL byte. - **A slow search gets a second chance before it fails.** Rather than one uninterruptible call against the full 15-second bound (`reptclip.searchTimeout`), the search is split into batches by combined file size (`reptclip.searchBatchSize`), and only the current batch is held against however much of that bound is left. If the deadline is reached, you're asked whether to continue; accepting doubles the remaining time and picks up from that same batch, keeping every earlier batch's results, while declining ends the search with the same error as before. >>>>>>> REPLACE  docs/features/secret-detection.md <<<<<<< SEARCH ======= # Secret detection: text that looks like a secret asks before it is copied  Context and `block-type: read`results are built from your project, and the clipboard is how they reach a chat. Before that copy, ReptClip scans the text it is about to send for common credential shapes: private-key blocks, AWS/GitHub/Slack/Stripe/Google/OpenAI-style tokens, JWTs and bearer tokens, connection URLs with a password, and`KEY=…`/`password: "…"`assignments whose value looks real.  If something matches, a dialog names the file and the kind of secret (never the value) and asks before copying. **Cancel** leaves the clipboard and the output file untouched. The prompt covers both destinations: the clipboard and a file written with`reptclip.outputFile`. Placeholders such as `your-key`, `${TOKEN}`and`changeme`are ignored.`reptclip.warnOnSecrets` turns the prompt off entirely for the user; a value supplied by a workspace can turn it on but never off.
+Anything your `.gitignore` files (at any depth) exclude is completely off-limits — for reading, searching, writing, creating, deleting, whatever. A `.reptclipignore` file (same syntax, works the same way) lets you exclude additional files on top of that, and a negation in it can only re-include files git does not ignore. So if anything does go wrong anyway, you can revert to the last commit.
 
-The scan does not trust the fences to decide whether to look: every line is checked except a real section heading and the fence lines themselves, so an unbalanced fence in a custom AI instructions example cannot hide the file bodies after it. A `## comment` line inside a file body is content, not a heading, and is checked like any other line. Fences only decide which section a match is reported under; if that state is wrong, the match is still reported, under the previous section.
+## Only files not excluded by the supported ignore sources are ever considered.
 
-The scan is a heuristic, not a guarantee: it knows the shapes listed above, and a credential in an unusual format can still pass. It also errs toward silence: an unquoted YAML value (`password: abcd1234efgh5678`) and a bearer token without a digit are not flagged, and only values with a digit are treated as secrets.
+Rules are layered the way git does: `$GIT_COMMON_DIR/info/exclude` (scoped to the repository root, including a linked worktree's common dir) first, then every `.gitignore` and `.reptclipignore` from the repository root down to each directory, with deeper files taking precedence and negation (`!pattern`) honoured per directory.
+
+This applies even when the panel is opened on a subdirectory: the file walk itself starts from the real, symlink-resolved repository root (so a symlinked or junctioned parent still finds the repo above it), and rules are inherited from there. `core.ignorecase` is read from the repository's git config, or, if it isn't set, detected by probing the filesystem itself; symlinks are never followed during the walk, and a `.gitignore`/`.reptclipignore` that is itself a symlink is skipped, matching git's own behaviour.
+
+## Two git sources are deliberately not read
+
+`core.excludesFile` and `include.path`. A file ignored only through one of those is still considered, so don't rely on a global excludes file alone.
+
+- **`.git` and `.reptclip` are always excluded, at any depth.** Regardless of `.gitignore` content, `.git` is always excluded — not just a top-level `.git` folder, but a nested one too (e.g. inside a submodule). ReptClip's own `.reptclip` state folder is treated the same way: it is never listed, searched, attached or read into the context, at any depth, and no ignore file can re-include it.
+- **`.gitignore` (or `.reptclipignore`) is a noise filter, not a secret filter.** A `.env` or key file that isn't listed there is embedded verbatim and ends up in the chatbot and on the clipboard. Keep secrets ignored, add them in `.reptclipignore`.
+
+Opening the panel on a folder that git itself ignores gives an empty file list, since git wouldn't track files there either — unless the override is on and a `.reptclipignore` negation re-includes it.
 
 # Safe reads and searches
 
-- **Every embedded file passes through one shared "embedding guard," with no way around it.** Absolute paths, and paths resolving outside the project root, are rejected; a symlink inside the project pointing outside it (or to an ignored file, or into `.git`) is rejected based on where it actually resolves, not its lexical name. This is the single chokepoint every file read passes through, so no individual feature and no hand-written path list can bypass it.
-- **Read blocks use the same guarded pipeline as context generation.** A `block-type: read` block uses the same `.gitignore` enforcement, size/binary guards, and Markdown builder as context generation, so there is no separate implementation for it to slip through. A `block-type: write` block is routed to the Search/Replace pipeline instead.
-- **Oversized, binary, and non-UTF-8 files are skipped automatically.** They are replaced by a descriptive placeholder in the output (limit: 1 MB; binaries detected via NUL-byte sniffing, legacy encodings rejected instead of pasted as ``). They still appear in the project info listing without a line count. Up to 32 files are read, or line-counted, concurrently.
-- **Embedded file content can't break out of its own code fence.** Each file's fence is made one backtick longer than the longest backtick run already inside that file, so a file's own content can never prematurely close the section it's embedded in.
-- **Search patterns are sandboxed.** A pattern shaped for catastrophic backtracking (e.g. `(a+)+`) is refused outright before it runs, and every search batch executes inside an isolated, time-boxed sandbox, so even an unexpected runaway pattern is forcibly stopped instead of freezing the editor. Every match is also re-checked through the same embedding guard, re-validated as proper UTF-8, and dropped if its matched line contains a NUL byte.
-- **A slow search gets a second chance before it fails.** Rather than one uninterruptible call against the full 15-second bound (`reptclip.searchTimeout`), the search is split into batches by combined file size (`reptclip.searchBatchSize`), and only the current batch is held against however much of that bound is left. If the deadline is reached, you're asked whether to continue; accepting doubles the remaining time and picks up from that same batch, keeping every earlier batch's results, while declining ends the search with the same error as before.
+## Embedding guard
 
-# Secret detection: text that looks like a secret asks before it is copied
+Every embedded file read passes through a single shared embedding guard with no bypasses. No individual feature or hand-written path list can skip it.
 
-Context and `block-type: read` results are built from your project, and the clipboard is how they reach a chat. Before that copy, ReptClip scans the text it is about to send for common credential shapes: private-key blocks, AWS/GitHub/Slack/Stripe/Google/OpenAI-style tokens, JWTs and bearer tokens, connection URLs with a password, and `KEY=…` / `password: "…"` assignments whose value looks real.
+- **Path boundaries:** Absolute paths and paths resolving outside the project root are rejected.
+- **Symlink resolution:** Symlinks inside the project are validated against their resolved target, not their lexical name. Targets outside the project, ignored files, or paths inside `.git` are rejected.
 
-If something matches, a dialog names the file and the kind of secret (never the value) and asks before copying. **Cancel** leaves the clipboard and the output file untouched. The prompt covers both destinations: the clipboard and a file written with `reptclip.outputFile`. Placeholders such as `your-key`, `${TOKEN}` and `changeme` are ignored. `reptclip.warnOnSecrets` turns the prompt off entirely for the user; a value supplied by a workspace can turn it on but never off.
+## Read and write block routing
 
-The scan does not trust the fences to decide whether to look: every line is checked except a real section heading and the fence lines themselves, so an unbalanced fence in a custom AI instructions example cannot hide the file bodies after it. A `## comment` line inside a file body is content, not a heading, and is checked like any other line. Fences only decide which section a match is reported under; if that state is wrong, the match is still reported, under the previous section.
+`block-type: read` blocks use the same guarded pipeline as context generation—including `.gitignore` enforcement, size and binary guards, and the Markdown builder—so there is no separate implementation to bypass. `block-type: write` blocks are routed to the Search/Replace pipeline instead.
 
-The scan is a heuristic, not a guarantee: it knows the shapes listed above, and a credential in an unusual format can still pass. It also errs toward silence: an unquoted YAML value (`password: abcd1234efgh5678`) and a bearer token without a digit are not flagged, and only values with a digit are treated as secrets.
+## File filtering and concurrency
+
+Oversized, binary, and non-UTF-8 files are skipped automatically and replaced with a descriptive placeholder in the output. They still appear in the project info listing, but without a line count.
+
+| Guard                | Behavior                                                         |
+| -------------------- | ---------------------------------------------------------------- |
+| **File size**        | Files over 1 MB are skipped.                                     |
+| **Binary detection** | Detected via NUL-byte sniffing and skipped.                      |
+| **Encoding**         | Non-UTF-8 legacy encodings are rejected instead of pasted as ``. |
+| **Concurrency**      | Up to 32 files are read or line-counted concurrently.            |
+
+## Code fence escaping
+
+Embedded file content cannot break out of its own Markdown code fence. Each file's fence is generated one backtick longer than the longest backtick run inside that file, preventing its content from prematurely closing the embedded section.
+
+## Search sandboxing and timeouts
+
+Search patterns are validated and isolated to prevent freezing the editor:
+
+- **ReDoS protection:** Patterns shaped for catastrophic backtracking (such as `(a+)+`) are refused before execution.
+- **Isolated execution:** Every search batch runs in an isolated, time-boxed sandbox so unexpected runaway patterns are forcibly stopped.
+- **Match validation:** Every match is re-checked through the embedding guard, re-validated as UTF-8, and dropped if its matched line contains a NUL byte.
+
+### Batched timeouts
+
+Instead of one uninterruptible call against the 15-second limit (`reptclip.searchTimeout`), searches are split into batches by combined file size (`reptclip.searchBatchSize`). Only the current batch counts against the remaining time budget.
+
+If the deadline is reached, you are prompted to continue or stop:
+
+- **Continue:** Doubles the remaining time and resumes from the current batch while keeping all earlier results.
+- **Decline:** Ends the search with the standard timeout error.
+
+# Secret detection
+
+Before copying context or `block-type: read` results to the clipboard (or writing them to `reptclip.outputFile`), ReptClip scans the output for text that looks like a credential.
+
+## What is scanned
+
+The scanner checks for common credential patterns:
+
+- Private-key blocks
+- Cloud and API tokens (AWS, GitHub, Slack, Stripe, Google, and OpenAI-style formats)
+- JWTs and bearer tokens
+- Connection URLs containing a password
+- Assignments such as `KEY=…` or `password: "…"` with realistic-looking values
+
+Placeholder values—such as `your-key`, `${TOKEN}`, and `changeme`—are ignored.
+
+## When a match is found
+
+A confirmation dialog displays the **file name** and the **kind of secret** (never the value itself). Choosing **Cancel** leaves both the clipboard and the output file untouched.
+
+You can control this prompt with `reptclip.warnOnSecrets`:
+
+- **User settings:** Can turn the prompt off entirely.
+- **Workspace settings:** Can turn the prompt on, but can never turn it off.
+
+## How fence tracking works
+
+The scanner does not rely on Markdown code fences to decide what to check. Every line is scanned except real section headings and the fence lines themselves, so an unbalanced fence inside custom AI instructions cannot hide subsequent file bodies.
+
+- A `## comment` line inside a file body is treated as content and scanned normally.
+- Fences are only used to determine which section name to report for a match. If fence state falls out of sync, the match is still reported under the previous section.
+
+## Limitations
+
+Secret detection is a heuristic, not a guarantee:
+
+- Credentials in unusual formats may not be detected.
+- Detection errs toward silence to reduce false positives: unquoted YAML values (such as `password: abcd1234efgh5678`) and bearer tokens without a digit are not flagged, and only values containing a digit are treated as secrets.
 
 # Safe writes
 
-<a id="write-validation"></a>
-
 ## Validation and matching
 
-- **The watcher processes a copied block once.** It reads the full clipboard contents, including the `block-type` header, after detecting a new clipboard value. Contents already present when you click **Start** are ignored.
-- **A command that can't be applied is skipped, not fatal.** By default (`reptclip.collectFailedCommands`), a command that fails on its own content (a SEARCH with no match, a delete, move or clear on a missing or conflicting file, an edit after a delete) is skipped and reported back, while the other commands are applied. Safety refusals are never skipped: a path excluded by `.gitignore` or outside the project, or a confirmation you decline, still cancels the entire Write Block. If every command fails, nothing is applied and you get an error message stating the reason. Set `reptclip.collectFailedCommands` to `false` to get the old all-or-nothing behavior, where any failing command cancels the whole block.
-- **SEARCH blocks support fuzzy matching.** They try an exact match first and only then fall back to tolerant matching: line-ending differences (CRLF/LF), trailing whitespace, shifted indentation, and tabs-vs-spaces. A unique match is still required at every level. The number of fuzzy SEARCH blocks (did not match the file byte-for-byte) will be displayed.
-- **A `=======` line in the REPLACE half asks for confirmation.** It usually means the parser read the second separator as the boundary and the intended SEARCH tail was folded into the replacement, so the Write Block would change more than intended. Split the block instead, or confirm to apply anyway.
-- **The last applied Write Block won't be silently re-applied.** When a copied write block has the same parsed SEARCH/REPLACE content as the last applied Write Block, ReptClip asks before re-applying. That hash is stored per project in `.reptclip/last-applied.json` (only the most recent one is remembered), so the check still holds after restarting VS Code; with `reptclip.storeProjectState` turned off, it is remembered only until VS Code reloads. When it matches, a confirmation dialog asks before re-applying, which you can accept to bypass the guard.
+### Single-pass clipboard watcher
 
-<a id="write-paths"></a>
+The watcher reads the full clipboard contents—including the `block-type` header—after detecting a new value, processing each copied block once. Contents already present when you click **Start** are ignored.
+
+### Partial failure handling
+
+By default (`reptclip.collectFailedCommands`), commands that fail on their own content are skipped and reported back while the remaining commands apply:
+
+- Content failures: a `SEARCH` block with no match, a delete, move, or clear on a missing or conflicting file, or an edit after a delete.
+- Safety refusals: never skipped. Paths excluded by `.gitignore` or outside the project, or confirmations you decline, cancel the entire Write Block.
+- All-failed blocks: nothing is applied, and an error message states the reason.
+
+Set `reptclip.collectFailedCommands` to `false` to restore all-or-nothing behavior, where any failing command cancels the block.
+
+### Fuzzy `SEARCH` matching
+
+`SEARCH` blocks try an exact match first, then fall back to tolerant matching:
+
+- Line-ending differences (CRLF/LF)
+- Trailing whitespace
+- Shifted indentation
+- Tabs versus spaces
+
+A unique match is still required at every level. The number of fuzzy `SEARCH` blocks that did not match byte-for-byte is displayed.
+
+### Ambiguous `REPLACE` separators
+
+If the `REPLACE` half contains a `=======` line, ReptClip asks for confirmation. That line usually indicates the parser treated a second separator as the boundary and folded the intended `SEARCH` tail into the replacement. Split the block, or confirm to apply anyway.
+
+### Duplicate-apply guard
+
+When a copied Write Block has the same parsed `SEARCH`/`REPLACE` content as the last applied block, ReptClip prompts before re-applying. The hash is stored per project in `.reptclip/last-applied.json` (only the most recent block is kept) so the check survives VS Code restarts; with `reptclip.storeProjectState` disabled, it lasts only until the window reloads. Accepting the confirmation bypasses the guard.
 
 ## Paths that are refused
 
-- **An Write Block can only write files that aren't gitignored.** This is enforced by the exact same guard that governs reading, so whatever is off-limits for context (including `.gitignore` and `$GIT_DIR/info/exclude`) is off-limits for Write Blocks too, including through a symlink or junction. This has no override: if a path is ignored, writing it is refused outright.
-- **`.git` is always refused.** At any depth, regardless of `.gitignore` content. Git executes content from there (hooks, aliases, `core.fsmonitor`), so an Write Block must never be able to write to it. The `.reptclip` state folder is refused the same way (also through a symlink or junction), so a chatbot cannot tamper with the saved panel state or the "already applied" hash.
-- **A Windows NTFS alternate-data-stream alias can't bypass a `.gitignore` rule.** `.env::$DATA` refers to the same file as `.env`, so an Write Block targeting that alias is checked against `.gitignore` as if it were the plain path.
-- **An Write Block path must stay inside the workspace, even through symlinks and junctions.** Paths are resolved with `fs.realpath` before anything is written, including dangling links, and resolved again immediately before the edit, so a directory swapped for a link while a dialog is open cannot carry the write outside.
-- **Hard links are no shortcut.** They are not followed as paths (they are one file under two names); instead, an Write Block refuses to edit any existing file that has another hard-link name, because the write would silently change every one of them — so a link to `.git/config` or an ignored `.env` cannot be rewritten through an innocent-looking path.
+Write Blocks share the same path guards as context reads, with no override for ignored targets:
+
+| Rule                              | Behavior                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Gitignored files**              | Files excluded by `.gitignore` or `$GIT_DIR/info/exclude` are refused outright, including through symlinks or junctions. \vert{} \vert{} **Reserved metadata folders** \vert{} `.git` (at any depth, regardless of `.gitignore`) and `.reptclip` (including via symlinks or junctions) are always refused to protect hooks, aliases, `core.fsmonitor`, saved panel state, and the last-applied hash. \vert{} \vert{} **NTFS alternate data streams** \vert{} Aliases such as `.env::$DATA` are evaluated against `.gitignore` as the plain path (`.env`). |
+| **Workspace boundaries & TOCTOU** | Paths are resolved with `fs.realpath`—including dangling links—before writing and re-checked immediately before the edit so a directory swapped for a link during a prompt cannot redirect the write.                                                                                                                                                                                                                                                                                                                                                     |
+| **Hard links**                    | Editing an existing file that has another hard-link name is refused so a write cannot silently mutate aliases such as a link to `.git/config` or an ignored `.env`.                                                                                                                                                                                                                                                                                                                                                                                       |
 
 # Safe history
 
-- **Undo and Redo check for changes you'd lose first.** If a touched file has changed on disk since the checkpoint was recorded (edited elsewhere, or by another tool), you're warned before it gets overwritten, and declining leaves the checkpoint untouched so you can retry later. Dirty, unsaved editor buffers are also taken into account, the same way a Write Block apply does.
-- **A failed Undo or Redo doesn't cost you the checkpoint.** If something goes wrong partway through, the checkpoint is put back onto its stack before the error surfaces, so you can simply try again without losing history.
-- **Applying a new Write Block clears the redo stack.** This works the same way it would in any other editor: once you make a new change, the old "redo" path no longer applies.
+Undo and Redo protect against accidental data loss and keep your checkpoint stacks consistent when an operation fails or is interrupted.
 
-## Consistency with your editor
+## Pre-overwrite conflict checks
 
-- **Dirty editor buffers win over the disk copy.** If a file is open with unsaved changes, matching and the checkpoint use the buffer, so a block that only exists in the editor is found and the unrelated unsaved lines are kept. Nothing is matched against a stale copy anymore.
-- **If a file changes underneath while the Write Block is being prepared** — you keep typing, or something else edits it — the apply aborts harmlessly instead of writing over stale content, with a message asking you to update and copy the block again. This is checked more than once, right up to the moment of the final write.
-- **Inserted lines follow the file's line endings.** A single-line SEARCH used to leave LF lines inside a CRLF file; the replacement is now converted to whichever convention the matched region (or the file) uses.
-- **Every change lands as one atomic edit.** All creates, edits, and deletions in an Write Block are committed together as a single VS Code workspace edit, so you never end up with only some of the files updated.
-- **Apply, Undo, and Redo can't interleave.** All three are queued behind the same per-project lock (keyed to the repository root), so two clicks, or an apply racing an undo, can never partially overlap and silently drop one of the edits. The queue and history live in the current VS Code window; a second window on the same folder keeps its own.
+Before applying an Undo or Redo, ReptClip checks whether any touched file would lose uncommitted changes:
 
-## Settings
+- **External disk changes:** If a file changed on disk since the checkpoint was recorded (edited elsewhere or by another tool), a warning appears before it is overwritten. Declining leaves the checkpoint untouched so you can retry later.
+- **Unsaved editor buffers:** Dirty, unsaved editor buffers are checked the same way they are during a Write Block apply.
+
+## Failure recovery
+
+If an Undo or Redo fails partway through, the checkpoint is restored to its stack before the error is shown. You can retry the operation without losing history.
+
+## Redo stack clearing
+
+Applying a new Write Block clears the redo stack, matching standard editor behavior: once a new change is applied, the previous redo path no longer applies.
+
+# Consistency with your editor
+
+ReptClip coordinates Write Blocks, Undo, and Redo with open VS Code buffers and concurrent edits to avoid stale matches or partial writes.
+
+## Buffer precedence
+
+When a file is open with unsaved changes, the dirty buffer takes precedence over the disk copy for both matching and checkpoint capture. Blocks matching text that only exists in the editor are found, and unrelated unsaved edits are preserved.
+
+## Stale-write aborts
+
+If a file changes on disk or in the editor while a Write Block is being prepared, the apply aborts and prompts you to update and copy the block again. Checks run multiple times, including immediately before the final write.
+
+## Line-ending normalization
+
+Inserted lines match the line-ending convention of the matched region or file (preventing LF lines from being left inside CRLF files after single-line `SEARCH` replacements).
+
+## Atomic workspace edits
+
+Creates, edits, and deletions from a Write Block are committed together in a single VS Code workspace edit rather than leaving subsets of files updated.
+
+## Per-project operation queue
+
+Apply, Undo, and Redo share a per-project lock keyed to the repository root so overlapping actions cannot interleave or drop edits. Queue state and history are scoped to the current VS Code window; a second window on the same folder maintains its own.
+
+# Settings
 
 Open VS Code's Settings (`Ctrl+,` / `Cmd+,`) and search for **"ReptClip"** to configure the extension.
 
@@ -739,8 +885,12 @@ The `default…` settings configure the default panel state used for any project
 | `reptclip.mcp.allowedOrigins`           | `[]`      | Browser origins allowed to call the server.                                                                                                                                                                                                                                                                                                                                                  |
 | `reptclip.mcp.allowTokenInUrl`          | `false`   | Also accept the token inside the URL.                                                                                                                                                                                                                                                                                                                                                        |
 
-## Frequently Asked Questions (FAQs)
+# Frequently Asked Questions (FAQs)
 
-**Q: Why can't I see the ReptClip tab in the bottom panel?**
+**Does ReptClip require Git installed or a `.git` folder?**
 
-**A:** If there's not enough space to display all panel tabs, ReptClip may be hidden under the `...` menu. To keep it easily accessible, simply drag its tab to the beginning of the list. You can open the bottom panel using ``Ctrl + ` ``.
+ReptClip has no runtime dependencies of its own: it doesn't need Git, grep, or anything else installed, and it works even without a .git folder (though without one there's nothing to scope the project to or revert to). All ignore-rule parsing, searching, and applying Write Blocks happen in-process.
+
+**Why can't I see the ReptClip tab in the bottom panel?**
+
+If there's not enough space to display all panel tabs, ReptClip may be hidden under the `...` menu. To keep it easily accessible, simply drag its tab to the beginning of the list. You can open the bottom panel using ``Ctrl + ` ``.
