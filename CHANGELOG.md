@@ -2,6 +2,58 @@
 
 Selected highlights; dates are the tagged commits' dates. Directly linked commits are by [EffessDev](https://github.com/effessdev); PR authors are named below.
 
+## [v9.0.0](https://github.com/effessdev/reptclip-vscode/compare/v8.0.2...ed712f52747485312e7e687d3dc410d3c1235d45) - 2026-12-25
+
+### Added
+
+- add analytics
+- add site_url so sitemap will be generated
+- add auto theme
+- add icon and favicon
+- add mkdocs
+
+### Fixed
+
+- example initial context
+
+### Docs
+
+- add second-level headings and structure to feature docs
+- Update README.md
+- change accent color and update docs
+- update docs
+- update docs
+- update readme.md
+- update colors in docs
+- update readme
+- update readme
+
+### Test
+
+- remove outdated tests
+
+### Chore
+
+- remove v9.0.0 from changelog
+- fix tests and remove TIP
+- v9.0.0
+- remove tip
+- Merge branch 'main' of https://github.com/effessdev/reptclip-vscode
+- remove paste assist recommendation
+- update site name and description
+- migrate to zensical
+- bold before after
+- update undo-redo.md
+- remove panel.md
+- update mkdocs.yml and index.md
+- add no readme updates in REPTCLIP.md
+- update index.md
+- update getting started
+- create docs
+- create python script to sync docs to readme
+- update readme initial context example and skills
+- update REPTCLIP.md
+
 ## [v8.0.2](https://github.com/effessdev/reptclip-vscode/compare/v8.0.1...c4de7242e841c0a43e05f679d00b7d5443986e73) - 2026-12-23
 
 ### Chore
