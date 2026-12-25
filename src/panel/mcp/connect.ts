@@ -15,7 +15,7 @@ import {
   tunnelHost,
   type ClientApp,
 } from "../../core/mcp/clientConfig";
-import { copyToClipboard } from "../clipboard";
+import { copyPlainToClipboard } from "../clipboard";
 
 /** What the running server looks like to a client. */
 export interface ConnectionInfo {
@@ -173,16 +173,13 @@ async function connectWebApp(info: ConnectionInfo): Promise<void> {
     ]);
   }
   await save("allowTokenInUrl", true);
-  await copyToClipboard(`https://${host}/mcp/${info.token}`);
+  await copyPlainToClipboard(`https://${host}/mcp/${info.token}`);
 
-  await vscode.window.showInformationMessage(
-    "MCP URL copied",
-    {
-      modal: true,
-      detail:
-        "In your chatbot, add a custom MCP connector/server, paste the URL, and choose no authentication.\n\nIf you already added this same URL, you do not need to add it again. Update it only if the public tunnel URL changes or you reset your MCP access token.\n\nThe connector works while the MCP server and port forwarding are active. Keep the URL private because it contains your access token.",
-    },
-  );
+  await vscode.window.showInformationMessage("MCP URL copied", {
+    modal: true,
+    detail:
+      "In your chatbot, add a custom MCP connector/server, paste the URL, and choose no authentication.\n\nIf you already added this same URL, you do not need to add it again. Update it only if the public tunnel URL changes or you reset your MCP access token.\n\nThe connector works while the MCP server and port forwarding are active. Keep the URL private because it contains your access token.",
+  });
 }
 
 /**

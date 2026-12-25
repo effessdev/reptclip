@@ -15,7 +15,7 @@ import * as path from "path";
 import * as vscode from "vscode";
 import { startMcpServer, type McpServer } from "../../core/mcp/httpServer";
 import { createToolHost } from "../../core/mcp/tools";
-import { copyToClipboard } from "../clipboard";
+import { copyPlainToClipboard } from "../clipboard";
 import { createBackend, type PanelLink } from "./backend";
 import { connectTool } from "./connect";
 
@@ -357,7 +357,7 @@ export class McpController implements vscode.Disposable {
       placeHolder: "Which kind of MCP client? The result contains your token.",
     });
     if (picked) {
-      await copyToClipboard(choices[picked]());
+      await copyPlainToClipboard(choices[picked]());
       void vscode.window.showInformationMessage(
         "ReptClip: MCP config copied. It contains a secret token, so do not share it.",
       );

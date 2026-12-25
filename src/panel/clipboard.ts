@@ -17,6 +17,15 @@ export async function copyToClipboard(
   await vscode.env.clipboard.writeText(normalized);
 }
 
+/**
+ * Copies text verbatim, with no `# Block output`/`# Prompt` wrapping. For
+ * values the user will paste somewhere other than back into the chat, such as
+ * an MCP connector URL or client config.
+ */
+export async function copyPlainToClipboard(text: string): Promise<void> {
+  await vscode.env.clipboard.writeText(text);
+}
+
 export async function readClipboard(): Promise<string> {
   return vscode.env.clipboard.readText();
 }
