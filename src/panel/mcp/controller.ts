@@ -162,9 +162,8 @@ export class McpController implements vscode.Disposable {
 
   private async showMenu(): Promise<void> {
     const actions = [
-      { label: "Turn MCP on", action: "start" },
-      { label: "Turn MCP off", action: "stop" },
       { label: "Connect AI tool", action: "connect" },
+      { label: "Turn MCP off", action: "stop" },
       { label: "Reset access token", action: "resetToken" },
     ] as const;
     const selected = await vscode.window.showQuickPick(actions, {
@@ -174,9 +173,6 @@ export class McpController implements vscode.Disposable {
       return;
     }
     switch (selected.action) {
-      case "start":
-        await this.start();
-        return;
       case "stop":
         await this.stop();
         return;
