@@ -24,23 +24,6 @@ Copy the code block to run it. ReptClip will automatically read it from the clip
 
 Write Blocks can be reviewed and modified before applying, and Undo and Redo are available for applied changes. Click **Stop** to pause clipboard watching.
 
-## Step 4: ReptClip Paste Assist (Optional, Highly Recommended)
-
-[ReptClip Paste Assist](https://github.com/effessdev/reptclip-paste-assist) browser extension detects ReptClip output on your clipboard and automatically pastes and submits it on supported chatbot sites.
-
-**Before:**
-
-1. Copy the code block
-2. Click the message box
-3. Press Ctrl+V
-4. Press Enter
-
-**After:**
-
-1. Copy the code block
-
-No extra configuration required, just installing is enough.
-
 ## Official documentation website
 
 If you are reading this from the README, please go to [effessdev.github.io/reptclip](https://effessdev.github.io/reptclip/) for a much better experience.
