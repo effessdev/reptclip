@@ -2,6 +2,13 @@
 
 Selected highlights; dates are the tagged commits' dates. Directly linked commits are by [EffessDev](https://github.com/effessdev); PR authors are named below.
 
+## [v9.0.1](https://github.com/effessdev/reptclip-vscode/compare/v9.0.0...03ca5088cd1518234805e6550fc8c40b827467f0) - 2026-12-25
+
+### Fixed
+
+- fix MCP
+- do not add suffix in connector url
+
 ## [v9.0.0](https://github.com/effessdev/reptclip-vscode/compare/v8.0.2...ed712f52747485312e7e687d3dc410d3c1235d45) - 2026-12-25
 
 ### Added
