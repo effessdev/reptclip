@@ -1,6 +1,10 @@
 # Persisting project state: the .reptclip folder
 
+## Initialization
+
 **Run "ReptClip: Initialize Project" from the command palette to turn this on.** It creates a `.reptclip` folder in your project root and adds it to `.gitignore`. The first Write Block you apply in a project also creates the folder automatically.
+
+## Stored files
 
 Once initialized, this folder stores exactly three files — your UI state and project state, project-wise:
 
@@ -9,6 +13,8 @@ Once initialized, this folder stores exactly three files — your UI state and p
 - `undo-redo.json`: the undo/redo checkpoint stacks
 
 So, everything is right where you left it when you come back.
+
+## Notes and disabling
 
 A few things to know:
 

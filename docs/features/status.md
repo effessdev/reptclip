@@ -1,5 +1,7 @@
 # The status line
 
+## What the status line shows
+
 The status line reports what ReptClip is doing and what it produced:
 
 - **Before an action:** it starts with instructions for copying the initial context, or is blank after a completed preview or another action that has already cleared it.
@@ -10,5 +12,7 @@ The status line reports what ReptClip is doing and what it produced:
 - **While a Write Block preview is open:** it asks you to click **Apply** and explains that closing the preview discards the changes.
 - **After Undo or Redo:** it reports `Undone:` or `Redone:` with the number of modified, created, and deleted files. The line stays informative if there is nothing to undo or redo.
 - **For failures and refusals:** the line is marked as an error and explains the reason, including clipboard/output-file failures, invalid blocks, secret-copy cancellation, conflicts, an apply already in progress, or a preview that could not be opened.
+
+## Scope and notifications
 
 The status is an activity and result summary; it is not a notification replacement. For example, a copy or write failure is included in the status message, and an open preview is handled from the panel or VS Code status-bar entry rather than by a notification.
