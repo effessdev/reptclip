@@ -20,13 +20,12 @@ import Module from "node:module";
 const clipboardQueue: string[] = [];
 const clipboardWrites: string[] = [];
 function copiedContent(text: string): string {
-  const withoutTip = text.startsWith(TIP) ? text.slice(TIP.length) : text;
   for (const header of [BLOCK_OUTPUT_HEADER, INITIAL_CONTEXT_HEADER]) {
-    if (withoutTip.startsWith(header)) {
-      return withoutTip.slice(header.length);
+    if (text.startsWith(header)) {
+      return text.slice(header.length);
     }
   }
-  return withoutTip;
+  return text;
 }
 let clipboardReadError: string | undefined;
 let clipboardWriteError: string | undefined;
@@ -317,7 +316,7 @@ test.after(() => {
   (Module as any)._load = originalLoad;
 });
 
-const { TIP, BLOCK_OUTPUT_HEADER, INITIAL_CONTEXT_HEADER } =
+const { BLOCK_OUTPUT_HEADER, INITIAL_CONTEXT_HEADER } =
   require("./clipboard") as typeof import("./clipboard");
 const { ReptclipViewProvider } =
   require("./ReptClipViewProvider") as typeof import("./ReptClipViewProvider");
