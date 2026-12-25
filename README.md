@@ -8,7 +8,7 @@ SPDX-License-Identifier: GPL-3.0-only
 [![VS Code Marketplace](https://img.shields.io/badge/VS%20Code-Marketplace-blue?logo=visualstudiocode)](https://marketplace.visualstudio.com/items?itemName=effessdev.reptclip-for-vscode)
 [![Open VSX](https://img.shields.io/badge/Open%20VSX-Registry-purple)](https://open-vsx.org/extension/effessdev/reptclip-for-vscode)
 
-Paste your project as clean Markdown context into any free Chatbot, and let ReptClip watch for read requests or apply generated edits.
+Paste your project as clean Markdown context into any free Chatbot, and let ReptClip watch for read requests or apply generated edits. [Read the docs](https://effessdev.github.io/reptclip/)
 
 <img width="1920" alt="Applying changes with ReptClip" src="https://github.com/user-attachments/assets/f21dfb4c-8186-4a14-8de4-68610f0a1f4e" />
 
