@@ -43,7 +43,7 @@ test.after(() => {
 // would be hoisted to a `require("./clipboard")` ahead of the patch, so
 // clipboard.ts's own `import "vscode"` would hit the real, missing module
 // and crash the whole test file before any test runs.
-const { copyToClipboard, TIP, BLOCK_OUTPUT_HEADER, INITIAL_CONTEXT_HEADER } =
+const { copyToClipboard, BLOCK_OUTPUT_HEADER, INITIAL_CONTEXT_HEADER } =
   require("./clipboard") as typeof import("./clipboard");
 
 test("copyToClipboard adds the output header and normalizes trailing newlines", async () => {
@@ -56,10 +56,7 @@ test("copyToClipboard adds the output header and normalizes trailing newlines", 
   ]) {
     lastWrittenText = undefined;
     await copyToClipboard(input);
-    assert.equal(
-      lastWrittenText,
-      TIP + BLOCK_OUTPUT_HEADER + "abc\n\n# Prompt\n\n",
-    );
+    assert.equal(lastWrittenText, BLOCK_OUTPUT_HEADER + "abc\n\n# Prompt\n\n");
   }
 });
 
@@ -68,14 +65,14 @@ test("copyToClipboard preserves internal newlines and only trims trailing LF", a
   await copyToClipboard("a\n\nb\r\n\n");
   assert.equal(
     lastWrittenText,
-    TIP + BLOCK_OUTPUT_HEADER + "a\n\nb\r\n\n# Prompt\n\n",
+    BLOCK_OUTPUT_HEADER + "a\n\nb\r\n\n# Prompt\n\n",
   );
 });
 
 test("copyToClipboard adds the header to empty output", async () => {
   lastWrittenText = undefined;
   await copyToClipboard("");
-  assert.equal(lastWrittenText, TIP + BLOCK_OUTPUT_HEADER + "\n\n# Prompt\n\n");
+  assert.equal(lastWrittenText, BLOCK_OUTPUT_HEADER + "\n\n# Prompt\n\n");
 });
 
 test("copyToClipboard uses the given header", async () => {
@@ -83,6 +80,6 @@ test("copyToClipboard uses the given header", async () => {
   await copyToClipboard("body", INITIAL_CONTEXT_HEADER);
   assert.equal(
     lastWrittenText,
-    TIP + INITIAL_CONTEXT_HEADER + "body\n\n# Prompt\n\n",
+    INITIAL_CONTEXT_HEADER + "body\n\n# Prompt\n\n",
   );
 });
