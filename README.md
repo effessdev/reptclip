@@ -38,24 +38,7 @@ There are two types of blocks:
 
 Copy the code block to run it. ReptClip will automatically read it from the clipboard, runs it, and puts the output back to the clipboard. Paste it back to continue chatting.
 
-Write Blocks can be reviewed and modified before applying, and Undo and Redo are available for applied changes. Click **Stop** to pause clipboard watching.
-
-## Step 4: ReptClip Paste Assist (Optional, Highly Recommended)
-
-[ReptClip Paste Assist](https://github.com/effessdev/reptclip-paste-assist) browser extension detects ReptClip output on your clipboard and automatically pastes and submits it on supported chatbot sites.
-
-**Before:**
-
-1. Copy the code block
-2. Click the message box
-3. Press Ctrl+V
-4. Press Enter
-
-**After:**
-
-1. Copy the code block
-
-No extra configuration required, just installing is enough.
+Write Blocks can be reviewed and modified before applying, and Undo and Redo are available for applied changes. The play/pause button toggles clipboard watching; click it to pause, and again to resume.
 
 ## Official documentation website
 
@@ -78,6 +61,8 @@ Continue reading to learn more about these features and others.
 
 # The status line
 
+## What the status line shows
+
 The status line reports what ReptClip is doing and what it produced:
 
 - **Before an action:** it starts with instructions for copying the initial context, or is blank after a completed preview or another action that has already cleared it.
@@ -88,6 +73,8 @@ The status line reports what ReptClip is doing and what it produced:
 - **While a Write Block preview is open:** it asks you to click **Apply** and explains that closing the preview discards the changes.
 - **After Undo or Redo:** it reports `Undone:` or `Redone:` with the number of modified, created, and deleted files. The line stays informative if there is nothing to undo or redo.
 - **For failures and refusals:** the line is marked as an error and explains the reason, including clipboard/output-file failures, invalid blocks, secret-copy cancellation, conflicts, an apply already in progress, or a preview that could not be opened.
+
+## Scope and notifications
 
 The status is an activity and result summary; it is not a notification replacement. For example, a copy or write failure is included in the status message, and an open preview is handled from the panel or VS Code status-bar entry rather than by a notification.
 
@@ -214,6 +201,8 @@ This custom section is omitted when the **AI instructions** checkbox is disabled
 
 # Context detail modes
 
+## Available modes
+
 The small dropdown button on the left of **Initial Context** sets how much the chatbot is encouraged to read per round. It shows the current mode as a letter: **S**, **N** or **L**.
 
 | Mode       | What it does                                                                                                                                                                                                                                                             |
@@ -222,10 +211,14 @@ The small dropdown button on the left of **Initial Context** sets how much the c
 | **Normal** | The default. Standard Read Blocks that balance accuracy and copy-paste rounds. Files up to 250 lines are read with `cat`, and a task is split when its Write Block would reach about 500 lines.                                                                          |
 | **Lazy**   | Broader Read Blocks. The chatbot reads every file that might be related with `cat` (up to 1000 lines each) and splits a task only when its Write Block would reach about 1000 lines. Fewer copy-paste rounds, but the chatbot may lose focus on long chats or big tasks. |
 
+## How modes affect initial context
+
 The mode changes two things in the initial context:
 
 - **The `## Workflow` section of AI instructions.** It is a numbered list of steps that is the same in every mode, except for two thresholds: when to split a task (about 200, 500 or 1000 lines of Write Block for Strict, Normal and Lazy) and how long a file may be and still be read fully with `cat` (50, 250 or 1000 lines). The rest of the built-in AI instructions is identical in every mode. If you replace the built-in instructions with `reptclip.aiInstructions`, there is no built-in Workflow, so the mode has no effect on it.
 - **The file listing limit.** When the **Un-ignored files in the project** listing is estimated to exceed the limit, it collapses to the entries directly in the project root, with folders shown as `<name>/ (<file count>)`. Strict and Normal use `reptclip.fileListTokenLimit` (default 1000 tokens). Lazy uses `reptclip.lazyModeFileListTokenLimit` (default 5000 tokens), so larger projects keep their full listing.
+
+## Persistence and exceptions
 
 The chosen mode is saved per project in `.reptclip/ui-state.json` together with the other panel settings, and restored when you come back. For a project with no saved state, `reptclip.defaultRunMode` decides the starting mode. Pressing Enter in the attach field copies only the matched files, so it ignores the mode.
 
@@ -291,7 +284,7 @@ Execute accepts either a plain block or one wrapped in a Markdown code fence:
 
 If the chatbot needs to see more of the project mid-conversation — whether that's reading a few more files in full, asking for a file's outline before reading parts of it, peeking at specific line ranges, or searching for something — it writes a `block-type: read` block as part of its reply, following the rules baked into the "AI instructions" section.
 
-Click **Start** once to enable clipboard watching (clicking "Initial Context" automatically starts it), then copy the entire block, including its header. ReptClip validates the block up front (so a bad path or unsupported option is reported before anything runs), then routes its body through the cat/outline/grep/read-lines/ls pipeline. The result is put back on the clipboard and/or written to the "Output file", ready to paste back to the chatbot.
+Click the play button once to enable clipboard watching (clicking "Initial Context" automatically starts it; the icon switches to pause while watching), then copy the entire block, including its header. ReptClip validates the block up front (so a bad path or unsupported option is reported before anything runs), then routes its body through the cat/outline/grep/read-lines/ls pipeline. The result is put back on the clipboard and/or written to the "Output file", ready to paste back to the chatbot.
 
 While a search is running, the status area shows live progress as a percentage. Once finished, it reports how many files were read and how many searches matched, along with a rough token estimate. Clipboard contents already present when you start watching are ignored.
 
@@ -359,7 +352,11 @@ docs/draft.md
 
 # Writing output to a file
 
+## Configuring the output file
+
 Specify a relative or absolute path in `reptclip.outputFile` (for example, `out.md`) to write generated output to a file. An empty value disables file output.
+
+## Rules and behavior
 
 - **Path resolution:** Relative paths resolve against the workspace root.
 - **Security restriction:** A path outside the workspace is honored only when configured in user settings; a workspace setting can only write inside the project.
@@ -395,7 +392,11 @@ Undoing a checkpoint clears the duplicate-apply guard for that diff; Redo restor
 
 # Persisting project state: the .reptclip folder
 
+## Initialization
+
 **Run "ReptClip: Initialize Project" from the command palette to turn this on.** It creates a `.reptclip` folder in your project root and adds it to `.gitignore`. The first Write Block you apply in a project also creates the folder automatically.
+
+## Stored files
 
 Once initialized, this folder stores exactly three files — your UI state and project state, project-wise:
 
@@ -405,6 +406,8 @@ Once initialized, this folder stores exactly three files — your UI state and p
 
 So, everything is right where you left it when you come back.
 
+## Notes and disabling
+
 A few things to know:
 
 - The folder is hidden from the chatbot, just like `.git`: never read into context, never touched by a write block.
@@ -413,7 +416,11 @@ A few things to know:
 
 # Opt-in: letting .reptclipignore reclaim git-ignored files
 
+## Enabling the override
+
 `reptclip.overrideGitignore` (per folder, off by default) makes a `.reptclipignore` negation (`!`) win over `.gitignore` at the same or a deeper directory, so a local config or a build artifact can be pulled into the context without editing `.gitignore`.
+
+## Git limits
 
 The usual git limits still apply:
 
@@ -421,6 +428,8 @@ The usual git limits still apply:
 - A deeper `.gitignore` still beats a shallower negation.
 - The application file keeps the last word: enabling the override never lets a `.gitignore` negation un-hide something `.reptclipignore` excludes — the setting only works in the other direction, from the application file to git.
 - A line that is only `!` is not a rule in either file, matching git (the `ignore` parser would otherwise treat it as "negate everything"). A line that starts with a space (` !`) is a pattern for a file whose name starts that way and is kept.
+
+## Caveats
 
 Two caveats:
 

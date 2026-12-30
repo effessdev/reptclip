@@ -2,6 +2,12 @@
 
 Selected highlights; dates are the tagged commits' dates. Directly linked commits are by [EffessDev](https://github.com/effessdev); PR authors are named below.
 
+## [v9.1.0](https://github.com/effessdev/reptclip-vscode/compare/v9.0.1...e473e7cfc82b7a2c71fe51b946504af4c1659b3d) - 2026-12-30
+
+### Added
+
+- add play/pause button
+
 ## [v9.0.1](https://github.com/effessdev/reptclip-vscode/compare/v9.0.0...03ca5088cd1518234805e6550fc8c40b827467f0) - 2026-12-25
 
 ### Fixed
