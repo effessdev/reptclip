@@ -241,10 +241,10 @@
   let redoAvailable = false;
 
   function refreshActions() {
-    els.watchBtn.textContent = clipboardRunning ? "Stop" : "Start";
     els.watchBtn.title = clipboardRunning
       ? "Stop watching the clipboard for ReptClip blocks"
       : "Start watching the clipboard for ReptClip blocks";
+    els.watchBtn.setAttribute("aria-label", els.watchBtn.title);
     els.watchBtn.setAttribute("aria-pressed", String(clipboardRunning));
     els.watchBtn.disabled = !workspaceOpen && !clipboardRunning;
     els.runBtn.textContent = previewPending ? "Apply" : "Initial Context";

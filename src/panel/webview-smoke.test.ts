@@ -240,7 +240,7 @@ test("the webview boots, asks for its bridge and renders the first state", () =>
   assert.equal(el("warning").hidden, true, "a workspace is open");
   assert.equal(el("runBtn").disabled, false);
   assert.equal(el("watchBtn").disabled, false);
-  assert.equal(el("watchBtn").textContent, "Start");
+  assert.equal(el("watchBtn").getAttribute("aria-pressed"), "false");
   assert.equal(el("undoBtn").disabled, true, "nothing to undo yet");
   assert.equal(el("redoBtn").disabled, true);
 
@@ -264,14 +264,12 @@ test("a pending preview changes Initial Context to Apply without changing watche
   webview.toWebview({ ...INIT, canUndo: true, canRedo: true });
   const el = (id: string) => webview.elements.get(id)!;
   webview.toWebview({ type: "clipboardState", running: true });
-  assert.equal(el("watchBtn").textContent, "Stop");
   assert.equal(el("watchBtn").getAttribute("aria-pressed"), "true");
   assert.equal(el("runBtn").textContent, "Initial Context");
   assert.equal(el("undoBtn").disabled, false);
   assert.equal(el("runBtn").disabled, false);
 
   webview.toWebview({ type: "previewState", pending: true });
-  assert.equal(el("watchBtn").textContent, "Stop");
   assert.equal(el("watchBtn").getAttribute("aria-pressed"), "true");
   assert.equal(el("runBtn").textContent, "Apply");
   assert.equal(el("runBtn").disabled, false, "Apply stays clickable");
@@ -291,7 +289,7 @@ test("a pending preview changes Initial Context to Apply without changing watche
   assert.deepEqual(plain(webview.sent.at(-1)), { type: "applyPreview" });
 
   webview.toWebview({ type: "previewState", pending: false });
-  assert.equal(el("watchBtn").textContent, "Stop");
+  assert.equal(el("watchBtn").getAttribute("aria-pressed"), "true");
   assert.equal(el("runBtn").textContent, "Initial Context");
   assert.equal(
     el("undoBtn").disabled,
@@ -306,7 +304,7 @@ test("a panel opened during a preview shows Apply on the context button", () => 
   webview.toWebview({ ...INIT, previewPending: true, canUndo: true });
   const el = (id: string) => webview.elements.get(id)!;
 
-  assert.equal(el("watchBtn").textContent, "Start");
+  assert.equal(el("watchBtn").getAttribute("aria-pressed"), "false");
   assert.equal(el("runBtn").textContent, "Apply");
   assert.equal(el("undoBtn").disabled, true);
   assert.equal(el("runBtn").disabled, false);

@@ -22,7 +22,7 @@ There are two types of blocks:
 
 Copy the code block to run it. ReptClip will automatically read it from the clipboard, runs it, and puts the output back to the clipboard. Paste it back to continue chatting.
 
-Write Blocks can be reviewed and modified before applying, and Undo and Redo are available for applied changes. Click **Stop** to pause clipboard watching.
+Write Blocks can be reviewed and modified before applying, and Undo and Redo are available for applied changes. The play/pause button toggles clipboard watching; click it to pause, and again to resume.
 
 ## Official documentation website
 
