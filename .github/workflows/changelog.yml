@@ -43,9 +43,9 @@ jobs:
           ref: main
           fetch-depth: 0
           persist-credentials: false
-      - uses: necoz-oss/changelog-bot@fe97d2f1a2108f5ba135266ee88477a2a48faf69 # v0.14.0
+      - uses: necoz-oss/changelog-bot@6f27be39f3543c67f596cd43a13508b4abfa4542 # v1.0.0
         with:
-          npm-version: '0.14.0'
+          npm-version: '1.0.0'
           release-tag: ${{ inputs.release_tag }}
           release-name: ${{ inputs.release_name }}
           dry-run: 'true'
@@ -76,9 +76,9 @@ jobs:
           persist-credentials: true
       # If PR creation fails after a push, inspect chore/changelog-v<version>.
       # Remove it only after confirming no PR or other work needs it, then retry.
-      - uses: necoz-oss/changelog-bot@fe97d2f1a2108f5ba135266ee88477a2a48faf69 # v0.14.0
+      - uses: necoz-oss/changelog-bot@6f27be39f3543c67f596cd43a13508b4abfa4542 # v1.0.0
         with:
-          npm-version: '0.14.0'
+          npm-version: '1.0.0'
           base-branch: main
           release-tag: ${{ inputs.release_tag }}
           release-name: ${{ inputs.release_name }}
