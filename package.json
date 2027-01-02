@@ -353,7 +353,7 @@
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "2.5.0",
-    "@nyaomaru/changelog-bot": "0.14.0",
+    "@nyaomaru/changelog-bot": "1.0.0",
     "@types/micromatch": "^4.0.9",
     "@types/node": "^20.19.43",
     "@types/vscode": "^1.85.0",
